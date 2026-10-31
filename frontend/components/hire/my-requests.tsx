@@ -7,9 +7,10 @@ import { ArrowRight, CalendarDays, MapPin } from 'lucide-react';
 import {
   OCCASION_LABELS,
   PERFORMER_TYPE_LABELS,
-  fetchMyRequests,
-  type BookingRequest,
-} from '@/lib/api/performers';
+  fetchMyEnquiries,
+  type Enquiry,
+} from '@/lib/api/enquiries';
+import { EnquiryStatusBadge } from './enquiry-parts';
 import { cursorFromNextLink } from '@/lib/api/events';
 import { SceneNothingYet, SceneOffline } from '@/components/illustrations/scenes';
 import { useAuth } from '@/lib/auth/auth-provider';
@@ -17,15 +18,14 @@ import { formatMoney } from '@/lib/discovery/format';
 import { cn } from '@/lib/utils/cn';
 
 /**
- * The customer's briefs.
+ * The customer's requests to the Curatix team.
  *
- * Ordered newest first by the server. The quote count is the thing worth
- * scanning for, so it is the largest number on each row — "four replies" is
- * why somebody opened this page.
+ * Ordered newest first by the server. The status is what somebody opened this
+ * page to see, so it leads each row; a message from the team is flagged.
  *
  * ── THE ROW STAYS A ROW ON A PHONE ────────────────────────────────────────
  *
- * Everything on it is short (a type, a city, a date, a range, a count), so
+ * Everything on it is short (a type, a city, a date, a range, a status), so
  * stacking it into a card would have made a scannable list into four screens
  * of blocks. What changes below `sm` is the padding, the meta gaps and the
  * chevron — which is decoration next to a row that is already entirely a link.
@@ -35,7 +35,7 @@ export function MyRequests() {
 
   const query = useInfiniteQuery({
     queryKey: ['hire', 'my-requests'],
-    queryFn: ({ pageParam }) => fetchMyRequests({ cursor: pageParam ?? undefined }),
+    queryFn: ({ pageParam }) => fetchMyEnquiries({ cursor: pageParam ?? undefined }),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => cursorFromNextLink(last.meta.next),
     enabled: status === 'authenticated',
@@ -46,8 +46,8 @@ export function MyRequests() {
     return (
       <Empty
         scene={<SceneNothingYet className="h-24 sm:h-28" />}
-        title="Sign in to see your briefs"
-        body="Quotes come back to the account that posted the brief, so this page needs to know who you are."
+        title="Sign in to see your requests"
+        body="The team replies to the account that sent the request, so this page needs to know who you are."
         action={
           <Link
             href="/sign-in?next=%2Fhire%2Frequests"
@@ -71,8 +71,8 @@ export function MyRequests() {
       <Empty
         role="alert"
         scene={<SceneOffline className="h-24 sm:h-28" />}
-        title="Could not load your briefs"
-        body="The connection dropped on the way. Your briefs are safe — nothing here writes anything."
+        title="Could not load your requests"
+        body="The connection dropped on the way. Your requests are safe — nothing here writes anything."
         action={
           <button
             type="button"
@@ -90,14 +90,14 @@ export function MyRequests() {
     return (
       <Empty
         scene={<SceneNothingYet className="h-24 sm:h-28" />}
-        title="No briefs yet"
-        body="Tell us what you need, where and when — every act that fits answers with a real quote. Four short steps."
+        title="No requests yet"
+        body="Tell us what you need, where and when. The Curatix team will contact you and suggest bands that fit."
         action={
           <Link
             href="/hire/new"
             className="inline-flex h-control items-center rounded-full bg-cta px-pill text-label text-cta-foreground transition-colors hover:bg-cta-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Post your first brief
+            Send your first request
           </Link>
         }
       />
@@ -122,7 +122,7 @@ export function MyRequests() {
             disabled={query.isFetchingNextPage}
             className="inline-flex h-control items-center rounded-full border border-border px-pill text-label transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           >
-            {query.isFetchingNextPage ? 'Loading…' : 'Show older briefs'}
+            {query.isFetchingNextPage ? 'Loading…' : 'Show older requests'}
           </button>
         </div>
       ) : null}
@@ -130,8 +130,9 @@ export function MyRequests() {
   );
 }
 
-function RequestRow({ request }: { request: BookingRequest }) {
-  const booked = request.status === 'booked';
+function RequestRow({ request }: { request: Enquiry }) {
+  const hasMessage = Boolean(request.customer_message?.trim());
+  const suggested = request.suggested_bands?.length ?? 0;
 
   return (
     <Link
@@ -148,15 +149,7 @@ function RequestRow({ request }: { request: BookingRequest }) {
             {PERFORMER_TYPE_LABELS[request.performer_type]} ·{' '}
             {OCCASION_LABELS[request.occasion] ?? request.occasion}
           </span>
-          {booked ? (
-            <span className="rounded-full bg-success-subtle px-2 py-0.5 text-caption text-success-subtle-foreground">
-              Booked
-            </span>
-          ) : request.status !== 'open' ? (
-            <span className="rounded-full bg-muted px-2 py-0.5 text-caption text-muted-foreground">
-              {request.status === 'cancelled' ? 'Cancelled' : 'Expired'}
-            </span>
-          ) : null}
+          <EnquiryStatusBadge enquiry={request} />
         </p>
 
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-caption text-muted-foreground">
@@ -177,19 +170,15 @@ function RequestRow({ request }: { request: BookingRequest }) {
           </span>
         </p>
 
-        {booked ? (
-          <p className="mt-1 text-caption text-success">
-            Booked with {request.booked_performer_name}
+        {hasMessage || suggested > 0 ? (
+          <p className="mt-1 text-caption text-primary">
+            {hasMessage ? 'New message from the team' : ''}
+            {hasMessage && suggested > 0 ? ' · ' : ''}
+            {suggested > 0 ? `${suggested} band${suggested === 1 ? '' : 's'} suggested` : ''}
           </p>
         ) : null}
       </div>
 
-      <div className="shrink-0 text-right">
-        <p className="text-h4 tabular-nums">{request.quote_count}</p>
-        <p className="text-caption text-muted-foreground">
-          quote{request.quote_count === 1 ? '' : 's'}
-        </p>
-      </div>
 
       {/* The whole row is already the link; below `sm` the chevron is width
           spent on saying so a second time. */}

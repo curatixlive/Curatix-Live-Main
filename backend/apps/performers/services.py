@@ -27,6 +27,7 @@ from apps.organizations.repositories import OrganizationRepository
 from core.audit import record_audit
 from core.errors import InvalidInputError
 from core.events import (
+    HIRE_REQUEST_STATUS_CHANGED,
     PERFORMER_APPROVED,
     PERFORMER_CREATED,
     PERFORMER_QUOTE_ACCEPTED,
@@ -500,6 +501,7 @@ class MarketplaceService:
         contact_phone: str = "",
         contact_email: str = "",
         kind: str = RequestKind.ENQUIRY,
+        preferred_band: str = "",
     ) -> BookingRequest:
         """Take an enquiry, and make sure somebody can answer it.
 
@@ -545,6 +547,7 @@ class MarketplaceService:
                 budget_max_minor=budget_max_minor,
                 guests=guests,
                 notes=notes.strip(),
+                preferred_band=preferred_band.strip()[:200],
             )
             uow.publish(
                 PERFORMER_REQUEST_CREATED,
@@ -561,6 +564,52 @@ class MarketplaceService:
         logger.info("enquiry_created", extra={"request_id": str(request.id)})
         return request
 
+    def _clean_suggestions(self, items: list) -> list[dict]:
+        """Keep each suggestion as `{performer_id, name}`; a listed act's id is
+        verified against live profiles, anything else is kept as a plain name."""
+        from .repositories import EnquiryContactRepository
+
+        ids = []
+        for item in items:
+            if isinstance(item, dict) and item.get("performer_id"):
+                try:
+                    ids.append(str(uuid.UUID(str(item["performer_id"]))))
+                except ValueError:
+                    continue
+        live = EnquiryContactRepository().live_performer_names(ids) if ids else {}
+        out: list[dict] = []
+        for item in items[:10]:
+            if not isinstance(item, dict):
+                continue
+            pid = str(item.get("performer_id") or "")
+            if pid and pid in live:
+                out.append({"performer_id": pid, "name": live[pid]})
+            elif str(item.get("name") or "").strip():
+                out.append({"performer_id": "", "name": str(item["name"]).strip()[:120]})
+        return out
+
+    def log_contact(self, *, request_id, actor_id, channel: str, contacted: str, note: str):
+        """Record one contact the admin team made while mediating."""
+        from .models import EnquiryContact
+        from .repositories import EnquiryContactRepository
+
+        if channel not in EnquiryContact.Channel.values:
+            raise InvalidInputError("Choose how they were contacted.")
+        if contacted not in EnquiryContact.With.values:
+            raise InvalidInputError("Choose who was contacted.")
+        if not note.strip():
+            raise InvalidInputError("Write what was discussed.")
+        request = self._requests.get_by_id(request_id)
+        if request is None:
+            raise EnquiryNotFoundError(str(request_id))
+        return EnquiryContactRepository().add(
+            request_id=request.id,
+            admin_id=actor_id,
+            channel=channel,
+            contacted=contacted,
+            note=note.strip()[:2000],
+        )
+
     def decide_enquiry(
         self,
         *,
@@ -568,8 +617,15 @@ class MarketplaceService:
         actor_id,
         status: str,
         admin_note: str = "",
+        customer_message: str | None = None,
+        suggested_bands: list | None = None,
     ) -> BookingRequest:
         """An operator moves an enquiry through the queue.
+
+        `customer_message` is written FOR the customer (shown on their request
+        and sent with the update by email and WhatsApp); `suggested_bands` are
+        the acts the team is proposing. Every change publishes
+        HIRE_REQUEST_STATUS_CHANGED so the customer is told.
 
         ── WHY THE NOTE IS NOT SHOWN TO THE CUSTOMER ──────────────────────
 
@@ -589,8 +645,15 @@ class MarketplaceService:
         if request is None:
             raise EnquiryNotFoundError(str(request_id))
 
-        with UnitOfWork():
+        extra: dict = {}
+        if customer_message is not None:
+            extra["customer_message"] = customer_message.strip()[:2000]
+        if suggested_bands is not None:
+            extra["suggested_bands"] = self._clean_suggestions(suggested_bands)
+
+        with UnitOfWork() as uow:
             if not self._requests.decide(
+                extra=extra,
                 request_id=request_id,
                 status=status,
                 # Recorded even when moving BACK to `new`: "who last touched
@@ -606,6 +669,22 @@ class MarketplaceService:
                 target_type="enquiry",
                 target_id=str(request_id),
                 metadata={"status": status},
+            )
+            message = extra.get("customer_message", request.customer_message)
+            uow.publish(
+                HIRE_REQUEST_STATUS_CHANGED,
+                {
+                    "request_id": str(request_id),
+                    "customer_user_id": str(request.customer_id or ""),
+                    "customer_email": request.contact_email
+                    or (request.customer.email if request.customer_id else ""),
+                    "customer_name": request.contact_name,
+                    "customer_phone": request.contact_phone,
+                    "status": status,
+                    "status_label": dict(RequestStatus.choices).get(status, status),
+                    "note": message or "",
+                },
+                aggregate_id=str(request_id),
             )
 
         refreshed = self._requests.get_by_id(request_id)

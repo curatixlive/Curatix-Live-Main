@@ -90,8 +90,10 @@ class BookingRepository(BaseRepository[Booking]):
         platform_fee_minor: int,
         idempotency_key: str | None,
         donation_amount_minor: int = 0,
+        gst_amount_minor: int = 0,
     ) -> Booking:
         return Booking.objects.create(
+            gst_amount_minor=gst_amount_minor,
             id=id,
             user_id=user_id,
             event_id=event_id,

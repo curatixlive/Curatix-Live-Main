@@ -121,9 +121,18 @@ class CampaignService:
     never silently dropped.
     """
 
-    def __init__(self, *, repository: OrganizerRepository, notifier: ReminderNotifier) -> None:
+    def __init__(
+        self, *, repository: OrganizerRepository, notifier: ReminderNotifier, wallet=None
+    ) -> None:
         self._repo = repository
         self._notifier = notifier
+        #: `apps.wallet.WalletService`: WhatsApp campaign messages are PAID —
+        #: priced by the admin and deducted from the organiser's wallet before
+        #: anything is sent. None (tests built without it) means free.
+        self._wallet = wallet
+
+    def whatsapp_price(self) -> dict | None:
+        return self._wallet.whatsapp_price() if self._wallet is not None else None
 
     def preview(
         self,
@@ -219,6 +228,21 @@ class CampaignService:
         site = str(getattr(settings, "PUBLIC_SITE_URL", "") or "").rstrip("/")
         url = f"{site}/events" if site else ""
         campaign_id = _uuid.uuid4().hex
+
+        # ── WHATSAPP IS PAID, AND PAID FIRST ────────────────────────────────
+        # The whole cost is taken from the wallet BEFORE a message goes, under
+        # the wallet's lock, and refused (nothing sent) when the organiser is
+        # not owed enough. Messages that then fail are refunded below.
+        price = 0
+        if numbers and self._wallet is not None and org is not None:
+            price = self._wallet.whatsapp_price()["current_minor"]
+            self._wallet.charge(
+                organization_id=org.id,
+                amount_minor=price * len(numbers),
+                reference=f"campaign:{campaign_id}:wa",
+                kind="campaign",
+                description=f"WhatsApp campaign: {len(numbers)} messages",
+            )
         sent = failed = whatsapp_sent = 0
         for person in audience:
             context = {
@@ -253,6 +277,14 @@ class CampaignService:
                 except Exception:
                     logger.exception("campaign_whatsapp_failed")
                     failed += 1
+        unsent = len(numbers) - whatsapp_sent
+        if price and unsent > 0 and org is not None and self._wallet is not None:
+            self._wallet.refund_charge(
+                organization_id=org.id,
+                amount_minor=price * unsent,
+                reference=f"campaign:{campaign_id}:wa:refund",
+                description=f"WhatsApp campaign: {unsent} messages not sent, refunded",
+            )
         record_audit(
             actor_id=str(owner_id),
             action=CAMPAIGN_SENT_ACTION,
@@ -278,6 +310,12 @@ class CampaignService:
                 "failed": failed,
                 "channels": sorted(chosen),
                 "whatsapp_sent": whatsapp_sent,
+                "whatsapp_cost_minor": price * whatsapp_sent,
             },
         )
-        return {"sent": sent, "failed": failed, "whatsapp_sent": whatsapp_sent}
+        return {
+            "sent": sent,
+            "failed": failed,
+            "whatsapp_sent": whatsapp_sent,
+            "whatsapp_cost_minor": price * whatsapp_sent,
+        }

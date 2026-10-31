@@ -16,6 +16,7 @@ import {
   UserCog,
   UsersRound,
   Wallet,
+  PiggyBank,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -137,6 +138,18 @@ export const ORGANIZER_SECTIONS: OrganizerSection[] = [
     label: 'Payouts',
     icon: Wallet,
     hint: 'What has settled, what is owed, and when it releases',
+  },
+  {
+    href: '/dashboard/wallet',
+    label: 'Wallet',
+    icon: PiggyBank,
+    hint: 'Bank details, balance and withdrawals',
+  },
+  {
+    href: '/dashboard/billing',
+    label: 'Billing & GST',
+    icon: Receipt,
+    hint: 'GST details and invoices to customers',
   },
   {
     href: '/dashboard/refunds',

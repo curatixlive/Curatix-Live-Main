@@ -445,20 +445,11 @@ class TestBookingRequests:
                 budget_max_minor=10,
             )
 
-    def test_a_lead_tells_the_performer_nothing_about_the_customer(
-        self, owner, make_performer, make_request
-    ):
-        """A brief is a job to bid on. The customer's identity is not the
-        performer's to have until they are hired."""
+    def test_performers_no_longer_see_customer_briefs(self, owner, make_performer, make_request):
+        """Leads are switched off: requests go to the admin team only."""
         performer = make_performer()
         make_request()
-
-        body = authed(owner).get(f"/api/v1/me/performers/{performer.id}/leads").json()
-        row = body["data"][0]
-
-        assert "customer" not in row
-        assert "customer_email" not in row
-        assert "asha" not in str(row).lower()
+        assert authed(owner).get(f"/api/v1/me/performers/{performer.id}/leads").status_code == 404
 
     def test_leads_are_matched_on_type_city_and_budget(self, make_performer, make_request):
         performer = make_performer(performer_type=PerformerType.BAND, city="Mumbai")

@@ -56,6 +56,8 @@ export type Occasion =
  */
 export type EnquiryStatus = 'new' | 'in_progress' | 'closed_won' | 'closed_lost' | 'cancelled';
 
+export type SuggestedBand = { performer_id?: string | null; name: string };
+
 export type Enquiry = {
   id: string;
   performer_type: PerformerType;
@@ -74,6 +76,13 @@ export type Enquiry = {
   /** Resolved on the server: five states, and a client that has to know all
    *  five labels is one that will get a label wrong. */
   status_display: string;
+  /** A band the customer named, free text. Blank when they had none in mind. */
+  preferred_band: string;
+  /** What the Curatix team proposes. `performer_id` is set for a listed act
+   *  (link to its profile) and blank for a band that is not on Curatix. */
+  suggested_bands: SuggestedBand[];
+  /** The team's latest message to the customer. Blank until they write one. */
+  customer_message: string;
   /**
    * Always 0 — nothing quotes any more. It stays on the shape because removing
    * a field breaks a client for no gain, and it is computed rather than
@@ -98,6 +107,8 @@ export type CreateEnquiryInput = {
   contact_name?: string;
   contact_phone?: string;
   contact_email?: string;
+  /** Optional, up to 200 characters. */
+  preferred_band?: string;
 };
 
 const query = (params: Record<string, string | undefined>) => {
@@ -109,6 +120,9 @@ const query = (params: Record<string, string | undefined>) => {
 
 export const fetchMyEnquiries = (params: { cursor?: string } = {}) =>
   api.get<Paginated<Enquiry>>(`/hire/enquiries${query(params)}`);
+
+export const fetchEnquiry = (enquiryId: string) =>
+  api.get<Enquiry>(`/hire/enquiries/${encodeURIComponent(enquiryId)}`);
 
 export const createEnquiry = (input: CreateEnquiryInput) =>
   api.post<Enquiry>('/hire/enquiries', input);
@@ -143,6 +157,17 @@ export const OCCASION_LABELS: Record<Occasion, string> = {
 
 /** The eight the picker offers. `other` is reachable from the form's own
  *  "something else" row rather than sitting in the grid as a ninth tile. */
+/** The eight the picker offers. `other` is reachable from the form's own
+ *  "something else" row rather than sitting in the grid as a ninth tile. */
+/** The customer-facing label for each status. */
+export const ENQUIRY_STATUS_LABELS: Record<EnquiryStatus, string> = {
+  new: 'Received',
+  in_progress: 'We are on it',
+  closed_won: 'Booked',
+  closed_lost: 'Closed',
+  cancelled: 'Withdrawn',
+};
+
 export const ENTRY_TYPES: readonly PerformerType[] = [
   'band',
   'singer',

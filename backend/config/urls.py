@@ -32,6 +32,8 @@ urlpatterns = [
     path("api/v1/", include("apps.checkin.urls")),
     # settlements' /organizer/settlements and /admin/settlements/{id}/release.
     path("api/v1/", include("apps.settlements.urls")),
+    path("api/v1/", include("apps.wallet.urls")),
+    path("api/v1/", include("apps.billing.urls")),
     path("api/v1/", include("apps.console.urls")),
     # organizer's /organizer/* dashboard reads. AFTER events and settlements,
     # whose own /organizer/events and /organizer/settlements routes are exact

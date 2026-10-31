@@ -894,6 +894,39 @@ def handle_hire_enquiry_created(payload: dict) -> None:
         )
 
 
+def handle_hire_request_status_changed(payload: dict) -> None:
+    """HIRE_REQUEST_STATUS_CHANGED -> tell the customer (email, plus WhatsApp
+    when they opted in) what the team did and what it suggests.
+
+    Keyed on the request, the status AND the message, so a second update with a
+    new message is a new email, while a redelivered event is not.
+    """
+    import hashlib
+
+    from apps.performers.repositories import BookingRequestRepository
+    from config.di import build_notification_service
+
+    recipient = str(payload.get("customer_email") or "")
+    if not recipient:
+        return
+    request_id = str(payload["request_id"])
+    enquiry = BookingRequestRepository().get_by_id(request_id)
+    bands = [b.get("name", "") for b in (enquiry.suggested_bands if enquiry else []) or []]
+    note = str(payload.get("note") or "")
+    digest = hashlib.sha256(f"{payload.get('status')}|{note}|{bands}".encode()).hexdigest()[:16]
+    build_notification_service().notify(
+        notification_type=NotificationType.HIRE_ENQUIRY_UPDATE,
+        recipient=recipient,
+        context={
+            "name": payload.get("customer_name") or "",
+            "status_label": payload.get("status_label") or payload.get("status"),
+            "note": note,
+            "suggested_bands": bands,
+        },
+        dedupe_key=f"hire_update:{request_id}:{digest}:email",
+    )
+
+
 def handle_booking_receipt_shared(payload: dict) -> None:
     """Mail the buyer's receipt to each person they named.
 

@@ -60,18 +60,21 @@ export function bookingBill(
     items?: BookingItem[];
     /** Absent on a payload that predates coupons; read as no discount. */
     discount?: number;
+    /** GST added on top of the tickets; absent or 0 for most organisers. */
+    gst?: number;
     coupon_code?: string | null;
   },
 ): { lines: BillLine[]; subtotal: number; total: number } {
   const items = booking.items ?? [];
   const discount = booking.discount ?? 0;
+  const gst = booking.gst ?? 0;
   const subtotal = items.length
     ? items.reduce((sum, line) => sum + line.unit_price * line.quantity, 0)
     : // `total - fee - donation` is the subtotal AFTER the discount, so the
       // discount goes back on to recover what the tickets cost. Without this
       // the fallback understates the ticket line by exactly the discount and
       // the column stops adding up to the total beneath it.
-      booking.total_amount - booking.platform_fee - booking.donation + discount;
+      booking.total_amount - booking.platform_fee - booking.donation - gst + discount;
 
   const lines: BillLine[] = [
     {
@@ -92,6 +95,8 @@ export function bookingBill(
     // something else would be inventing a second charge; see the platform-fee
     // note in CLAUDE.md — it is 1% of the ticket subtotal, added on top, and it
     // is its own line precisely so it is never a hidden fee.
+    // GST the organiser adds on top of their ticket prices (apps/billing).
+    { label: 'GST', amount: gst || null },
     { label: 'Platform fee', amount: booking.platform_fee || null },
     // Absent unless the buyer actually gave. It is money to the platform's own
     // account, not to the organiser, and it is NOT returned by an ordinary

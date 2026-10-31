@@ -370,6 +370,16 @@ class BookingRequest(models.Model):
     #: reason: an internal judgement rendered to the person it is about is a
     #: judgement published.
     admin_note = models.TextField(blank=True, default="")
+    #: The band the customer already has in mind, as they typed it. The admin
+    #: team acts as the go-between with that act.
+    preferred_band = models.CharField(max_length=200, blank=True, default="")
+    #: Acts the admin team suggested: `[{"performer_id": "...", "name": "..."}]`
+    #: (an id only when the act is listed on Curatix).
+    suggested_bands = models.JSONField(default=list, blank=True)
+    #: The latest message the admin team wrote FOR THE CUSTOMER — shown on their
+    #: request and sent with each status update. Unlike `admin_note`, which is
+    #: internal and never shown to them.
+    customer_message = models.TextField(blank=True, default="")
     #: Set when a quote is accepted. Denormalized so the customer's list can
     #: show "booked with X" without joining quotes.
     booked_performer = models.ForeignKey(
@@ -461,3 +471,35 @@ class Quote(models.Model):
 
     def __str__(self) -> str:
         return f"Quote {self.id} ({self.status})"
+
+
+class EnquiryContact(models.Model):
+    """One time the admin team contacted (or tried to contact) the customer or
+    a band about an enquiry. Append-only: it is the record of the mediation."""
+
+    class Channel(models.TextChoices):
+        PHONE = "phone", "Phone call"
+        WHATSAPP = "whatsapp", "WhatsApp"
+        EMAIL = "email", "Email"
+        MEETING = "meeting", "Meeting"
+
+    class With(models.TextChoices):
+        CUSTOMER = "customer", "Customer"
+        BAND = "band", "Band"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    request = models.ForeignKey(BookingRequest, on_delete=models.CASCADE, related_name="contacts")
+    admin = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+    channel = models.CharField(max_length=12, choices=Channel.choices)
+    contacted = models.CharField(max_length=10, choices=With.choices, default=With.CUSTOMER)
+    note = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "performers_enquiry_contact"
+        indexes = [models.Index(fields=["request", "created_at"], name="enquiry_contact_req_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.channel} about {self.request_id}"

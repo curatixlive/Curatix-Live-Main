@@ -210,6 +210,9 @@ def decorate_requests(
             "contact_phone": request.contact_phone,
             "contact_email": request.contact_email,
             "quote_count": counts.get(request.id, 0),
+            "preferred_band": request.preferred_band,
+            "suggested_bands": list(request.suggested_bands or []),
+            "customer_message": request.customer_message,
             "booked_performer_id": (
                 str(request.booked_performer_id) if request.booked_performer_id else None
             ),

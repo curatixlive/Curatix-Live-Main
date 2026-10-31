@@ -147,6 +147,8 @@ class BookingItemSerializer(serializers.ModelSerializer):
 class BookingSummarySerializer(serializers.ModelSerializer):
     total_amount = serializers.IntegerField(source="total_amount_minor", read_only=True)
     platform_fee = serializers.IntegerField(source="platform_fee_minor", read_only=True)
+    #: GST added on top of the tickets (organiser prices exclude GST), else 0.
+    gst = serializers.IntegerField(source="gst_amount_minor", read_only=True)
     donation = serializers.IntegerField(source="donation_amount_minor", read_only=True)
     #: What a promotional code took off the ticket subtotal, in minor units.
     #: SUBTRACTED from `total_amount`, unlike `platform_fee` and `donation`,
@@ -212,6 +214,7 @@ class BookingSummarySerializer(serializers.ModelSerializer):
             "status",
             "total_amount",
             "platform_fee",
+            "gst",
             "donation",
             "discount",
             "coupon_code",
@@ -266,6 +269,8 @@ class BookingDetailSerializer(serializers.ModelSerializer):
     event_title = serializers.CharField(source="event.title", read_only=True)
     total_amount = serializers.IntegerField(source="total_amount_minor", read_only=True)
     platform_fee = serializers.IntegerField(source="platform_fee_minor", read_only=True)
+    #: GST added on top of the tickets (organiser prices exclude GST), else 0.
+    gst = serializers.IntegerField(source="gst_amount_minor", read_only=True)
     donation = serializers.IntegerField(source="donation_amount_minor", read_only=True)
     #: What a promotional code took off the ticket subtotal, in minor units.
     #: SUBTRACTED from `total_amount`, unlike `platform_fee` and `donation`,
@@ -329,6 +334,7 @@ class BookingDetailSerializer(serializers.ModelSerializer):
             "status",
             "total_amount",
             "platform_fee",
+            "gst",
             "donation",
             "discount",
             "coupon_code",
@@ -386,6 +392,8 @@ class MyBookingSerializer(serializers.ModelSerializer):
 
     total_amount = serializers.IntegerField(source="total_amount_minor", read_only=True)
     platform_fee = serializers.IntegerField(source="platform_fee_minor", read_only=True)
+    #: GST added on top of the tickets (organiser prices exclude GST), else 0.
+    gst = serializers.IntegerField(source="gst_amount_minor", read_only=True)
     donation = serializers.IntegerField(source="donation_amount_minor", read_only=True)
     #: What a promotional code took off the ticket subtotal, in minor units.
     #: SUBTRACTED from `total_amount`, unlike `platform_fee` and `donation`,
@@ -425,6 +433,7 @@ class MyBookingSerializer(serializers.ModelSerializer):
             "payment_order_id",
             "total_amount",
             "platform_fee",
+            "gst",
             "donation",
             "discount",
             "coupon_code",

@@ -31,6 +31,11 @@ urlpatterns = [
         name="console-enquiry-decision",
     ),
     path(
+        "admin/enquiries/<uuid:enquiry_id>/contacts",
+        api.EnquiryContactView.as_view(),
+        name="console-enquiry-contacts",
+    ),
+    path(
         # DELETE on the verification, not POST on a "revoke" — the operator is
         # removing something that exists, and the method says so.
         "admin/users/<uuid:user_id>/verification",

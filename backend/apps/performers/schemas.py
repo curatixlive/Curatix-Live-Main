@@ -209,6 +209,10 @@ class BookingRequestSerializer(serializers.Serializer):
     booked_performer_id = serializers.CharField(allow_null=True)
     booked_performer_name = serializers.CharField(allow_blank=True)
     created_at = serializers.CharField()
+    preferred_band = serializers.CharField(allow_blank=True, default="")
+    #: What the admin team is proposing, and their latest message to the customer.
+    suggested_bands = serializers.ListField(child=serializers.DictField(), default=list)
+    customer_message = serializers.CharField(allow_blank=True, default="")
 
 
 class OpenRequestSerializer(serializers.Serializer):
@@ -259,6 +263,10 @@ class CreateBookingRequestSerializer(serializers.Serializer):
         required=False, allow_blank=True, default="", max_length=20
     )
     contact_email = serializers.EmailField(required=False, allow_blank=True, default="")
+    #: "A band I already have in mind" — the admin team acts as the go-between.
+    preferred_band = serializers.CharField(
+        required=False, allow_blank=True, default="", max_length=200
+    )
 
     def validate(self, attrs: dict) -> dict:
         if attrs["budget_max_minor"] < attrs["budget_min_minor"]:

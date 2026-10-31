@@ -147,6 +147,22 @@ CONTEXTS: dict[str, dict[str, Any]] = {
         # rather than skipped — that branch is the whole point of this type.
         "receipt_pdf_b64": "JVBERi0xLjQK",
     },
+    NotificationType.HIRE_ENQUIRY_UPDATE: {
+        "name": "Asha Rao",
+        "status_label": "Being handled",
+        "note": "Indian Ocean is booked that night; The Yellow Diary is free.",
+        "suggested_bands": ["The Yellow Diary"],
+    },
+    NotificationType.GST_INVOICE: {
+        "name": "Asha Rao",
+        "organiser_name": "Groove Collective LLP",
+        "gstin": "29ABCDE1234F1Z5",
+        "event_title": "Sunburn Jazz Night",
+        "invoice_number": "234F1Z5-2627-000001",
+        "amount_display": "₹1,191.80",
+        "issued_at": "31 Oct 2026",
+        "pdf_b64": "JVBERi0xLjQK",
+    },
     # A seat came back on a sold-out event. Every field the template reads is
     # present, INCLUDING the count — the "what if it is missing" branch has its
     # own test in `apps/events/tests/test_waitlist.py`, and this file's job is

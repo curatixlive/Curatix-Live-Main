@@ -73,43 +73,19 @@ urlpatterns = [
         api.PerformerPhotoDetailView.as_view(),
         name="my-performer-photo-detail",
     ),
-    path(
-        "me/performers/<uuid:performer_id>/leads",
-        api.PerformerLeadsView.as_view(),
-        name="my-performer-leads",
-    ),
-    path(
-        "me/performers/<uuid:performer_id>/quotes",
-        api.PerformerQuotesView.as_view(),
-        name="my-performer-quotes",
-    ),
-    # ── THE CUSTOMER'S MARKETPLACE BRIEFS ────────────────────────────────
-    # `kind=marketplace` is bound HERE, not inferred inside the view: the
-    # routing table is the one place that says which URL means which flow.
-    path(
-        "hire/requests",
-        api.BookingRequestListCreateView.as_view(kind=RequestKind.MARKETPLACE),
-        name="hire-requests",
-    ),
+    # ── DIRECT QUOTING IS SWITCHED OFF ───────────────────────────────────
+    # Briefs no longer go to performers and performers no longer quote: every
+    # request goes to the admin team, who suggest acts or mediate with the one
+    # the customer named (owner's decision, 31 Oct 2026). The quote views and
+    # models stay so existing rows remain readable; only their routes are gone.
+    # A customer's older brief still opens through the detail route below.
     path(
         "hire/requests/<uuid:request_id>",
         api.BookingRequestDetailView.as_view(),
         name="hire-request-detail",
     ),
-    path(
-        "hire/requests/<uuid:request_id>/quotes",
-        api.RequestQuotesView.as_view(),
-        name="hire-request-quotes",
-    ),
-    path("hire/quotes/<uuid:quote_id>/accept", api.QuoteAcceptView.as_view(), name="quote-accept"),
-    path(
-        "hire/quotes/<uuid:quote_id>/withdraw",
-        api.QuoteWithdrawView.as_view(),
-        name="quote-withdraw",
-    ),
     # ── THE OPERATOR-HANDLED ENQUIRY ─────────────────────────────────────
-    # The newer flow, unchanged. Same two views as the briefs above, bound to
-    # the other `kind`.
+    # The only way to ask for an act now.
     path(
         "hire/enquiries",
         api.BookingRequestListCreateView.as_view(kind=RequestKind.ENQUIRY),

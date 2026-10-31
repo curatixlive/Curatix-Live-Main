@@ -353,9 +353,27 @@ def enquiry_payloads(rows: list) -> list[dict]:
     account's address and the address they asked to be contacted on are often
     different people — the bride's account, the planner's phone.
     """
+    from apps.performers.repositories import EnquiryContactRepository
+
+    contacts = EnquiryContactRepository().for_requests([row.id for row in rows])
     return [
         {
             "id": str(row.id),
+            "preferred_band": row.preferred_band,
+            "suggested_bands": list(row.suggested_bands or []),
+            "customer_message": row.customer_message,
+            "contacts": [
+                {
+                    "id": str(c.id),
+                    "channel": c.channel,
+                    "channel_display": c.get_channel_display(),
+                    "contacted": c.contacted,
+                    "note": c.note,
+                    "admin_email": c.admin.email if c.admin_id else "",
+                    "created_at": c.created_at,
+                }
+                for c in contacts.get(row.id, [])
+            ],
             "performer_type": row.performer_type,
             "performer_type_display": row.get_performer_type_display(),
             "occasion": row.occasion,

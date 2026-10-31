@@ -178,6 +178,7 @@ export function BriefForm({
   const [budgetMax, setBudgetMax] = React.useState('');
   const [guests, setGuests] = React.useState('');
   const [notes, setNotes] = React.useState('');
+  const [preferredBand, setPreferredBand] = React.useState(params?.get('band') ?? '');
   const [contactName, setContactName] = React.useState('');
   const [contactPhone, setContactPhone] = React.useState('');
   const [contactEmail, setContactEmail] = React.useState('');
@@ -244,7 +245,7 @@ export function BriefForm({
     'brief-act': Boolean(type && occasion),
     'brief-place': Boolean(city.trim() && eventDate),
     'brief-budget': budgetReady,
-    'brief-details': Boolean(guests.trim() || notes.trim()),
+    'brief-details': Boolean(guests.trim() || notes.trim() || preferredBand.trim()),
     'brief-contact': Boolean(contactName.trim() || contactPhone.trim() || contactEmail.trim()),
   };
 
@@ -283,6 +284,7 @@ export function BriefForm({
       budget_max_minor: rupeesToMinor(budgetMax),
       guests: guests ? Number(guests) : null,
       notes: composedNotes(),
+      preferred_band: preferredBand.trim(),
       contact_name: contactName.trim(),
       contact_phone: contactPhone.trim(),
       contact_email: contactEmail.trim(),
@@ -305,8 +307,9 @@ export function BriefForm({
               promises instead is checkable: a person reads it, and replies to
               the details given. */}
           <p className="max-w-prose text-body-sm text-muted-foreground">
-            It is with our team now. Somebody will read it and get back to you on the details you
-            gave us — we have emailed you a copy.
+            It is with the Curatix team now. We will contact you on the details you gave us, suggest
+            bands that fit, and speak to the band you named if you named one. Track it under your
+            requests — we have emailed you a copy.
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
@@ -328,6 +331,7 @@ export function BriefForm({
               setBudgetMax('');
               setGuests('');
               setNotes('');
+              setPreferredBand('');
             }}
             className="inline-flex h-control items-center justify-center rounded-xl border border-border px-5 text-label transition-colors hover:bg-muted"
           >
@@ -543,6 +547,15 @@ export function BriefForm({
               onChange={(value) => setGuests(value.replace(/[^0-9]/g, ''))}
             />
           </div>
+          <FloatField
+            id="brief-preferred-band"
+            label="Have a band in mind?"
+            optional
+            maxLength={200}
+            value={preferredBand}
+            onChange={setPreferredBand}
+            hint="Name an act you like, on Curatix or not. Our team will get in touch with them for you."
+          />
           <FloatArea
             id="brief-notes"
             label="Notes"
@@ -555,6 +568,10 @@ export function BriefForm({
         </Section>
 
         <Section id="brief-contact" index={5} title="How should we reach you?">
+          <p className="text-body-sm text-muted-foreground">
+            Your request goes to the Curatix team only. We will contact you by phone or email to
+            talk it through; bands do not see your details.
+          </p>
           <div className="grid gap-block sm:grid-cols-2">
             <FloatField
               id="brief-contact-name"

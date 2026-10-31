@@ -344,6 +344,17 @@ campaigns is not built yet.
 
 - **Sample values (Meta asks for these):** `{{1}}` = Asha; `{{2}}` = 42; `{{3}}` = Rs 52,000; `{{4}}` = https://curatix-live.vercel.app/events/sunburn-jazz-night
 
+### 26. `curatix_hire_update` (UTILITY)
+
+- **Sent when:** the Curatix team updates a Hire a Band request, alongside the hire request update email.
+- **Body:**
+
+  ```
+  Hi {{1}}, an update on your request to hire a performer: it is now {{2}}. Message from our team: {{3}}. See it here: {{4}} - Curatix
+  ```
+
+- **Sample values (Meta asks for these):** `{{1}}` = Asha; `{{2}}` = Being handled; `{{3}}` = The Yellow Diary is free on your date; `{{4}}` = https://curatix-live.vercel.app/hire/requests
+
 ## Not built yet
 
 - **Delivery receipts and replies.** Meta's webhook (delivered/read, and a

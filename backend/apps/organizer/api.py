@@ -708,6 +708,9 @@ class CampaignOverviewView(OrganizerView):
                             [p["uid"] for p in repo.campaign_audience(self.owner_id, "all")]
                         )
                     ),
+                    # Price per WhatsApp message (paid from the wallet), with the
+                    # admin's discount to show as a strike-through.
+                    "whatsapp_price": _promo_campaigns().whatsapp_price(),
                 }
             )
         )

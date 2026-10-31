@@ -160,6 +160,16 @@ class AdminEnquirySerializer(serializers.Serializer):
     admin_note = serializers.CharField(allow_blank=True)
     handled_by_email = serializers.CharField(allow_blank=True)
     created_at = serializers.DateTimeField()
+    preferred_band = serializers.CharField(allow_blank=True)
+    suggested_bands = serializers.ListField(child=serializers.DictField())
+    customer_message = serializers.CharField(allow_blank=True)
+    contacts = serializers.ListField(child=serializers.DictField())
+
+
+class SuggestedBandSerializer(serializers.Serializer):
+    #: A listed act's id, or blank for a band that is not on Curatix.
+    performer_id = serializers.CharField(required=False, allow_blank=True, default="")
+    name = serializers.CharField(required=False, allow_blank=True, max_length=120, default="")
 
 
 class DecideEnquirySerializer(serializers.Serializer):
@@ -171,6 +181,17 @@ class DecideEnquirySerializer(serializers.Serializer):
     admin_note = serializers.CharField(
         required=False, allow_blank=True, max_length=2000, default=""
     )
+    #: Shown to the customer and sent with the update. Omitted = unchanged.
+    customer_message = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+    suggested_bands = SuggestedBandSerializer(many=True, required=False)
+
+
+class EnquiryContactSerializer(serializers.Serializer):
+    """One contact the desk made while mediating."""
+
+    channel = serializers.CharField(max_length=12)
+    contacted = serializers.CharField(max_length=10, required=False, default="customer")
+    note = serializers.CharField(max_length=2000)
 
 
 class PromoteUserSerializer(serializers.Serializer):

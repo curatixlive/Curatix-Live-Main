@@ -61,6 +61,9 @@ class NotificationsConfig(AppConfig):
         # no performer supply side, an enquiry reaches a human only here.
         bus.subscribe(events.PERFORMER_REQUEST_CREATED, handlers.handle_hire_enquiry_created)
         bus.subscribe(
+            events.HIRE_REQUEST_STATUS_CHANGED, handlers.handle_hire_request_status_changed
+        )
+        bus.subscribe(
             events.ORGANIZATION_VERIFICATION_SUBMITTED,
             handlers.handle_organization_verification_submitted,
         )

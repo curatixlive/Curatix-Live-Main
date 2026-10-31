@@ -20,6 +20,8 @@ export type CampaignOverview = {
   whatsapp_available?: boolean;
   /** Of everybody who bought, how many opted in to WhatsApp with a number. */
   whatsapp_reach?: number;
+  /** What a WhatsApp message costs this organiser; null when not priced. */
+  whatsapp_price?: { regular_minor: number; current_minor: number; discount_pct: number } | null;
 };
 
 export type CampaignChannel = 'email' | 'whatsapp';
@@ -50,7 +52,7 @@ export const sendCampaign = (input: {
   custom?: CustomAudience;
   channels?: CampaignChannel[];
 }) =>
-  api.post<{ sent: number; failed: number; whatsapp_sent?: number }>('/organizer/campaigns', {
+  api.post<{ sent: number; failed: number; whatsapp_sent?: number; whatsapp_cost_minor?: number }>('/organizer/campaigns', {
     segment: input.segment,
     channels: input.channels ?? ['email'],
     subject: input.subject,

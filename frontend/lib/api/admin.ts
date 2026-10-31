@@ -650,6 +650,27 @@ export type AdminEnquiry = {
   admin_note: string;
   handled_by_email: string;
   created_at: string;
+  /** A band the customer named, free text. */
+  preferred_band: string;
+  /** What the team proposes; `performer_id` is blank for a band not on Curatix. */
+  suggested_bands: { performer_id?: string | null; name: string }[];
+  /** Shown to the customer and sent with the status update. */
+  customer_message: string;
+  /** Newest first. */
+  contacts: EnquiryContact[];
+};
+
+export type ContactChannel = 'phone' | 'whatsapp' | 'email' | 'meeting';
+export type ContactedParty = 'customer' | 'band';
+
+export type EnquiryContact = {
+  id: string;
+  channel: ContactChannel;
+  channel_display: string;
+  contacted: ContactedParty | string;
+  note: string;
+  admin_email: string;
+  created_at: string;
 };
 
 /** The four an operator can move between. `cancelled` is absent because it is
@@ -663,8 +684,20 @@ export const fetchAdminEnquiries = (
 
 export const decideEnquiry = (
   enquiryId: string,
-  input: { status: EnquiryStatus; admin_note?: string },
+  input: {
+    status: EnquiryStatus;
+    admin_note?: string;
+    /** Omitted = unchanged on the server. */
+    customer_message?: string;
+    suggested_bands?: { performer_id?: string; name?: string }[];
+  },
 ) => api.patch<AdminEnquiry>(`/admin/enquiries/${encodeURIComponent(enquiryId)}`, input);
+
+export const addEnquiryContact = (
+  enquiryId: string,
+  input: { channel: ContactChannel; contacted: ContactedParty; note: string },
+) =>
+  api.post<AdminEnquiry>(`/admin/enquiries/${encodeURIComponent(enquiryId)}/contacts`, input);
 
 /**
  * Grant or remove the operator role.

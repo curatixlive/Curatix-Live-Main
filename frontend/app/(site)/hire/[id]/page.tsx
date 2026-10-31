@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 
   const description =
     performer.tagline ||
-    `${PERFORMER_TYPE_LABELS[performer.performer_type]} based in ${performer.city}. Request a quote on Curatix.`;
+    `${PERFORMER_TYPE_LABELS[performer.performer_type]} based in ${performer.city}. Request this band through Curatix.`;
 
   return {
     ...pageMetadata(performer.stage_name, description),

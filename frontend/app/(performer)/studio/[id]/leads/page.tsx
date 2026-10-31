@@ -1,8 +1,8 @@
 import * as React from 'react';
-import { LeadsInbox } from '@/components/performer/leads';
+import { RequestsNote } from '@/components/performer/requests-note';
 
-export const metadata = { title: 'Leads' };
+export const metadata = { title: 'Requests' };
 
-export default function LeadsPage({ params }: { params: { id: string } }) {
-  return <LeadsInbox performerId={params.id} />;
+export default function RequestsPage({ params }: { params: { id: string } }) {
+  return <RequestsNote performerId={params.id} />;
 }

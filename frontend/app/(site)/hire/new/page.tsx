@@ -6,8 +6,8 @@ import { pageMetadata } from '@/lib/seo/metadata';
 
 export const metadata: Metadata = {
   ...pageMetadata(
-    'Request quotes from performers',
-    'Tell us what you need, where and when. Every act that fits answers with a real quote.',
+    'Hire a band or performer',
+    'Tell us what you need, where and when. The Curatix team contacts you, suggests acts, or reaches the band you have in mind.',
   ),
   robots: { index: false, follow: true },
 };

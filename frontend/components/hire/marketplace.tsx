@@ -369,7 +369,7 @@ export function Marketplace() {
                 href="/hire/new"
                 className="inline-flex h-control items-center rounded-full bg-cta px-pill text-label text-cta-foreground transition-colors hover:bg-cta-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                Post a brief instead
+                Send a request instead
               </Link>
             )
           }

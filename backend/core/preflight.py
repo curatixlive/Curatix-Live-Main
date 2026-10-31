@@ -77,6 +77,7 @@ _FAKE_BACKENDS = {
     ),
     "SMS_PROVIDER": ("console", "no OTP or booking SMS would be delivered"),
     "WHATSAPP_PROVIDER": ("console", "no WhatsApp message would be delivered"),
+    "VENDOR_PAYOUT_BACKEND": ("fake", "organisers' KYC and payouts would never reach a bank"),
 }
 
 # Credentials each real adapter needs. Selecting the adapter without them is a
@@ -103,6 +104,7 @@ _ADAPTER_CREDENTIALS = {
     ),
     ("EMAIL_PROVIDER", "smtp"): ("SMTP_HOST", "SMTP_FROM_EMAIL"),
     ("SMS_PROVIDER", "http"): ("SMS_API_KEY", "SMS_SENDER_ID", "SMS_DLT_ENTITY_ID"),
+    ("VENDOR_PAYOUT_BACKEND", "cashfree"): ("CASHFREE_APP_ID", "CASHFREE_SECRET_KEY"),
     ("WHATSAPP_PROVIDER", "meta"): ("WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_ACCESS_TOKEN"),
     ("EVENT_BUS_BACKEND", "pubsub"): ("GCP_PROJECT_ID", "PUBSUB_TOPIC_EVENTS"),
     ("QUEUE_BACKEND", "cloud_tasks"): (

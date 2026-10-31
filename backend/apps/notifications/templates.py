@@ -110,6 +110,7 @@ CHANNEL_BY_TYPE: dict[str, str] = {
     NotificationType.BOOKING_CONFIRMATION_SMS: NotificationChannel.SMS,
     NotificationType.REFUND_CONFIRMATION: NotificationChannel.EMAIL,
     NotificationType.BOOKING_RECEIPT_SHARED: NotificationChannel.EMAIL,
+    NotificationType.GST_INVOICE: NotificationChannel.EMAIL,
     NotificationType.EVENT_CANCELLED_ATTENDEE: NotificationChannel.EMAIL,
     NotificationType.EVENT_DELETED_ORGANIZER: NotificationChannel.EMAIL,
     # All three refund-REQUEST messages are EMAIL, deliberately not SMS. Each
@@ -137,6 +138,7 @@ CHANNEL_BY_TYPE: dict[str, str] = {
     NotificationType.ADMIN_PERFORMER_REVIEW: NotificationChannel.EMAIL,
     NotificationType.ADMIN_HIRE_ENQUIRY: NotificationChannel.EMAIL,
     NotificationType.HIRE_ENQUIRY_RECEIVED: NotificationChannel.EMAIL,
+    NotificationType.HIRE_ENQUIRY_UPDATE: NotificationChannel.EMAIL,
     # EMAIL, deliberately not SMS. A waitlist alert is a link somebody has to
     # follow within minutes, and a DLT-approved 160-character SMS cannot carry
     # one that survives a copy-paste off a lock screen. Push would be the right
@@ -569,6 +571,53 @@ def _booking_confirmation_sms(ctx: dict) -> RenderedMessage:
             f"Your booking {ctx['booking_reference']} for {ctx['event_title']} is confirmed "
             f"({ctx['ticket_count']} ticket(s)). Check your email for tickets."
         ),
+    )
+
+
+def _gst_invoice(ctx: dict) -> RenderedMessage:
+    """The buyer's GST tax invoice, issued in the ORGANISER's name."""
+    import base64
+
+    organiser = str(ctx["organiser_name"])
+    event = str(ctx["event_title"])
+    facts = [
+        ("Invoice no.", str(ctx["invoice_number"])),
+        ("Issued by", organiser),
+        ("Event", event),
+        ("Amount", str(ctx["amount_display"])),
+        ("Date", str(ctx["issued_at"])),
+    ]
+    if ctx.get("gstin"):
+        facts.insert(2, ("GSTIN", str(ctx["gstin"])))
+    greeting = f"Hi {ctx['name']}," if ctx.get("name") else "Hi,"
+    attachments: tuple[EmailAttachment, ...] = ()
+    if ctx.get("pdf_b64"):
+        attachments = (
+            EmailAttachment(
+                filename=f"invoice-{ctx['invoice_number']}.pdf",
+                content=base64.b64decode(str(ctx["pdf_b64"])),
+                content_type="application/pdf",
+            ),
+        )
+    return RenderedMessage(
+        subject=f"Your GST invoice for {event}",
+        body=(
+            f"{greeting}\n\n{organiser} has issued a GST tax invoice for your booking "
+            f"for {event}. It is attached as a PDF.\n\n" + "\n".join(f"{k}: {v}" for k, v in facts)
+        ),
+        html=ui.render_email(
+            title=f"GST invoice for {event}",
+            preheader=f"Tax invoice {ctx['invoice_number']} from {organiser}.",
+            blocks=[
+                ui.heading("Your GST invoice"),
+                ui.paragraph(
+                    f"{greeting} {organiser} has issued a tax invoice for your booking. "
+                    "It is attached as a PDF."
+                ),
+                ui.facts(facts),
+            ],
+        ),
+        attachments=attachments,
     )
 
 
@@ -1152,6 +1201,42 @@ def _admin_hire_enquiry(ctx: dict) -> RenderedMessage:
     )
 
 
+def _hire_enquiry_update(ctx: dict) -> RenderedMessage:
+    """To the CUSTOMER: the team moved their hire request, with the team's own
+    message and the acts it suggests. The internal note is never in here."""
+    name = ctx.get("name") or "there"
+    status = str(ctx["status_label"])
+    note = str(ctx.get("note") or "")
+    bands = [str(b) for b in ctx.get("suggested_bands") or [] if b]
+    site = _site_url()
+    blocks = [
+        ui.heading("An update on your hire request"),
+        ui.paragraph(f"Hi {name}, your request is now: {status}."),
+    ]
+    if note:
+        blocks.append(ui.paragraph(f"From the Curatix team: “{note}”"))
+    if bands:
+        blocks.append(ui.facts([("Suggested", ", ".join(bands))]))
+    if site:
+        blocks.append(ui.button("See your request", f"{site}/hire/requests"))
+    body = f"Hi {name},\n\nYour hire request is now: {status}.\n"
+    if note:
+        body += f"\nFrom the Curatix team: {note}\n"
+    if bands:
+        body += f"\nSuggested: {', '.join(bands)}\n"
+    if site:
+        body += f"\n{site}/hire/requests\n"
+    return RenderedMessage(
+        subject=f"Your hire request: {status}",
+        body=body,
+        html=ui.render_email(
+            title="An update on your hire request",
+            preheader=note[:90] or f"Your request is now {status}.",
+            blocks=blocks,
+        ),
+    )
+
+
 def _hire_enquiry_received(ctx: dict) -> RenderedMessage:
     """To the CUSTOMER: we have it, and a person will reply.
 
@@ -1186,7 +1271,7 @@ def _hire_enquiry_received(ctx: dict) -> RenderedMessage:
         ),
     ]
     if site:
-        blocks.append(ui.button("See your enquiries", f"{site}/account/enquiries"))
+        blocks.append(ui.button("See your enquiries", f"{site}/hire/requests"))
     return RenderedMessage(
         subject="We have your hire enquiry",
         body=(
@@ -1197,7 +1282,7 @@ def _hire_enquiry_received(ctx: dict) -> RenderedMessage:
             f"City: {ctx['city']}\n"
             f"Date: {ctx['event_date']}\n\n"
             f"If anything changes you can withdraw it from your account.\n"
-            + (f"\n{site}/account/enquiries\n" if site else "")
+            + (f"\n{site}/hire/requests\n" if site else "")
         ),
         html=ui.render_email(
             title="Enquiry received",
@@ -1769,6 +1854,7 @@ _TEMPLATES: dict[str, Callable[[dict], RenderedMessage]] = {
     NotificationType.BOOKING_CONFIRMATION_SMS: _booking_confirmation_sms,
     NotificationType.REFUND_CONFIRMATION: _refund_confirmation,
     NotificationType.BOOKING_RECEIPT_SHARED: _booking_receipt_shared,
+    NotificationType.GST_INVOICE: _gst_invoice,
     NotificationType.REFUND_CONFIRMATION_SMS: _refund_confirmation_sms,
     NotificationType.OTP: _otp,
     NotificationType.EMAIL_VERIFICATION: _email_verification,
@@ -1788,6 +1874,7 @@ _TEMPLATES: dict[str, Callable[[dict], RenderedMessage]] = {
     NotificationType.ADMIN_PERFORMER_REVIEW: _admin_performer_review,
     NotificationType.ADMIN_HIRE_ENQUIRY: _admin_hire_enquiry,
     NotificationType.HIRE_ENQUIRY_RECEIVED: _hire_enquiry_received,
+    NotificationType.HIRE_ENQUIRY_UPDATE: _hire_enquiry_update,
     NotificationType.WAITLIST_AVAILABLE: _waitlist_available,
     NotificationType.EVENT_INVITE: _event_invite,
     NotificationType.WAITLIST_JOINED_ORGANIZER: _waitlist_joined_organizer,

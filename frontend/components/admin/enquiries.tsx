@@ -2,13 +2,17 @@
 
 import * as React from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Mail, Music4, Phone } from 'lucide-react';
+import { AlertTriangle, Mail, Music4, Phone, Plus, X } from 'lucide-react';
 import {
+  addEnquiryContact,
   decideEnquiry,
   fetchAdminEnquiries,
   type AdminEnquiry,
+  type ContactChannel,
+  type ContactedParty,
   type EnquiryStatus,
 } from '@/lib/api/admin';
+import { fetchPerformers, type PerformerCard } from '@/lib/api/performers';
 import { cursorFromNextLink } from '@/lib/api/events';
 import { errorMessage } from '@/lib/api/errors';
 import { formatMoney } from '@/lib/discovery/format';
@@ -93,16 +97,21 @@ export function EnquiryDesk() {
   );
   const active = TABS.find((entry) => entry.value === tab) ?? TABS[0]!;
 
-  const move = async (row: AdminEnquiry, status: EnquiryStatus, note?: string) => {
+  const save = async (
+    row: AdminEnquiry,
+    input: Parameters<typeof decideEnquiry>[1],
+  ): Promise<boolean> => {
     setBusyId(row.id);
     setError(null);
     try {
-      await decideEnquiry(row.id, { status, admin_note: note ?? row.admin_note });
+      await decideEnquiry(row.id, input);
       void client.invalidateQueries({ queryKey: ['admin', 'enquiries'] });
+      return true;
     } catch (thrown) {
       // The server's own message names the refusal ("the customer withdrew
       // this enquiry"), which is more use than anything written here.
       setError(errorMessage(thrown));
+      return false;
     } finally {
       setBusyId(null);
     }
@@ -113,8 +122,8 @@ export function EnquiryDesk() {
       <header className="flex flex-col gap-1">
         <h1 className="text-h3">Hire enquiries</h1>
         <p className="max-w-prose text-body-sm text-muted-foreground">
-          People asking about a band, a DJ or a performer. They hear back when somebody here gets in
-          touch.
+          Requests go only to this team. Contact the customer, suggest bands, or speak to the band they
+          named, and log each contact below.
         </p>
       </header>
 
@@ -183,7 +192,7 @@ export function EnquiryDesk() {
               key={row.id}
               row={row}
               busy={busyId === row.id}
-              onMove={(status, note) => void move(row, status, note)}
+              onSave={(input) => save(row, input)}
             />
           ))}
         </ul>
@@ -203,16 +212,44 @@ export function EnquiryDesk() {
   );
 }
 
+const CHANNELS: { value: ContactChannel; label: string }[] = [
+  { value: 'phone', label: 'Phone call' },
+  { value: 'whatsapp', label: 'WhatsApp' },
+  { value: 'email', label: 'Email' },
+  { value: 'meeting', label: 'Meeting' },
+];
+
+const STATUS_OPTIONS: { value: EnquiryStatus; label: string }[] = [
+  { value: 'new', label: 'New' },
+  { value: 'in_progress', label: 'Being handled' },
+  { value: 'closed_won', label: 'Booked' },
+  { value: 'closed_lost', label: 'Not booked' },
+];
+
+type Suggestion = { performer_id?: string; name: string };
+
+const FIELD =
+  'w-full rounded-md border border-input bg-surface px-3 py-2 text-body-sm text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring';
+
 function EnquiryCard({
   row,
   busy,
-  onMove,
+  onSave,
 }: {
   row: AdminEnquiry;
   busy: boolean;
-  onMove: (status: EnquiryStatus, note?: string) => void;
+  onSave: (input: Parameters<typeof decideEnquiry>[1]) => Promise<boolean>;
 }) {
   const [note, setNote] = React.useState(row.admin_note);
+  const [message, setMessage] = React.useState(row.customer_message ?? '');
+  const [status, setStatus] = React.useState<EnquiryStatus>(row.status);
+  const [bands, setBands] = React.useState<Suggestion[]>(
+    (row.suggested_bands ?? []).map((band) => ({
+      performer_id: band.performer_id || undefined,
+      name: band.name,
+    })),
+  );
+  const [saved, setSaved] = React.useState(false);
   const withdrawn = row.status === 'cancelled';
 
   return (
@@ -235,6 +272,18 @@ function EnquiryCard({
         </div>
         <StatusPill tone={TONE[row.status]}>{row.status_display}</StatusPill>
       </div>
+
+      {row.preferred_band ? (
+        <div className="flex items-start gap-2 rounded-lg border border-primary/30 bg-secondary p-3">
+          <Music4 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+          <div className="min-w-0">
+            <p className="text-caption uppercase tracking-wide text-muted-foreground">
+              Customer asked for
+            </p>
+            <p className="break-words text-body font-semibold">{row.preferred_band}</p>
+          </div>
+        </div>
+      ) : null}
 
       {/* The contact block, first and largest. An operator reading this on a
           phone needs the number before they need the budget, and a `tel:` is
@@ -297,7 +346,46 @@ function EnquiryCard({
           The customer withdrew this. Nothing more to do.
         </p>
       ) : (
-        <div className="flex flex-col gap-stack border-t border-border pt-3">
+        <form
+          className="flex flex-col gap-stack-lg border-t border-border pt-3"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setSaved(false);
+            const ok = await onSave({
+              status,
+              admin_note: note,
+              customer_message: message,
+              suggested_bands: bands.map((band) =>
+                band.performer_id
+                  ? { performer_id: band.performer_id, name: band.name }
+                  : { name: band.name },
+              ),
+            });
+            setSaved(ok);
+          }}
+        >
+          <BandEditor id={row.id} bands={bands} onChange={setBands} />
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={`message-${row.id}`} className="text-caption font-medium">
+              Message to customer
+            </label>
+            <textarea
+              id={`message-${row.id}`}
+              value={message}
+              rows={3}
+              maxLength={2000}
+              onChange={(event) => setMessage(event.target.value)}
+              placeholder="Hi Asha, we have spoken to the band and they are free on your date."
+              aria-describedby={`message-hint-${row.id}`}
+              className={FIELD}
+            />
+            <p id={`message-hint-${row.id}`} className="text-caption text-muted-foreground">
+              Shown to the customer on their request and sent with the status update by email and
+              WhatsApp. Leave it as it is to keep the last message.
+            </p>
+          </div>
+
           <div className="flex flex-col gap-1.5">
             <label htmlFor={`note-${row.id}`} className="text-caption font-medium">
               Note for the next operator
@@ -309,45 +397,342 @@ function EnquiryCard({
               maxLength={2000}
               onChange={(event) => setNote(event.target.value)}
               placeholder="Called twice, no answer. Trying again Thursday."
-              className="w-full rounded-md border border-input bg-surface px-3 py-2 text-body-sm text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              aria-describedby={`note-hint-${row.id}`}
+              className={FIELD}
             />
             {/* Said plainly, because the alternative is somebody writing a
                 judgement they assume is private and it not being. */}
-            <p className="text-caption text-muted-foreground">
+            <p id={`note-hint-${row.id}`} className="text-caption text-muted-foreground">
               Internal. The customer never sees this.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {row.status !== 'in_progress' ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => onMove('in_progress', note)}
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={`status-${row.id}`} className="text-caption font-medium">
+                Status
+              </label>
+              <select
+                id={`status-${row.id}`}
+                value={status}
+                onChange={(event) => setStatus(event.target.value as EnquiryStatus)}
+                className={cn(FIELD, 'h-control w-auto min-w-40 py-0')}
               >
-                I am handling this
-              </Button>
-            ) : null}
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => onMove('closed_won', note)}
-            >
-              Booked
+                {STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Button type="submit" size="sm" loading={busy}>
+              Save and notify
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              onClick={() => onMove('closed_lost', note)}
+            <span role="status" className="text-caption text-muted-foreground">
+              {saved ? 'Saved.' : ''}
+            </span>
+          </div>
+        </form>
+      )}
+
+      <ContactLog row={row} locked={withdrawn} />
+    </li>
+  );
+}
+
+/**
+ * Suggested bands: search live acts, or type a name for a band that is not on
+ * Curatix. A listed act keeps its id so the customer&apos;s page can link to it.
+ */
+function BandEditor({
+  id,
+  bands,
+  onChange,
+}: {
+  id: string;
+  bands: Suggestion[];
+  onChange: (next: Suggestion[]) => void;
+}) {
+  const [term, setTerm] = React.useState('');
+  const search = useDebouncedValue(term.trim(), 250);
+  const [results, setResults] = React.useState<PerformerCard[]>([]);
+  const [failed, setFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    if (search.length < 2) {
+      setResults([]);
+      setFailed(false);
+      return;
+    }
+    let live = true;
+    fetchPerformers({ q: search })
+      .then((page) => {
+        if (!live) return;
+        setResults(page.data.slice(0, 6));
+        setFailed(false);
+      })
+      .catch(() => {
+        if (!live) return;
+        setResults([]);
+        setFailed(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [search]);
+
+  const has = (candidate: Suggestion) =>
+    bands.some((band) =>
+      candidate.performer_id
+        ? band.performer_id === candidate.performer_id
+        : band.name.toLowerCase() === candidate.name.toLowerCase(),
+    );
+
+  const add = (candidate: Suggestion) => {
+    if (!candidate.name.trim() || has(candidate)) return;
+    onChange([...bands, candidate]);
+    setTerm('');
+    setResults([]);
+  };
+
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="text-caption font-medium">Suggested bands</legend>
+      {bands.length > 0 ? (
+        <ul className="flex flex-wrap gap-1.5">
+          {bands.map((band, index) => (
+            <li
+              key={`${band.performer_id ?? 'free'}-${band.name}`}
+              className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-muted py-0.5 pl-3 pr-1 text-body-sm"
             >
-              Not booked
+              <span className="truncate">
+                {band.name}
+                {band.performer_id ? '' : ' (not listed)'}
+              </span>
+              <button
+                type="button"
+                aria-label={`Remove ${band.name}`}
+                onClick={() => onChange(bands.filter((_, at) => at !== index))}
+                className="inline-flex size-7 items-center justify-center rounded-full hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="size-3.5" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-caption text-muted-foreground">None yet.</p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <input
+          type="search"
+          value={term}
+          onChange={(event) => setTerm(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter adds what was typed; it must not submit the whole update.
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              add({ name: term.trim() });
+            }
+          }}
+          aria-label="Search live acts or type a band name"
+          aria-describedby={`bands-hint-${id}`}
+          placeholder="Search acts on Curatix, or type any band name"
+          className={cn(FIELD, 'min-w-0 flex-1')}
+          maxLength={120}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!term.trim()}
+          onClick={() => add({ name: term.trim() })}
+        >
+          <Plus className="size-3.5" aria-hidden />
+          Add name
+        </Button>
+      </div>
+      <p id={`bands-hint-${id}`} className="text-caption text-muted-foreground">
+        Pick a live act to link it on the customer&apos;s page, or add a plain name for a band that is
+        not listed.
+      </p>
+
+      {failed ? (
+        <p role="alert" className="text-caption text-muted-foreground">
+          Could not search acts. You can still add a name.
+        </p>
+      ) : null}
+      {results.length > 0 ? (
+        <ul aria-label="Matching acts" className="flex flex-col gap-1">
+          {results.map((act) => (
+            <li key={act.id}>
+              <button
+                type="button"
+                disabled={has({ performer_id: act.id, name: act.stage_name })}
+                onClick={() => add({ performer_id: act.id, name: act.stage_name })}
+                className="flex min-h-control w-full items-center justify-between gap-3 rounded-md border border-border px-3 text-left text-body-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              >
+                <span className="truncate font-medium">{act.stage_name}</span>
+                <span className="shrink-0 text-caption text-muted-foreground">
+                  {act.city}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** What has been done so far, newest first, and a form to log the next contact. */
+function ContactLog({ row, locked }: { row: AdminEnquiry; locked: boolean }) {
+  const client = useQueryClient();
+  const [open, setOpen] = React.useState(false);
+  const [channel, setChannel] = React.useState<ContactChannel>('phone');
+  const [contacted, setContacted] = React.useState<ContactedParty>('customer');
+  const [note, setNote] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const contacts = [...(row.contacts ?? [])].sort(
+    (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
+  );
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!note.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await addEnquiryContact(row.id, { channel, contacted, note: note.trim() });
+      setNote('');
+      setOpen(false);
+      void client.invalidateQueries({ queryKey: ['admin', 'enquiries'] });
+    } catch (thrown) {
+      setError(errorMessage(thrown));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section
+      aria-labelledby={`contacts-${row.id}`}
+      className="flex flex-col gap-2 border-t border-border pt-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id={`contacts-${row.id}`} className="text-caption font-medium">
+          Contact log ({contacts.length})
+        </h3>
+        {!locked ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <Plus className="size-3.5" aria-hidden />
+            Add contact
+          </Button>
+        ) : null}
+      </div>
+
+      {open ? (
+        <form
+          onSubmit={submit}
+          className="flex flex-col gap-2 rounded-lg border border-border bg-sunken p-3"
+        >
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={`channel-${row.id}`} className="text-caption font-medium">
+                Channel
+              </label>
+              <select
+                id={`channel-${row.id}`}
+                value={channel}
+                onChange={(event) => setChannel(event.target.value as ContactChannel)}
+                className={cn(FIELD, 'h-control py-0')}
+              >
+                {CHANNELS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={`who-${row.id}`} className="text-caption font-medium">
+                Contacted
+              </label>
+              <select
+                id={`who-${row.id}`}
+                value={contacted}
+                onChange={(event) => setContacted(event.target.value as ContactedParty)}
+                className={cn(FIELD, 'h-control py-0')}
+              >
+                <option value="customer">The customer</option>
+                <option value="band">A band</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={`contact-note-${row.id}`} className="text-caption font-medium">
+              What was said
+            </label>
+            <textarea
+              id={`contact-note-${row.id}`}
+              value={note}
+              rows={2}
+              maxLength={2000}
+              required
+              onChange={(event) => setNote(event.target.value)}
+              className={FIELD}
+            />
+          </div>
+          {error ? (
+            <p role="alert" className="text-caption text-muted-foreground">
+              {error}
+            </p>
+          ) : null}
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" loading={busy} disabled={!note.trim()}>
+              Log contact
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
+              Cancel
             </Button>
           </div>
-        </div>
+        </form>
+      ) : null}
+
+      {contacts.length === 0 ? (
+        <p className="text-caption text-muted-foreground">Nobody has been contacted yet.</p>
+      ) : (
+        <ol className="flex flex-col gap-2">
+          {contacts.map((contact) => (
+            <li key={contact.id} className="rounded-lg bg-muted p-3 text-body-sm">
+              <p className="flex flex-wrap items-center gap-x-2 text-caption text-muted-foreground">
+                <span className="font-medium text-foreground">
+                  {contact.channel_display} with {contact.contacted === 'band' ? 'a band' : 'the customer'}
+                </span>
+                <time dateTime={contact.created_at}>
+                  {new Date(contact.created_at).toLocaleString('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })}
+                </time>
+                {contact.admin_email ? <span className="truncate">{contact.admin_email}</span> : null}
+              </p>
+              <p className="mt-1 whitespace-pre-line text-foreground">{contact.note}</p>
+            </li>
+          ))}
+        </ol>
       )}
-    </li>
+    </section>
   );
 }

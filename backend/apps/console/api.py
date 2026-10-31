@@ -56,6 +56,7 @@ from .schemas import (
     BreakdownSerializer,
     DecideEnquirySerializer,
     DeleteEventResultSerializer,
+    EnquiryContactSerializer,
     HealthSerializer,
     ModerationDecisionSerializer,
     ModerationQueueSerializer,
@@ -301,8 +302,30 @@ class EnquiryDecisionView(ConsoleView):
             actor_id=cast(User, request.user).id,
             status=payload.validated_data["status"],
             admin_note=payload.validated_data.get("admin_note", ""),
+            customer_message=payload.validated_data.get("customer_message"),
+            suggested_bands=payload.validated_data.get("suggested_bands"),
         )
         return _no_store(Response(AdminEnquirySerializer(enquiry_payloads([updated])[0]).data))
+
+
+class EnquiryContactView(ConsoleView):
+    """Log one contact made with the customer or a band about an enquiry."""
+
+    @extend_schema(request=EnquiryContactSerializer, responses={201: AdminEnquirySerializer})
+    def post(self, request: Request, enquiry_id: UUID) -> Response:
+        from apps.console.selectors import enquiry_payloads
+        from apps.performers.repositories import BookingRequestRepository
+        from config.di import build_marketplace_service
+
+        payload = EnquiryContactSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        build_marketplace_service().log_contact(
+            request_id=enquiry_id, actor_id=cast(User, request.user).id, **payload.validated_data
+        )
+        row = BookingRequestRepository().get_by_id(enquiry_id)
+        return _no_store(
+            Response(AdminEnquirySerializer(enquiry_payloads([row])[0]).data, status=201)
+        )
 
 
 class UserRoleView(ConsoleView):

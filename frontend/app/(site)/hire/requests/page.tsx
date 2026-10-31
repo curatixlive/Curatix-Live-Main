@@ -5,7 +5,7 @@ import { Container } from '@/components/shell/container';
 import { MyRequests } from '@/components/hire/my-requests';
 
 export const metadata: Metadata = {
-  title: 'Your briefs',
+  title: 'Your requests',
   robots: { index: false, follow: false },
 };
 
@@ -14,16 +14,16 @@ export default function MyRequestsPage() {
     <Container className="flex flex-col gap-6 py-8 sm:gap-8 lg:py-14">
       <header className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
-          <h1 className="text-h3 sm:text-h2">Your briefs</h1>
+          <h1 className="text-h3 sm:text-h2">Your requests</h1>
           <p className="mt-1 text-body-sm text-muted-foreground">
-            Every brief you have posted, and the quotes on it.
+            Every request you have sent, and what the Curatix team has said about it.
           </p>
         </div>
         <Link
           href="/hire/new"
           className="inline-flex h-control items-center rounded-full bg-cta px-pill text-label text-cta-foreground transition-colors hover:bg-cta-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Post a brief
+          Send a request
         </Link>
       </header>
       <MyRequests />

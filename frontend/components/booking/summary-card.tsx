@@ -211,7 +211,9 @@ export function SummaryCard({ className }: { className?: string }) {
         </div>
         {total > 0 ? (
           <p className="text-caption text-muted-foreground">
-            Includes a {formatFromPrice(fee)} platform fee. No other charges.
+            {booking?.gst
+              ? `Includes ${formatFromPrice(booking.gst)} GST and a ${formatFromPrice(fee)} platform fee.`
+              : `Includes a ${formatFromPrice(fee)} platform fee. No other charges.`}
           </p>
         ) : null}
       </div>

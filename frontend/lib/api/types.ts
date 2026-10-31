@@ -384,9 +384,11 @@ export type Booking = {
    *
    * SUBTRACTED from `total_amount`, unlike `platform_fee` and `donation`,
    * which are added — so the bill's own arithmetic is
-   * `sum(items) - discount + platform_fee + donation === total_amount`.
+   * `sum(items) - discount + gst + platform_fee + donation === total_amount`.
    */
   discount: number;
+  /** GST added on top of the tickets (organiser prices exclude GST), else 0. */
+  gst?: number;
   /**
    * The code that produced `discount`, or null.
    *
@@ -461,9 +463,11 @@ export type MyBooking = {
    *
    * SUBTRACTED from `total_amount`, unlike `platform_fee` and `donation`,
    * which are added — so the bill's own arithmetic is
-   * `sum(items) - discount + platform_fee + donation === total_amount`.
+   * `sum(items) - discount + gst + platform_fee + donation === total_amount`.
    */
   discount: number;
+  /** GST added on top of the tickets (organiser prices exclude GST), else 0. */
+  gst?: number;
   /** The code that produced `discount`, or null. Joined by the list query. */
   coupon_code: string | null;
 

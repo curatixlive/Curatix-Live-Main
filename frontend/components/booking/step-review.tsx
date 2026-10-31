@@ -764,6 +764,7 @@ export function ReviewStep() {
       }));
   const total = booking?.total_amount ?? totals.grandTotal;
   const fee = booking?.platform_fee ?? totals.platformFee;
+  const gst = booking?.gst ?? 0;
   /**
    * ── THE SUMMARY HAS TO ADD UP ───────────────────────────────────────────
    *
@@ -792,7 +793,12 @@ export function ReviewStep() {
       // exactly the discount and the column below stops adding up — which is
       // the same class of bug the comment above was written for, one line
       // further on.
-      booking.total_amount - booking.platform_fee - booking.donation + booking.discount
+      // GST added on top (organiser prices exclude GST) is its own row too.
+      booking.total_amount -
+        booking.platform_fee -
+        booking.donation -
+        (booking.gst ?? 0) +
+        booking.discount
     : lines.reduce((sum, line) => sum + line.unit_price * line.quantity, 0);
   const ticketCount = lines.reduce((sum, line) => sum + line.quantity, 0);
 
@@ -1044,6 +1050,7 @@ export function ReviewStep() {
                   credit
                 />
               ) : null}
+              {gst > 0 ? <SummaryRow label="GST" value={gst} /> : null}
               <SummaryRow label="Fees and charges" value={fee} />
               {donation > 0 ? <SummaryRow label="Donation" value={donation} /> : null}
             </div>
@@ -1060,7 +1067,7 @@ export function ReviewStep() {
                 {/* Summed from the rows ABOVE it, discount included, so the
                     column a reader checks by hand cannot disagree with the
                     number they are about to pay. */}
-                {formatFromPrice(booking ? orderAmount - discount + fee + donation : total)}
+                {formatFromPrice(booking ? orderAmount - discount + gst + fee + donation : total)}
               </span>
             </div>
           </div>

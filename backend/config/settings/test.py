@@ -105,3 +105,8 @@ PLATFORM_ADMIN_EMAILS = []
 NOTIFICATION_DISPLAY_TIMEZONE = "Asia/Kolkata"
 
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+# Existing settlement tests exercise the automatic release; wallet tests set
+# PAYOUTS_MODE themselves.
+PAYOUTS_MODE = "settlements"
+VENDOR_PAYOUT_BACKEND = "fake"

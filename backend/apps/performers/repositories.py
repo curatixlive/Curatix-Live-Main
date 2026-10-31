@@ -499,6 +499,7 @@ class BookingRequestRepository:
         status: str,
         handled_by_id,
         admin_note: str,
+        extra: dict | None = None,
     ) -> bool:
         """Move an enquiry, and record who moved it.
 
@@ -517,6 +518,7 @@ class BookingRequestRepository:
                 handled_by_id=handled_by_id,
                 admin_note=admin_note,
                 updated_at=timezone.now(),
+                **(extra or {}),
             )
         )
         return updated == 1
@@ -657,3 +659,32 @@ class QuoteRepository:
             .annotate(total=Count("id"))
         )
         return {row["request_id"]: int(row["total"]) for row in rows}
+
+
+class EnquiryContactRepository:
+    def add(self, **fields):
+        from .models import EnquiryContact
+
+        return EnquiryContact.objects.create(**fields)
+
+    def for_requests(self, request_ids) -> dict:
+        from .models import EnquiryContact
+
+        out: dict = {}
+        for row in (
+            EnquiryContact.objects.filter(request_id__in=list(request_ids))
+            .select_related("admin")
+            .order_by("-created_at")
+        ):
+            out.setdefault(row.request_id, []).append(row)
+        return out
+
+    def live_performer_names(self, ids) -> dict:
+        from .models import PerformerStatus
+
+        return {
+            str(pid): name
+            for pid, name in Performer.objects.filter(
+                pk__in=list(ids), status=PerformerStatus.LIVE, deleted_at__isnull=True
+            ).values_list("id", "stage_name")
+        }

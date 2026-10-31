@@ -283,6 +283,20 @@ TEMPLATES: dict[str, WhatsAppTemplate] = {
             _clean(ctx.get("tickets_url"), _site("/account/tickets")),
         ],
     ),
+    NotificationType.WA_HIRE_UPDATE: WhatsAppTemplate(
+        name="curatix_hire_update",
+        category="UTILITY",
+        body=(
+            "Hi {{1}}, an update on your request to hire a performer: it is now {{2}}. "
+            "Message from our team: {{3}}. See it here: {{4}} - Curatix"
+        ),
+        params=lambda ctx: [
+            _name(ctx),
+            _clean(ctx.get("status_label"), "being handled"),
+            _clean(ctx.get("note"), "we will be in touch shortly"),
+            _site("/hire/requests"),
+        ],
+    ),
     NotificationType.WA_EVENT_CHANGED: WhatsAppTemplate(
         name="curatix_event_changed",
         category="UTILITY",
@@ -451,6 +465,7 @@ TEMPLATES: dict[str, WhatsAppTemplate] = {
 
 #: Email type -> its WhatsApp sibling, sent beside it to an opted-in person.
 COMPANIONS: dict[str, str] = {
+    NotificationType.HIRE_ENQUIRY_UPDATE: NotificationType.WA_HIRE_UPDATE,
     NotificationType.REFUND_CONFIRMATION: NotificationType.WA_REFUND,
     NotificationType.EVENT_REMINDER: NotificationType.WA_EVENT_REMINDER,
     NotificationType.WAITLIST_AVAILABLE: NotificationType.WA_WAITLIST_AVAILABLE,

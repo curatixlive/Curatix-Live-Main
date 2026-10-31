@@ -58,6 +58,8 @@ class NotificationType(models.TextChoices):
     # `apps.booking.receipt_pdf` for why that is a security decision rather
     # than a content preference.
     BOOKING_RECEIPT_SHARED = "booking_receipt_shared", "Shared booking receipt"
+    # A GST tax invoice in the ORGANISER's name (apps/billing), PDF attached.
+    GST_INVOICE = "gst_invoice", "GST tax invoice"
     REFUND_CONFIRMATION = "refund_confirmation", "Refund confirmation email"
     # An operator removed an event. Two audiences, two messages: the ATTENDEE
     # is told their booking is cancelled and their money is coming back; the
@@ -108,6 +110,7 @@ class NotificationType(models.TextChoices):
     ADMIN_PERFORMER_REVIEW = "admin_performer_review", "Admin: performer awaiting review"
     ADMIN_HIRE_ENQUIRY = "admin_hire_enquiry", "Admin: hire enquiry received"
     HIRE_ENQUIRY_RECEIVED = "hire_enquiry_received", "Hire enquiry received"
+    HIRE_ENQUIRY_UPDATE = "hire_enquiry_update", "Hire enquiry status update"
     # A seat came back on a sold-out event and somebody was waiting. Its own
     # type rather than a reuse of EVENT_REMINDER: that goes to people who
     # ALREADY HOLD a ticket and says "this is soon"; this goes to people who
@@ -168,6 +171,7 @@ class NotificationType(models.TextChoices):
     WA_PAYOUT_FAILED = "wa_payout_failed", "WhatsApp: payout failed"
     WA_COHOST_ADDED = "wa_cohost_added", "WhatsApp: added as co-host"
     WA_DAILY_SALES_SUMMARY = "wa_daily_sales_summary", "WhatsApp: daily sales summary"
+    WA_HIRE_UPDATE = "wa_hire_update", "WhatsApp: hire enquiry update"
 
 
 class NotificationLog(models.Model):

@@ -33,6 +33,7 @@ from core.ports.push_port import PushPort
 from core.ports.sms_port import SmsPort
 from core.ports.storage_port import StoragePort
 from core.ports.task_queue_port import TaskQueuePort
+from core.ports.vendor_payout_port import VendorPayoutPort
 from core.ports.whatsapp_port import WhatsAppPort
 
 if TYPE_CHECKING:
@@ -427,6 +428,50 @@ def whatsapp_port() -> WhatsAppPort:
             api_version=settings.WHATSAPP_API_VERSION,
         )
     raise ValueError(f"Unknown WHATSAPP_PROVIDER: {backend!r}")
+
+
+@lru_cache(maxsize=1)
+def vendor_payout_port() -> VendorPayoutPort:
+    """Organiser payouts: Cashfree Easy Split vendors, or the in-memory fake."""
+    backend = settings.VENDOR_PAYOUT_BACKEND
+    if backend == "fake":
+        from core.adapters.local.fake_vendor_payout import FakeVendorPayoutAdapter
+
+        return FakeVendorPayoutAdapter()
+    if backend == "cashfree":
+        from core.adapters.cashfree_split.adapter import CashfreeVendorPayoutAdapter
+
+        return CashfreeVendorPayoutAdapter(
+            client_id=settings.CASHFREE_APP_ID,
+            client_secret=settings.CASHFREE_SECRET_KEY,
+            environment=settings.CASHFREE_ENVIRONMENT,
+            schedule_option=settings.CASHFREE_VENDOR_SCHEDULE_OPTION,
+        )
+    raise ValueError(f"Unknown VENDOR_PAYOUT_BACKEND: {backend!r}")
+
+
+def build_wallet_service():
+    """The organiser wallet: KYC onboarding, ledger and payouts."""
+    from apps.accounts.repositories import UserRepository
+    from apps.organizations.repositories import OrganizationRepository
+    from apps.wallet.repositories import (
+        PayoutAccountRepository,
+        PayoutRequestRepository,
+        PayoutSettingsRepository,
+        WalletEntryRepository,
+    )
+    from apps.wallet.services import WalletService
+
+    return WalletService(
+        accounts=PayoutAccountRepository(),
+        entries=WalletEntryRepository(),
+        payouts=PayoutRequestRepository(),
+        settings_repo=PayoutSettingsRepository(),
+        provider=vendor_payout_port(),
+        task_queue=task_queue_port(),
+        organizations=OrganizationRepository(),
+        users=UserRepository(),
+    )
 
 
 @lru_cache(maxsize=1)
@@ -1029,7 +1074,11 @@ def build_promo_campaign_service():
     from apps.organizer.repositories import OrganizerRepository
     from apps.organizer.services import CampaignService
 
-    return CampaignService(repository=OrganizerRepository(), notifier=build_notification_service())
+    return CampaignService(
+        repository=OrganizerRepository(),
+        notifier=build_notification_service(),
+        wallet=build_wallet_service(),
+    )
 
 
 def build_event_invite_service():
@@ -1081,6 +1130,7 @@ def build_ticketing_service() -> TicketingService:
 
 
 def build_booking_service() -> BookingService:
+    from apps.billing.repositories import GstProfileRepository
     from apps.booking.repositories import (
         BookingRepository,
         FeePolicyRepository,
@@ -1106,6 +1156,22 @@ def build_booking_service() -> BookingService:
         platform_fee_bps=settings.PLATFORM_FEE_BPS,
         donation_max_minor=settings.DONATION_MAX_MINOR,
         fee_policies=FeePolicyRepository(),
+        gst_rates=GstProfileRepository(),
+    )
+
+
+def build_billing_service():
+    """Organiser GST profile and the buyer tax invoices issued in their name."""
+    from apps.billing.handlers import email_invoice
+    from apps.billing.repositories import GstProfileRepository, InvoiceRepository
+    from apps.billing.services import BillingService
+    from apps.organizations.repositories import OrganizationRepository
+
+    return BillingService(
+        profiles=GstProfileRepository(),
+        invoices=InvoiceRepository(),
+        organizations=OrganizationRepository(),
+        notifier=email_invoice,
     )
 
 

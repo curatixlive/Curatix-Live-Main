@@ -22,7 +22,9 @@ import {
   type CampaignChannel,
   type CampaignSegment,
 } from '@/lib/api/campaigns';
-import { formatEventDateTime } from '@/lib/discovery/format';
+import { formatEventDateTime, formatMoney } from '@/lib/discovery/format';
+import { discountPct, whatsappCost } from '@/lib/wallet/price';
+import type { CampaignOverview } from '@/lib/api/campaigns';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -95,6 +97,7 @@ export function Campaigns() {
           <Composer
             cities={overview.data.cities ?? []}
             whatsappAvailable={Boolean(overview.data.whatsapp_available)}
+            whatsappPrice={overview.data.whatsapp_price ?? null}
           />
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -188,7 +191,15 @@ export function Campaigns() {
   );
 }
 
-function Composer({ cities, whatsappAvailable }: { cities: string[]; whatsappAvailable: boolean }) {
+function Composer({
+  cities,
+  whatsappAvailable,
+  whatsappPrice,
+}: {
+  cities: string[];
+  whatsappAvailable: boolean;
+  whatsappPrice: CampaignOverview['whatsapp_price'];
+}) {
   // Email always available; WhatsApp only once the key is connected, and then
   // it reaches only the people who opted in (the count says how many).
   const [channels, setChannels] = React.useState<CampaignChannel[]>(['email']);
@@ -259,6 +270,9 @@ function Composer({ cities, whatsappAvailable }: { cities: string[]; whatsappAva
         text: [
           usingEmail ? `Emailed ${outcome.sent} ${outcome.sent === 1 ? 'person' : 'people'}.` : '',
           usingWhatsApp ? `Sent ${outcome.whatsapp_sent ?? 0} on WhatsApp.` : '',
+          usingWhatsApp && outcome.whatsapp_cost_minor !== undefined
+            ? `Charged ${formatMoney(outcome.whatsapp_cost_minor)} from your wallet.`
+            : '',
           outcome.failed ? `${outcome.failed} could not be sent.` : '',
         ]
           .filter(Boolean)
@@ -352,6 +366,44 @@ function Composer({ cities, whatsappAvailable }: { cities: string[]; whatsappAva
           </p>
         </div>
 
+        {usingWhatsApp && whatsappPrice ? (
+          <dl
+            aria-label="WhatsApp cost"
+            className="grid gap-1 rounded-lg border border-border p-3 text-body-sm sm:grid-cols-3"
+          >
+            <div>
+              <dt className="text-caption text-muted-foreground">Price per message</dt>
+              <dd>
+                {discountPct(whatsappPrice.regular_minor, whatsappPrice.current_minor) > 0 ? (
+                  <>
+                    <s className="text-muted-foreground">
+                      {formatMoney(whatsappPrice.regular_minor)}
+                    </s>{' '}
+                    <strong>{formatMoney(whatsappPrice.current_minor)}</strong> ·{' '}
+                    {discountPct(whatsappPrice.regular_minor, whatsappPrice.current_minor)}% off
+                  </>
+                ) : (
+                  <strong>{formatMoney(whatsappPrice.current_minor)}</strong>
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-caption text-muted-foreground">Opted-in recipients</dt>
+              <dd>{whatsappRecipients ?? '…'}</dd>
+            </div>
+            <div>
+              <dt className="text-caption text-muted-foreground">Estimated cost</dt>
+              <dd>
+                <strong>
+                  {whatsappRecipients === null
+                    ? '…'
+                    : formatMoney(whatsappCost(whatsappPrice.current_minor, whatsappRecipients))}
+                </strong>
+              </dd>
+            </div>
+          </dl>
+        ) : null}
+
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
           <Button
             type="submit"
@@ -384,6 +436,14 @@ function Composer({ cities, whatsappAvailable }: { cities: string[]; whatsappAva
             )}
           >
             {result.text}
+            {result.tone === 'error' && usingWhatsApp ? (
+              <>
+                {' '}
+                <Link href="/dashboard/wallet" className="underline underline-offset-4">
+                  Open your wallet
+                </Link>
+              </>
+            ) : null}
           </p>
         ) : null}
       </form>

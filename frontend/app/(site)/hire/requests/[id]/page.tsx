@@ -4,7 +4,7 @@ import { Container } from '@/components/shell/container';
 import { RequestDetail } from '@/components/hire/request-detail';
 
 export const metadata: Metadata = {
-  title: 'Your brief',
+  title: 'Your request',
   // Per-customer and not public. Never indexed.
   robots: { index: false, follow: false },
 };

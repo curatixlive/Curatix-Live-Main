@@ -154,6 +154,32 @@ SCHEDULE: tuple[ScheduledJob, ...] = (
         payload={},
         why="Time-based messages: hold expiring, event day, pre-sale, milestones, daily summary.",
     ),
+    ScheduledJob(
+        task_name="wallet.process_due_payouts",
+        # Fifteen minutes. A general payout is promised for the next working
+        # day at 10:00 IST, so a quarter-hour of latency is invisible; instant
+        # payouts are enqueued directly at request time and never wait for this.
+        interval_seconds=900,
+        payload={},
+        why="Sends scheduled (general) organiser payouts to Cashfree once due.",
+    ),
+    ScheduledJob(
+        task_name="wallet.assign_splits",
+        # Five minutes. Cashfree accepts a split only ~2 minutes after capture,
+        # and an unassigned sale is money Cashfree has not yet put in the
+        # organiser's vendor balance, so this must not lag by hours.
+        interval_seconds=300,
+        payload={},
+        why="Tells Cashfree which organiser each captured sale belongs to.",
+    ),
+    ScheduledJob(
+        task_name="wallet.refresh_kyc",
+        # Ten minutes. Cashfree verifies a vendor asynchronously; until this
+        # runs, an organiser who passed KYC still sees "pending".
+        interval_seconds=600,
+        payload={},
+        why="Pulls Cashfree's KYC verdict for organisers still pending.",
+    ),
 )
 
 

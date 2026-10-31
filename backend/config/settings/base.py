@@ -52,6 +52,8 @@ INSTALLED_APPS = [
     "apps.checkin",
     "apps.notifications",
     "apps.settlements",
+    "apps.wallet",
+    "apps.billing",
     # Read-only operator console: platform aggregates across every module.
     "apps.console",
     "apps.organizer",
@@ -391,6 +393,18 @@ CASHFREE_SECRET_KEY = env.str("CASHFREE_SECRET_KEY", default="")
 # environments — and a flag inverted by a typo silently points test
 # credentials at the live API, which answers 401 on the first real checkout.
 CASHFREE_ENVIRONMENT = env.str("CASHFREE_ENVIRONMENT", default="sandbox")
+# ── ORGANISER PAYOUTS: the wallet (apps/wallet) ───────────────────────────
+# `cashfree` registers each organiser as a Cashfree Easy Split vendor (Cashfree
+# runs KYC, holds their share, pays their bank); `fake` is the dev/test stand-in
+# and production refuses it. Uses CASHFREE_APP_ID / CASHFREE_SECRET_KEY /
+# CASHFREE_ENVIRONMENT above. See WALLET_SETUP.md.
+VENDOR_PAYOUT_BACKEND = env.str("VENDOR_PAYOUT_BACKEND", default="fake")
+# Cashfree settlement-cycle id for new vendors (Easy Split "schedule_option").
+CASHFREE_VENDOR_SCHEDULE_OPTION = env.int("CASHFREE_VENDOR_SCHEDULE_OPTION", default=1)
+# `wallet`: organisers request payouts from their wallet, and the old automatic
+# settlement release is switched off so nobody can be paid twice.
+# `settlements`: the previous automatic release (Razorpay Route).
+PAYOUTS_MODE = env.str("PAYOUTS_MODE", default="wallet")
 
 # ── WHICH GATEWAYS A CUSTOMER MAY CHOOSE BETWEEN ─────────────────────────
 #

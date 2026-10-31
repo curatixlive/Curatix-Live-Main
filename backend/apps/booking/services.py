@@ -159,6 +159,7 @@ class BookingService:
         platform_fee_bps: int,
         donation_max_minor: int,
         fee_policies=None,
+        gst_rates=None,
     ) -> None:
         self._bookings = bookings
         self._tickets = tickets
@@ -175,6 +176,9 @@ class BookingService:
         self._qr_secret = qr_secret
         self._hold_minutes = hold_minutes
         self._platform_fee_bps = platform_fee_bps
+        #: `billing.GstProfileRepository`: the GST rate an organiser adds ON TOP
+        #: of ticket prices. None (tests) = no GST, as for most organisers.
+        self._gst_rates = gst_rates
         #: `FeePolicyRepository`: the admin-set per-ticket buyer fee (see
         #: `fees.py`). None keeps the flat `platform_fee_bps` of the subtotal,
         #: which is how services built directly in tests are priced.
@@ -507,11 +511,20 @@ class BookingService:
         """
         return (subtotal_minor * self._platform_fee_bps + 5_000) // 10_000
 
+    def _gst_bps(self, event_id: uuid.UUID | str) -> int:
+        return self._gst_rates.on_top_bps_for_event(event_id) if self._gst_rates else 0
+
+    @staticmethod
+    def _gst_on(charged_minor: int, bps: int) -> int:
+        """GST added on a (discounted) ticket subtotal, integer paise, half up."""
+        return (charged_minor * bps + 5_000) // 10_000 if bps else 0
+
     def _buyer_fee(
         self,
         event_id: uuid.UUID | str,
         lines: list[tuple[int, int]],
         discount_minor: int = 0,
+        gst_bps: int = 0,
     ) -> int:
         """The fee ADDED for the buyer on `(unit_price, quantity)` lines.
 
@@ -519,6 +532,12 @@ class BookingService:
         larger of platform% and the minimum); the organiser still receives the
         full ticket price. Otherwise the flat legacy percentage of the subtotal.
         """
+        if gst_bps:
+            # The fee is charged on ticket + GST: gross every line (and the
+            # discount) up by the rate, so a per-ticket schedule still sees
+            # per-ticket amounts.
+            lines = [(self._gst_on(price, gst_bps) + price, qty) for price, qty in lines]
+            discount_minor += self._gst_on(discount_minor, gst_bps)
         if self._fee_policies is None:
             subtotal = sum(price * qty for price, qty in lines)
             return self._platform_fee_for(subtotal - discount_minor)
@@ -709,10 +728,12 @@ class BookingService:
                 # unlocked read would let a sale phase change between the two
                 # and bill a percentage of a price nobody was charged.
                 subtotal = sum(q * price for _, q, price, _, _, _ in priced)
+                gst_bps = self._gst_bps(event_id)
+                gst_amount = self._gst_on(subtotal, gst_bps)
                 platform_fee = self._buyer_fee(
-                    event_id, [(price, q) for _, q, price, _, _, _ in priced]
+                    event_id, [(price, q) for _, q, price, _, _, _ in priced], gst_bps=gst_bps
                 )
-                total_amount = subtotal + platform_fee + donation_minor
+                total_amount = subtotal + gst_amount + platform_fee + donation_minor
 
                 booking = self._bookings.create(
                     id=booking_id,
@@ -721,6 +742,7 @@ class BookingService:
                     hold_expires_at=hold_expires_at,
                     total_amount_minor=total_amount,
                     platform_fee_minor=platform_fee,
+                    gst_amount_minor=gst_amount,
                     donation_amount_minor=donation_minor,
                     idempotency_key=idempotency_key,
                 )
@@ -1322,9 +1344,16 @@ class BookingService:
         lines = [
             (item.unit_price_minor, item.quantity) for item in self._bookings.list_items(booking.id)
         ]
-        booking.platform_fee_minor = self._buyer_fee(booking.event_id, lines, discount_minor)
+        gst_bps = self._gst_bps(booking.event_id)
+        booking.gst_amount_minor = self._gst_on(charged_subtotal, gst_bps)
+        booking.platform_fee_minor = self._buyer_fee(
+            booking.event_id, lines, discount_minor, gst_bps=gst_bps
+        )
         booking.total_amount_minor = (
-            charged_subtotal + booking.platform_fee_minor + booking.donation_amount_minor
+            charged_subtotal
+            + booking.gst_amount_minor
+            + booking.platform_fee_minor
+            + booking.donation_amount_minor
         )
         booking.payment_order_id = ""
         self._bookings.save(booking)

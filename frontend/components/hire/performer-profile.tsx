@@ -215,13 +215,13 @@ export function PerformerProfile({ performer }: { performer: PerformerDetail }) 
                 promise something nobody has agreed to. */}
             <p className="mt-1 text-caption text-muted-foreground">
               {performer.base_price_minor === null
-                ? 'They quote per event. Send a brief and they will come back with a number.'
-                : 'A starting point. You get a real quote once they see your date and brief.'}
+                ? 'Priced per event. Send a request and our team will come back with a number.'
+                : 'A starting point. Our team confirms the real price once they know your date.'}
             </p>
           </div>
 
           <Link
-            href={`/hire/new?type=${performer.performer_type}&city=${encodeURIComponent(performer.city)}`}
+            href={`/hire/new?type=${performer.performer_type}&city=${encodeURIComponent(performer.city)}&band=${encodeURIComponent(performer.stage_name)}`}
             className={cn(
               // `--cta`, not `--primary`. The primary ACTION is the near-black
               // pill; `--primary` is the wayfinding violet and is never a call
@@ -231,12 +231,13 @@ export function PerformerProfile({ performer }: { performer: PerformerDetail }) 
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
             )}
           >
-            Request a quote
+            Request this band
           </Link>
 
           <p className="text-caption text-muted-foreground">
-            You post one brief — the date, the city and your budget — and every act that fits
-            answers it, including this one. No account needed to browse; you sign in to post.
+            Send one request with the date, the city and your budget. The Curatix team reads it,
+            contacts you, and arranges this act or suggests others that fit. No account needed to
+            browse; you sign in to send.
           </p>
 
           <div className="border-t border-border pt-4">

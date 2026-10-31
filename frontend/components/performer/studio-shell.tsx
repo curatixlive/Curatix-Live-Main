@@ -4,12 +4,9 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  BarChart3,
-  CalendarDays,
   Eye,
   Images,
   Inbox,
-  KanbanSquare,
   Loader2,
   Music4,
   UserCog,
@@ -17,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth/auth-provider';
 import { PERFORMER_TYPE_LABELS } from '@/lib/api/performers';
-import { profileState, useAct, useMyActs, usePipeline } from '@/lib/performer/studio';
+import { profileState, useAct, useMyActs } from '@/lib/performer/studio';
 import { StatusPill } from '@/components/organizer/primitives';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils/cn';
@@ -28,16 +25,10 @@ import { cn } from '@/lib/utils/cn';
  * ── IT IS SCOPED TO ONE ACT, NOT TO AN ACCOUNT ────────────────────────────
  *
  * An organisation may list several acts — a DJ and a live band under one
- * roof — and almost nothing in this workspace makes sense across them. Leads
- * are matched per act, quotes belong to an act, and a profile IS an act. So
+ * roof — and almost nothing in this workspace makes sense across them. A
+ * profile IS an act. So
  * the act id is in the URL and the switcher changes it, rather than the studio
  * showing a merged view nobody could act on.
- *
- * ── THE NAV CARRIES THE ONE COUNT THAT MEANS SOMETHING ────────────────────
- *
- * New leads, on the Leads item, and nothing else. A badge on four sections at
- * once is a badge nobody reads; a badge that counts things needing no action
- * never reaches zero, and people learn to ignore it.
  *
  * ── "YOU ARE HERE" IS THE BUTTER PILL, NOT THE BRAND VIOLET ───────────────
  *
@@ -45,8 +36,7 @@ import { cn } from '@/lib/utils/cn';
  * brown in dark) rather than `--secondary`, which is the shared neutral tint
  * a hundred other things already use — a wayfinding state has to be the ONE
  * thing on the page wearing that colour or it stops answering "where am I".
- * The violet accent survives on the lead count, which is a marker, not an
- * action; `--cta` is reserved for the single primary button on a screen.
+ * `--cta` is reserved for the single primary button on a screen.
  *
  * Same tokens, same density and same shell language as the organizer
  * dashboard — a performer who also runs events should not have to learn a
@@ -58,27 +48,14 @@ type Section = { href: string; label: string; icon: LucideIcon; hint: string };
 function sectionsFor(id: string): Section[] {
   return [
     { href: `/studio/${id}`, label: 'Overview', icon: Music4, hint: 'What needs you today' },
-    { href: `/studio/${id}/leads`, label: 'Leads', icon: Inbox, hint: 'Briefs you can answer' },
     {
-      href: `/studio/${id}/pipeline`,
-      label: 'Pipeline',
-      icon: KanbanSquare,
-      hint: 'Every enquiry, from lead to played',
-    },
-    {
-      href: `/studio/${id}/calendar`,
-      label: 'Calendar',
-      icon: CalendarDays,
-      hint: 'Confirmed dates and enquiries',
+      href: `/studio/${id}/leads`,
+      label: 'Requests',
+      icon: Inbox,
+      hint: 'Handled by the Curatix team',
     },
     { href: `/studio/${id}/profile`, label: 'Profile', icon: UserCog, hint: 'How you appear' },
     { href: `/studio/${id}/photos`, label: 'Photos', icon: Images, hint: 'Your gallery' },
-    {
-      href: `/studio/${id}/analytics`,
-      label: 'Analytics',
-      icon: BarChart3,
-      hint: 'Quotes, wins and booked value',
-    },
     {
       href: `/studio/${id}/preview`,
       label: 'Preview',
@@ -98,7 +75,6 @@ export function StudioShell({
   const pathname = usePathname() ?? '';
   const { status } = useAuth();
   const act = useAct(performerId);
-  const { pipeline } = usePipeline(performerId);
 
   if (status === 'unknown') {
     return (
@@ -117,7 +93,7 @@ export function StudioShell({
         <div className="flex max-w-md flex-col gap-stack-lg text-center">
           <h1 className="text-h3">Sign in to your studio</h1>
           <p className="text-body-sm text-muted-foreground">
-            This is where you manage your profile, your leads and your bookings, so it needs to know
+            This is where you manage your profile and your photos, so it needs to know
             who you are.
           </p>
           <Button asChild className="mx-auto w-fit">
@@ -145,7 +121,6 @@ export function StudioShell({
                   section.href === `/studio/${performerId}`
                     ? pathname === section.href
                     : pathname.startsWith(section.href);
-                const badge = section.label === 'Leads' ? pipeline.leads.length : 0;
 
                 return (
                   <li key={section.href} className="shrink-0 lg:shrink">
@@ -168,14 +143,6 @@ export function StudioShell({
                         aria-hidden
                       />
                       <span className="truncate">{section.label}</span>
-                      {badge > 0 ? (
-                        <span
-                          className="ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-caption tabular-nums text-primary-foreground"
-                          aria-label={`${badge} new lead${badge === 1 ? '' : 's'}`}
-                        >
-                          {badge}
-                        </span>
-                      ) : null}
                     </Link>
                   </li>
                 );

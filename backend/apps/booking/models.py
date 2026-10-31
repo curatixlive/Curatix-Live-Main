@@ -74,6 +74,14 @@ class Booking(models.Model):
     # financial record; it lives here so the checkout, the receipt and every
     # money read can show the line without joining another module's table.
     discount_amount_minor = models.PositiveIntegerField(default=0)
+    # GST ADDED ON TOP of the tickets for an organiser whose billing profile
+    # says prices exclude GST (apps/billing). Part of total_amount_minor and of
+    # the organiser's share (they remit it); the buyer fee is charged on
+    # tickets + this GST (owner's decision, 31 Oct 2026). Zero for everyone
+    # whose prices include GST or who has no GST registration.
+    #
+    #     total = subtotal - discount + gst + platform_fee + donation
+    gst_amount_minor = models.PositiveIntegerField(default=0)
     # Set after commit, outside the reserve transaction (the external payment
     # order call must never happen under a DB lock).
     payment_order_id = models.CharField(max_length=255, blank=True, default="")

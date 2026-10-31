@@ -349,43 +349,25 @@ class TestWorkingOne:
 
 
 @pytest.mark.django_db
-class TestBothFlowsCoexist:
-    """The marketplace and the enquiry share one table and one pair of views.
+class TestDirectQuotingIsOff:
+    """Every request goes to the admin team (owner's decision, 31 Oct 2026).
 
-    This class replaces `TestTheMarketplaceIsGone`, which asserted the
-    marketplace routes returned 404. That was true of the enquiry-only
-    rewrite; the product decision has since been reversed and BOTH flows are
-    supported, so the assertion is INVERTED rather than deleted — the routes
-    being reachable is now the thing worth protecting, and a change that
-    silently unmounts them should fail here.
+    This replaced `TestBothFlowsCoexist`. The routes being GONE is the thing
+    worth protecting now: a change that remounts them would put customer
+    briefs back in front of performers.
     """
 
     @pytest.mark.parametrize(
-        "path",
-        [
-            "/api/v1/performers",
-            "/api/v1/performers/facets",
-            "/api/v1/me/performers",
-            "/api/v1/hire/requests",
-            "/api/v1/hire/enquiries",
-        ],
+        "path", ["/api/v1/performers", "/api/v1/me/performers", "/api/v1/hire/enquiries"]
     )
-    def test_the_routes_for_both_flows_are_mounted(self, world, path):
-        """Not 404. The views lived in `api.py` the whole time; it was the
-        routing table that removed the capability, and that is the failure
-        mode this guards."""
+    def test_browsing_and_enquiries_stay_mounted(self, world, path):
         assert auth(world["customer"]).get(path).status_code != 404
 
-    def test_an_enquiry_never_appears_in_the_marketplace_list(self, world):
-        """The whole point of the `kind` discriminator.
+    def test_a_customer_can_no_longer_post_a_brief_to_performers(self, world):
+        assert auth(world["customer"]).post("/api/v1/hire/requests", {}).status_code == 404
 
-        Both flows write to `BookingRequest`. Before `kind`, the customer's
-        list returned every row regardless of flow, so an operator-handled
-        enquiry would appear on the marketplace briefs screen carrying a
-        status that screen has no label for.
-        """
-        client = auth(world["customer"])
-        created = client.post(
+    def test_an_enquiry_records_the_band_the_customer_has_in_mind(self, world):
+        created = auth(world["customer"]).post(
             "/api/v1/hire/enquiries",
             {
                 "performer_type": "band",
@@ -394,33 +376,102 @@ class TestBothFlowsCoexist:
                 "event_date": str((timezone.now() + dt.timedelta(days=45)).date()),
                 "budget_min_minor": 500000,
                 "budget_max_minor": 1500000,
+                "preferred_band": "  The Local Train ",
             },
             format="json",
         )
         assert created.status_code == 201
+        assert created.json()["preferred_band"] == "The Local Train"
+        assert created.json()["suggested_bands"] == []
 
-        enquiries = client.get("/api/v1/hire/enquiries").json()["data"]
-        briefs = client.get("/api/v1/hire/requests").json()["data"]
 
-        assert len(enquiries) >= 1, "the enquiry belongs in the enquiry list"
-        assert briefs == [], "an enquiry must not leak into the marketplace list"
+@pytest.mark.django_db
+class TestTheDeskMediates:
+    def test_suggestions_message_and_contact_log_reach_the_customer(
+        self, world, django_capture_on_commit_callbacks
+    ):
+        from core.events import HIRE_REQUEST_STATUS_CHANGED
+        from core.models import OutboxEvent
 
-    def test_the_two_flows_open_in_their_own_states(self, world):
-        """A brief opens `open` (waiting for quotes); an enquiry opens `new`
-        (waiting for an operator). One shared default would file every brief
-        into the operator's queue."""
-        client = auth(world["customer"])
-        body = {
-            "performer_type": "band",
-            "occasion": "wedding",
-            "city": "Mumbai",
-            "event_date": str((timezone.now() + dt.timedelta(days=45)).date()),
-            "budget_min_minor": 500000,
-            "budget_max_minor": 1500000,
-        }
-        client.post("/api/v1/hire/enquiries", body, format="json")
-        client.post("/api/v1/hire/requests", body, format="json")
+        enquiry = auth(world["customer"]).post(ENQUIRIES, brief(), format="json").data
+        desk = auth(world["staff"])
 
-        rows = {r.kind: r.status for r in BookingRequest.objects.all()}
-        assert rows["enquiry"] == RequestStatus.NEW
-        assert rows["marketplace"] == RequestStatus.OPEN
+        with django_capture_on_commit_callbacks(execute=True):
+            decided = desk.patch(
+                f"{ADMIN}/{enquiry['id']}",
+                {
+                    "status": RequestStatus.IN_PROGRESS,
+                    "customer_message": "Two acts free on your date.",
+                    "suggested_bands": [{"name": "The Yellow Diary"}, {"performer_id": "x"}],
+                },
+                format="json",
+            )
+        assert decided.status_code == 200
+        # An id that is not a live act and has no name is dropped, not invented.
+        assert decided.json()["suggested_bands"] == [
+            {"performer_id": "", "name": "The Yellow Diary"}
+        ]
+        event = OutboxEvent.objects.filter(event_type=HIRE_REQUEST_STATUS_CHANGED).latest(
+            "created_at"
+        )
+        assert event.payload["note"] == "Two acts free on your date."
+        assert event.payload["customer_email"] == "asha@hire.test"
+
+        logged = desk.post(
+            f"{ADMIN}/{enquiry['id']}/contacts",
+            {"channel": "phone", "note": "Called, prefers Saturday."},
+            format="json",
+        )
+        assert logged.status_code == 201
+        assert logged.json()["contacts"][0]["channel"] == "phone"
+
+        mine = auth(world["customer"]).get(f"{ENQUIRIES}/{enquiry['id']}").json()
+        assert mine["customer_message"] == "Two acts free on your date."
+        assert "contacts" not in mine and "admin_note" not in mine
+
+    def test_a_contact_needs_a_channel_and_a_note(self, world):
+        enquiry = auth(world["customer"]).post(ENQUIRIES, brief(), format="json").data
+        r = auth(world["staff"]).post(
+            f"{ADMIN}/{enquiry['id']}/contacts", {"channel": "fax", "note": "x"}, format="json"
+        )
+        assert r.status_code == 422
+
+    def test_a_suggested_act_listed_on_curatix_keeps_its_id_and_real_name(self, world):
+        from apps.organizations.models import Organization
+        from apps.performers.models import Performer, PerformerStatus
+
+        org = Organization.objects.create(name="Acts Co", owner=world["staff"])
+        act = Performer.objects.create(
+            organization=org,
+            stage_name="Indian Ocean",
+            performer_type="band",
+            city="Mumbai",
+            status=PerformerStatus.LIVE,
+        )
+        enquiry = auth(world["customer"]).post(ENQUIRIES, brief(), format="json").data
+        r = auth(world["staff"]).patch(
+            f"{ADMIN}/{enquiry['id']}",
+            {
+                "status": RequestStatus.IN_PROGRESS,
+                "suggested_bands": [{"performer_id": str(act.id)}],
+            },
+            format="json",
+        )
+        assert r.json()["suggested_bands"] == [
+            {"performer_id": str(act.id), "name": "Indian Ocean"}
+        ]
+
+
+@pytest.mark.django_db
+def test_a_status_update_emails_the_customer_once(world, django_capture_on_commit_callbacks):
+    from apps.notifications.models import NotificationLog, NotificationType
+
+    enquiry = auth(world["customer"]).post(ENQUIRIES, brief(), format="json").data
+    body = {"status": RequestStatus.IN_PROGRESS, "customer_message": "Two acts are free."}
+    with django_capture_on_commit_callbacks(execute=True):
+        auth(world["staff"]).patch(f"{ADMIN}/{enquiry['id']}", body, format="json")
+    with django_capture_on_commit_callbacks(execute=True):
+        auth(world["staff"]).patch(f"{ADMIN}/{enquiry['id']}", body, format="json")
+    logs = NotificationLog.objects.filter(type=NotificationType.HIRE_ENQUIRY_UPDATE)
+    assert logs.count() == 1
+    assert "Two acts are free." in logs.get().body

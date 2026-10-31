@@ -157,6 +157,12 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     hint: 'Payouts, failures and manual release',
   },
   {
+    href: '/admin/payouts',
+    label: 'Payouts',
+    icon: Wallet,
+    hint: 'Instant payout fee, WhatsApp price and every payout request',
+  },
+  {
     href: '/admin/health',
     label: 'System health',
     icon: Activity,
