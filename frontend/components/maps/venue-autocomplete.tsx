@@ -181,12 +181,16 @@ export function VenueAutocomplete({
   };
 
   const rows = suggestions.data?.data ?? [];
+  // The map service can take a few seconds to answer. A spinner in the field and a
+  // line under it say it is working — without them the box looks dead and people
+  // retype or give up.
+  const searching = open && suggestions.isFetching && rows.length === 0;
 
   return (
     <div ref={containerRef} className={cn('relative flex flex-col gap-1.5', className)}>
       <div className="relative">
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" aria-hidden>
-          {resolving ? (
+          {resolving || searching ? (
             <Loader2 className="size-4 animate-spin text-muted-foreground" />
           ) : pinned ? (
             <Check className="size-4 text-success-subtle-foreground" />
@@ -227,6 +231,15 @@ export function VenueAutocomplete({
           </button>
         ) : null}
       </div>
+
+      {searching ? (
+        <p
+          role="status"
+          className="absolute top-full z-20 mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-caption text-muted-foreground shadow-lg"
+        >
+          Searching places…
+        </p>
+      ) : null}
 
       {open && rows.length > 0 ? (
         <ul

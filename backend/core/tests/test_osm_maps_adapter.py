@@ -51,7 +51,7 @@ PHOTON = {
 def test_autocomplete_returns_deduped_rows_with_a_lookup_ready_id():
     session = _Session(PHOTON)
     rows = OsmMapsAdapter(session=session).autocomplete("gateway", country="in")
-    assert [r.place_id for r in rows] == ["osm:W111"]
+    assert len(rows) == 1 and rows[0].place_id.startswith("osm:W111~")
     assert rows[0].main_text == "Gateway of India"
     assert "Mumbai" in rows[0].secondary_text
     assert session.calls[0][1]["bbox"]  # kept inside India
@@ -111,3 +111,53 @@ def test_it_identifies_itself_to_the_services_it_calls():
     session = _Session({})
     OsmMapsAdapter(contact="https://curatix.live", session=session)
     assert session.headers["User-Agent"].startswith("Curatix/")
+
+
+def test_a_suggestion_id_is_self_contained_so_picking_it_makes_no_network_call():
+    """The lookup was the slow half of choosing a venue. Photon already returned
+    the coordinates and city, so the id carries them and details answer locally."""
+    session = _Session(PHOTON)
+    adapter = OsmMapsAdapter(session=session)
+    pick = adapter.autocomplete("gateway", country="in")[0]
+    session.calls.clear()
+
+    place = adapter.place_details(pick.place_id)
+
+    assert session.calls == []  # no Nominatim call
+    assert place.name == "Gateway of India"
+    assert place.city == "Mumbai"
+    assert place.coordinates == Coordinates(18.92, 72.83)
+    assert len(pick.place_id) < 255  # fits Event.place_id
+
+
+def test_awkward_characters_in_a_name_survive_the_id():
+    photon = {
+        "features": [
+            {
+                "geometry": {"coordinates": [77.2, 28.6]},
+                "properties": {
+                    "osm_type": "N",
+                    "osm_id": 5,
+                    "name": "Café ~ 100% Live / Bar #1",
+                    "city": "New Delhi",
+                },
+            }
+        ]
+    }
+    adapter = OsmMapsAdapter(session=_Session(photon))
+    pick = adapter.autocomplete("cafe")[0]
+    assert "/" not in pick.place_id and pick.place_id.count("~") == 4
+    assert adapter.place_details(pick.place_id).name == "Café ~ 100% Live / Bar #1"
+
+
+def test_an_overlong_name_still_fits_the_column():
+    photon = {
+        "features": [
+            {
+                "geometry": {"coordinates": [77.2, 28.6]},
+                "properties": {"osm_type": "W", "osm_id": 9, "name": "X" * 400, "city": "Y" * 200},
+            }
+        ]
+    }
+    pick = OsmMapsAdapter(session=_Session(photon)).autocomplete("xx")[0]
+    assert len(pick.place_id) <= 255

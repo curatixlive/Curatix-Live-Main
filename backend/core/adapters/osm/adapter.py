@@ -24,6 +24,7 @@ from __future__ import annotations
 import logging
 import re
 from typing import Any
+from urllib.parse import quote, unquote
 
 import requests
 
@@ -44,7 +45,18 @@ NOMINATIM_URL = "https://nominatim.openstreetmap.org"
 #: country parameter.
 _INDIA_BBOX = "68.1,6.5,97.4,35.7"
 _TIMEOUT_SECONDS = 6
-_ID_RE = re.compile(r"^osm:([NWR])(\d+)$")
+#: `osm:W123` (look it up) or `osm:W123~lat~lon~city~name` (self-contained: Photon
+#: already told us everything a venue pin needs, so picking a suggestion makes no
+#: second network call — the lookup was the slow half of choosing a venue).
+_ID_RE = re.compile(r"^osm:([NWR])(\d+)(?:~(-?\d+(?:\.\d+)?)~(-?\d+(?:\.\d+)?)~([^~]*)~([^~]*))?$")
+_NAME_MAX = 60
+_CITY_MAX = 30
+
+
+def _enc(value: str, limit: int) -> str:
+    # `~` is the id's separator and `quote` leaves it alone (it is RFC 3986
+    # unreserved), so it is encoded by hand or a venue named 'A ~ B' would split.
+    return quote(value[:limit], safe="").replace("~", "%7E")
 
 
 class OsmMapsAdapter(MapsPort):
@@ -104,13 +116,22 @@ class OsmMapsAdapter(MapsPort):
             osm_type, osm_id = props.get("osm_type"), props.get("osm_id")
             if osm_type not in ("N", "W", "R") or not osm_id:
                 continue
-            place_id = f"osm:{osm_type}{osm_id}"
-            if place_id in seen:
+            base_id = f"osm:{osm_type}{osm_id}"
+            if base_id in seen:
                 continue
-            seen.add(place_id)
+            seen.add(base_id)
             name = props.get("name") or props.get("street") or ""
             if not name:
                 continue
+            place_id = base_id
+            coords = (feature.get("geometry") or {}).get("coordinates") or []
+            if len(coords) == 2:
+                lon, lat = float(coords[0]), float(coords[1])
+                city = props.get("city") or props.get("district") or props.get("county") or ""
+                place_id = (
+                    f"{base_id}~{lat:.7f}~{lon:.7f}"
+                    f"~{_enc(city, _CITY_MAX)}~{_enc(name, _NAME_MAX)}"
+                )
             secondary = ", ".join(
                 dict.fromkeys(
                     part
@@ -142,6 +163,16 @@ class OsmMapsAdapter(MapsPort):
         match = _ID_RE.match(place_id or "")
         if not match:
             raise MapsError("invalid_input", "That is not a place this service can look up.")
+        if match.group(3) is not None:
+            # Self-contained id: answer from it, no network.
+            name, city = unquote(match.group(6)), unquote(match.group(5))
+            return Place(
+                place_id=place_id,
+                name=name,
+                formatted_address=", ".join(part for part in (name, city) if part),
+                coordinates=Coordinates(float(match.group(3)), float(match.group(4))),
+                city=city,
+            )
         data = self._get(
             f"{NOMINATIM_URL}/lookup",
             {
