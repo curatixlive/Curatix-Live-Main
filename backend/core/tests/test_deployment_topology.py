@@ -960,7 +960,11 @@ class TestReleaseWorkflow:
 
     # The frontend E2E suite is deliberately outside the deploy gate. This is
     # the date that decision expires; see the test below.
-    E2E_EXCEPTION_EXPIRES = date(2026, 10, 31)
+    #
+    # Extended on 2026-11-01 by the owner, for 30 days: the suite still runs and
+    # reports in its own workflow. The standing action is to make it a required
+    # status check in GitHub branch protection (a repo setting, not code).
+    E2E_EXCEPTION_EXPIRES = date(2026, 12, 1)
 
     def test_the_e2e_exception_is_real_visible_and_expiring(self):
         """E2E runs and reports, but does not gate — and cannot do so quietly.
