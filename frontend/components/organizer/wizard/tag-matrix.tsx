@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Check } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import { MAX_TAGS, TAG_DIMENSIONS } from '@/lib/events/taxonomy';
 import { cn } from '@/lib/utils/cn';
 
@@ -103,15 +103,20 @@ export function TagMatrix({
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       active
                         ? 'border-foreground bg-foreground text-background'
-                        : // The tick is reserved on the left, so the right gets the same
-                          // width: an unchosen chip reads centred, not left-heavy.
-                          'border-border bg-background pr-[calc(0.75rem+1.375rem)] text-foreground hover:border-foreground/40',
+                        : 'border-border bg-background text-foreground hover:border-foreground/40',
                       locked && 'cursor-not-allowed opacity-40 hover:border-border',
                     )}
                   >
-                    {/* Always laid out, hidden when unchosen: a tick that only appears on
-                        selection widens the chip and reflows the row under the next tap. */}
-                    <Check className={cn('size-3.5', !active && 'invisible')} aria-hidden />
+                    {/* One glyph slot that is always there: a `+` while the tag is not
+                        picked and a tick once it is. The chip never changes width, so
+                        the row does not reflow under the next tap — and the `+` says
+                        the chip is a button, where an empty reserved gap said nothing
+                        and made every chip look off-centre. */}
+                    {active ? (
+                      <Check className="size-3.5" aria-hidden />
+                    ) : (
+                      <Plus className="size-3.5 text-muted-foreground" aria-hidden />
+                    )}
                     {tag.label}
                   </button>
                 </li>
