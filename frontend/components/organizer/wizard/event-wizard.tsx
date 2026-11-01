@@ -349,9 +349,11 @@ export function EventWizard({
    * guaranteed to look like a bug.
    */
   const openPreview = () => {
-    const query = wizard.draft.eventId
-      ? `?eventId=${encodeURIComponent(wizard.draft.eventId)}`
-      : '';
+    // The wizard stores its local draft under the EXISTING event's id (an edit)
+    // or none (a new event) — not under `draft.eventId`, which is also set once
+    // a brand-new draft has been saved. Using that here sent Preview looking
+    // for a key nothing had written: "No draft found" right after "Saved".
+    const query = existing ? `?eventId=${encodeURIComponent(existing.event.id)}` : '';
     window.open(`/dashboard/events/preview${query}`, '_blank', 'noopener,noreferrer');
   };
 

@@ -52,8 +52,17 @@ export default function EventPreviewPage() {
   // Same suffix rule as the wizard — two pieces of work, two keys.
   const eventId = params?.get('eventId') ?? null;
 
+  // `restoreDraft` discards a saved draft whose organisation is not among the
+  // ones passed here, so the account's real list is needed — an empty list
+  // turned every draft that had reached the server into a blank "Untitled event".
+  const ownedIds = React.useMemo(
+    () => (organizationsQuery.data?.data ?? []).map((org) => org.id),
+    [organizationsQuery.data],
+  );
+  const organizationsReady = organizationsQuery.isSuccess;
+
   React.useEffect(() => {
-    if (status !== 'authenticated' || !user) return;
+    if (status !== 'authenticated' || !user || !organizationsReady) return;
     const key = draftStorageKey(user.id, eventId);
     try {
       const raw = window.localStorage.getItem(key);
@@ -61,13 +70,13 @@ export default function EventPreviewPage() {
         setMissing(true);
         return;
       }
-      setDraft(restoreDraft(JSON.parse(raw) as Partial<Draft>, []));
+      setDraft(restoreDraft(JSON.parse(raw) as Partial<Draft>, ownedIds));
     } catch {
       // A corrupt or unreadable store is "nothing to preview", never a crash
       // on a page whose whole job is to show something.
       setMissing(true);
     }
-  }, [status, user, eventId]);
+  }, [status, user, eventId, organizationsReady, ownedIds]);
 
   if (status === 'unknown') return <Shell>Loading…</Shell>;
   if (status !== 'authenticated') return <Shell>Sign in to preview this event.</Shell>;

@@ -74,9 +74,9 @@ export function AccessPanel({
       className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-card"
     >
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <KeyRound className="size-5 text-primary" aria-hidden />
-          <div>
+        <div className="flex min-w-0 flex-1 items-start gap-2.5">
+          <KeyRound className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+          <div className="min-w-0">
             <h3 className="text-h4">Access &amp; invitations</h3>
             <p className="text-caption text-muted-foreground">
               Invite-only events, and the code that opens a pre-sale.
