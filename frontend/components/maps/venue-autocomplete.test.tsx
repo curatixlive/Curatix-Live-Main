@@ -15,11 +15,11 @@ vi.mock('@/lib/api/maps', () => ({
 
 import { VenueAutocomplete } from './venue-autocomplete';
 
-function renderBox(onChange = vi.fn()) {
+function renderBox(onChange = vi.fn(), props: { value?: string; placeId?: string } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <VenueAutocomplete value="" onChange={onChange} />
+      <VenueAutocomplete value={props.value ?? ''} placeId={props.placeId} onChange={onChange} />
     </QueryClientProvider>,
   );
   return onChange;
@@ -82,6 +82,19 @@ describe('VenueAutocomplete', () => {
     expect(onChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ venue: 'Prithvi Theatre', city: 'Mumbai', latitude: 19.1 }),
     );
+  });
+
+  it('says Pinned for a venue that was already pinned when the form opened', async () => {
+    renderBox(vi.fn(), { value: 'Prithvi Theatre', placeId: 'osm:W1~19.1~72.8~Mumbai~Prithvi' });
+    await flush();
+    expect(screen.getByText(/^Pinned\./)).toBeTruthy();
+    expect(screen.queryByText(/Not pinned/)).toBeNull();
+  });
+
+  it('says Not pinned for a typed venue with no saved place', async () => {
+    renderBox(vi.fn(), { value: 'My garage' });
+    await flush();
+    expect(screen.getByText(/Not pinned to a place/)).toBeTruthy();
   });
 
   it('asks the venue endpoint — never the general one with a Places type', async () => {

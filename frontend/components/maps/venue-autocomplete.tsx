@@ -47,6 +47,10 @@ export type VenueSelection = {
 
 type Props = {
   value: string;
+  /** The place id already saved for this venue, if any. Without it, reopening a
+   *  draft or an existing event said "Not pinned" about a venue that WAS pinned:
+   *  the pinned state lived only in this component and reset on every mount. */
+  placeId?: string;
   city?: string;
   onChange: (selection: VenueSelection) => void;
   /** ISO 3166-1 alpha-2, lowercase. Biases suggestions to one country. */
@@ -74,6 +78,7 @@ function newSessionToken(): string {
 
 export function VenueAutocomplete({
   value,
+  placeId = '',
   city = '',
   onChange,
   country = 'in',
@@ -86,13 +91,14 @@ export function VenueAutocomplete({
 }: Props) {
   const [query, setQuery] = React.useState(value);
   const [open, setOpen] = React.useState(false);
-  const [pinned, setPinned] = React.useState(false);
+  const [pinned, setPinned] = React.useState(Boolean(placeId));
   const [resolving, setResolving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const sessionToken = React.useRef(newSessionToken());
   const containerRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => setQuery(value), [value]);
+  React.useEffect(() => setPinned(Boolean(placeId)), [placeId]);
 
   const config = useQuery({
     queryKey: ['maps', 'config'],

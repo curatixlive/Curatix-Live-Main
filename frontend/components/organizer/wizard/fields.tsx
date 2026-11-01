@@ -797,13 +797,18 @@ export function FieldGroup({
 }) {
   return (
     <section className="rounded-xl border border-border bg-surface shadow-sm">
-      <header className="flex min-h-control items-center gap-2.5 px-card py-3">
+      <header className="flex min-h-control flex-wrap items-center gap-x-2.5 gap-y-2 px-card py-3">
         {icon ? (
           <span className="shrink-0 text-primary" aria-hidden>
             {icon}
           </span>
         ) : null}
-        <h3 className="min-w-0 flex-1 text-body-sm font-semibold text-foreground">{title}</h3>
+        {/* `whitespace-nowrap` + a wrapping row: when the title and its control do
+            not fit side by side (a phone), the control drops to its own line instead
+            of squeezing the title onto two. */}
+        <h3 className="flex-1 whitespace-nowrap text-body-sm font-semibold text-foreground">
+          {title}
+        </h3>
         {aside ? <div className="shrink-0">{aside}</div> : null}
       </header>
       <div className="flex flex-col gap-stack-lg border-t border-border p-card">{children}</div>

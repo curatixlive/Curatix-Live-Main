@@ -402,6 +402,7 @@ export function VenueStep({ draft, update, issues }: StepProps) {
           <VenueAutocomplete
             id="event-venue"
             value={draft.venue}
+            placeId={draft.placeId}
             city={draft.city}
             onChange={pickVenue}
             describedBy={fieldMessageId('event-venue', venueError)}
