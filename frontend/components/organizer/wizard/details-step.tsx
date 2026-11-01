@@ -60,6 +60,7 @@ export function DetailsStep({ draft, update, issues }: Props) {
         <TextField
           id="event-short-description"
           label="One-line summary"
+          hideLabel
           value={draft.shortDescription}
           onChange={(shortDescription) => update({ shortDescription })}
           max={SHORT_DESCRIPTION_MAX}
@@ -76,6 +77,7 @@ export function DetailsStep({ draft, update, issues }: Props) {
         <TextField
           id="event-language"
           label="Language"
+          hideLabel
           value={draft.language}
           onChange={(language) => update({ language })}
           max={LANGUAGE_MAX}

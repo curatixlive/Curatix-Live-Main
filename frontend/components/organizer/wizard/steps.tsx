@@ -136,6 +136,7 @@ export function BasicsStep({
         <TextField
           id="event-title"
           label="Event title"
+          hideLabel
           value={draft.title}
           onChange={(title) => update({ title })}
           max={TITLE_MAX}
@@ -156,6 +157,7 @@ export function BasicsStep({
         <TextArea
           id="event-description"
           label="Description"
+          hideLabel
           value={draft.description}
           onChange={(description) => update({ description })}
           softMax={DESCRIPTION_SOFT_MAX}

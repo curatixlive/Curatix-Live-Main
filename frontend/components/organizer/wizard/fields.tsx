@@ -54,9 +54,12 @@ export function TextField({
   words,
   action,
   autoFocus,
+  hideLabel,
 }: {
   id: string;
   label: string;
+  /** See `Label`: hide the visible label when the heading above repeats it. */
+  hideLabel?: boolean;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -90,6 +93,7 @@ export function TextField({
         count={max ? { used: value.length, max } : undefined}
         words={words}
         action={action}
+        hideLabel={hideLabel}
       />
       <Input
         id={id}
@@ -117,10 +121,13 @@ export function TextArea({
   softMax,
   overHint,
   action,
+  hideLabel,
   rows = 6,
 }: {
   id: string;
   label: string;
+  /** See `Label`: hide the visible label when the heading above repeats it. */
+  hideLabel?: boolean;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -155,6 +162,7 @@ export function TextArea({
         value={label}
         count={softMax ? { used: value.length, max: softMax, soft: true } : undefined}
         action={action}
+        hideLabel={hideLabel}
       />
       <Textarea
         id={id}
@@ -432,9 +440,13 @@ function Label({
   count,
   words,
   action,
+  hideLabel,
 }: {
   htmlFor: string;
   value: string;
+  /** Keep the label for screen readers and hide the duplicate: used when the
+   *  section heading directly above says exactly the same word. */
+  hideLabel?: boolean;
   count?: { used: number; max: number; soft?: boolean };
   words?: { count: number; min: number; max: number };
   action?: React.ReactNode;
@@ -445,8 +457,11 @@ function Label({
   // describes advice, which is why it is amber and never red.
   const over = Boolean(count && count.used > count.max);
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <label htmlFor={htmlFor} className="text-body-sm font-medium text-foreground">
+    <div className={cn('flex items-baseline gap-3', hideLabel ? 'justify-end' : 'justify-between')}>
+      <label
+        htmlFor={htmlFor}
+        className={cn('text-body-sm font-medium text-foreground', hideLabel && 'sr-only')}
+      >
         {value}
       </label>
       <span className="flex shrink-0 items-baseline gap-2.5">
