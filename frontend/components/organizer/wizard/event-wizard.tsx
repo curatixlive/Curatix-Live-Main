@@ -1002,7 +1002,7 @@ export function EventWizard({
               forward={
                 next
                   ? {
-                      label: `Continue to ${next.short}`,
+                      label: `Next: ${next.short}`,
                       onClick: () => goForward(firstMemberStep(next)),
                     }
                   : null
