@@ -1,35 +1,31 @@
 import { STEPS, type StepId } from './model';
 
 /**
- * THREE PHASES OVER EIGHT STEPS — and why the eight did not go away.
+ * SIX STEPS OVER EIGHT FORMS — the Create Event flow of the approved design.
  *
- * The wizard's top tracker carried eight entries. On a phone that is a row you
- * scroll, which is a progress indicator that stops telling you where you are;
- * on any width it is eight decisions presented as eight journeys. It is three
- * now: Core & Media, Schedule & Tickets, Review & Publish.
+ * The tracker the organiser navigates is six steps: Event Basics, Audience &
+ * Experience, Schedule & Venue, Tickets & Access, Media & Content, Review &
+ * Publish. (It was three phases for a while; the design brief asks for six.)
  *
  * ── THE STEP IDS ARE UNTOUCHED, DELIBERATELY ─────────────────────────────
  *
  * `StepId` is not only a tracker label. It is the key of `Issue.step`, of
  * `stepStatus`, of `SERVER_BACKED_STEPS`, and of the Review checklist's
- * "take me to the problem" jump. Collapsing eight ids into three would make
- * every one of those coarser: an error on the venue would point at a phase
- * containing five forms, and the one affordance that makes a long draft
- * fixable — press the failing item, land on the field — would become "press
- * the failing item, land somewhere near it".
+ * "take me to the problem" jump. Collapsing eight ids would make every one of
+ * those coarser: an error on the venue would point at a screen holding several
+ * forms, and the affordance that makes a long draft fixable — press the failing
+ * item, land on the field — would become "land somewhere near it".
  *
- * So this is a GROUPING, not a replacement. Eight steps still validate, still
- * report, still get jumped to; three phases are what an organizer navigates.
+ * So this is a GROUPING, not a replacement. Eight forms still validate, still
+ * report, still get jumped to; six steps are what an organiser navigates.
  *
- * ── AND THE ORDER INSIDE A PHASE IS THE ORDER ON SCREEN ──────────────────
+ * ── AND THE ORDER INSIDE A STEP IS THE ORDER ON SCREEN ───────────────────
  *
- * A phase renders its members stacked, each already a set of closed-by-default
- * accordions. `members` is therefore a running order, not a set — Basics before
- * Venue before Media is the sequence somebody fills a form in, and it is the
- * same sequence the old eight-step tracker walked.
+ * A step renders its members stacked. `members` is therefore a running order,
+ * not a set: Schedule before Venue (as in the design), Tickets before Coupons.
  */
 
-export type PhaseId = 'core' | 'schedule' | 'review';
+export type PhaseId = 'basics' | 'audience' | 'where' | 'tickets' | 'media' | 'review';
 
 /**
  * A phase member.
@@ -46,29 +42,64 @@ export type PhaseMember = StepId | 'coupons';
 
 export type Phase = {
   id: PhaseId;
+  /** The step's name, as the tracker and the Continue button say it. */
   label: string;
-  /** One line under the heading, for what this phase is actually for. */
+  /** The tracker's short label, which has to fit six to a phone's width. */
+  short: string;
+  /** The page heading for the step. */
+  title: string;
+  /** One line under the heading, for what this step is actually for. */
   hint: string;
   members: readonly PhaseMember[];
 };
 
 export const PHASES: readonly Phase[] = [
   {
-    id: 'core',
-    label: 'Core & Media',
-    hint: 'What the event is, where it happens, and how it looks',
-    members: ['basics', 'venue', 'media', 'details', 'coupons'],
+    id: 'basics',
+    label: 'Event Basics',
+    short: 'Basics',
+    title: 'Event basics',
+    hint: 'What the event is called, what it is, and how it appears in search.',
+    members: ['basics', 'seo'],
   },
   {
-    id: 'schedule',
-    label: 'Schedule & Tickets',
-    hint: 'When it runs, what it costs, and how people find it',
-    members: ['schedule', 'tickets', 'seo'],
+    id: 'audience',
+    label: 'Audience & Experience',
+    short: 'Audience',
+    title: 'Audience & experience',
+    hint: 'Who it is for, what to expect, and the policies attendees agree to.',
+    members: ['details'],
+  },
+  {
+    id: 'where',
+    label: 'Schedule & Venue',
+    short: 'Schedule',
+    title: 'Schedule & venue',
+    hint: 'When it runs and where it happens.',
+    members: ['schedule', 'venue'],
+  },
+  {
+    id: 'tickets',
+    label: 'Tickets & Access',
+    short: 'Tickets',
+    title: 'Tickets & access',
+    hint: 'Ticket types, prices, quantities, access codes, co-hosts and coupons.',
+    members: ['tickets', 'coupons'],
+  },
+  {
+    id: 'media',
+    label: 'Media & Content',
+    short: 'Media',
+    title: 'Media & content',
+    hint: 'The cover, posters and gallery attendees see first.',
+    members: ['media'],
   },
   {
     id: 'review',
     label: 'Review & Publish',
-    hint: 'What is still missing, and the button that sends it',
+    short: 'Review',
+    title: 'Review & publish',
+    hint: 'What is still missing, and the button that sends it.',
     members: ['review'],
   },
 ];

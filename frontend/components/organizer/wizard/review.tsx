@@ -17,7 +17,6 @@ import type { SaveState } from '@/lib/organizer/wizard/use-wizard';
 import { Button } from '@/components/ui';
 import { cn } from '@/lib/utils/cn';
 import { missingForSave } from './details-step';
-import { SpotTicketIssued } from '@/components/illustrations/spots';
 
 /**
  * Review and publish.
@@ -132,23 +131,42 @@ export function ReviewStep({
    * unchecked next to the real blockers. A checklist that treats an SEO
    * description as equal to a ticket type is a checklist people stop reading.
    */
-  const checklist: { label: string; done: boolean; step: StepId; optional?: boolean }[] = [
+  const checklist: {
+    label: string;
+    done: boolean;
+    step: StepId;
+    optional?: boolean;
+    required?: boolean;
+  }[] = [
     // First, because the server checks it first and because it is the only row
     // here the organizer cannot fix on this screen. Finding out about it after
     // eight completed steps is the single worst ordering.
     { label: `${organizationName} is verified`, done: verified, step: 'basics' },
-    { label: 'Title', done: Boolean(draft.title.trim()), step: 'basics' },
+    { label: 'Event title', done: Boolean(draft.title.trim()), step: 'basics', required: true },
+    { label: 'Venue', done: Boolean(draft.venue.trim()), step: 'venue', required: true },
+    { label: 'City', done: Boolean(draft.city.trim()), step: 'venue', required: true },
     {
-      label: 'Venue and city',
-      done: Boolean(draft.venue.trim() && draft.city.trim()),
-      step: 'venue',
+      label: 'Start date in the future',
+      done: Boolean(draft.startsAt) && Date.parse(draft.startsAt) > Date.now(),
+      step: 'schedule',
+      required: true,
     },
-    { label: 'Start time in the future', done: Boolean(draft.startsAt), step: 'schedule' },
-    { label: 'At least one ticket type', done: draft.tiers.length > 0, step: 'tickets' },
+    {
+      label: 'Start time',
+      done: /T\d{2}:\d{2}/.test(draft.startsAt),
+      step: 'schedule',
+      required: true,
+    },
+    {
+      label: 'At least one ticket type',
+      done: draft.tiers.length > 0,
+      step: 'tickets',
+      required: true,
+    },
     // Not optional, and it used to be. `publish_checks._require_poster` refuses
     // a publish without one, so listing it beside the SEO copy would be the
     // checklist's own version of the bug it warns about below.
-    { label: 'Event poster', done: Boolean(draft.posterUrl), step: 'media' },
+    { label: 'Event poster', done: Boolean(draft.posterUrl), step: 'media', required: true },
     {
       label: 'Description',
       done: Boolean(draft.description.trim()),
@@ -171,24 +189,38 @@ export function ReviewStep({
     },
   ];
 
+  const required = checklist.filter((item) => item.required);
+  const verifiedCount = required.filter((item) => item.done).length;
+
   return (
     <div className="flex flex-col gap-block">
-      {/* The last step, and the only one that is a MOMENT rather than a form.
-          Everything before it is data entry; this is where an organizer sends
-          their event to the world, so it gets the one drawing in the wizard
-          chrome. */}
-      <header className="flex flex-col items-start gap-1.5">
-        <SpotTicketIssued className="size-20" />
-        <h2 className="text-h3">{submittable ? 'Review and publish' : 'Review'}</h2>
-        <p className="max-w-prose text-body-sm text-muted-foreground">
-          {submittable
-            ? 'You can keep editing after it is published.'
-            : 'Changes save as you make them. This event has already been submitted, so there is nothing to send.'}
+      {/* The page's own heading (step 6 of 6) names this screen, so there is no
+          second one here. Only the case that changes what the screen DOES is
+          said: an event already submitted has nothing left to send. */}
+      {submittable ? null : (
+        <p
+          role="note"
+          className="rounded-xl border border-border bg-muted px-card py-3 text-body-sm"
+        >
+          Changes save as you make them. This event has already been submitted, so there is nothing
+          to send.
         </p>
-      </header>
+      )}
 
       <section className="flex flex-col gap-stack">
-        <h2 className="text-body-sm font-semibold">Checklist</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-body-sm font-semibold">Pre-flight checks</h2>
+          <span
+            className={cn(
+              'rounded-full px-2.5 py-0.5 text-caption font-semibold tabular-nums',
+              verifiedCount === required.length
+                ? 'bg-success-subtle text-success-subtle-foreground'
+                : 'bg-muted text-muted-foreground',
+            )}
+          >
+            {verifiedCount}/{required.length} verified
+          </span>
+        </div>
         {/* Dense rows on purpose: this is a list to run down, not a set of
             cards to admire. Every row is one tap target tall and jumps to the
             step that fixes it. */}
@@ -226,8 +258,8 @@ export function ReviewStep({
           ))}
         </ul>
         <p className="text-caption text-muted-foreground">
-          A title, venue, city, future start time and one ticket type are required. A cover image is
-          recommended.
+          These seven are required to publish. The rows marked optional are worth doing but never
+          block.
         </p>
       </section>
 

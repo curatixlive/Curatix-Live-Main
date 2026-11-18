@@ -4,17 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CopyPlus,
-  Eye,
-  Redo2,
-  RefreshCw,
-  Undo2,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, CopyPlus, Eye, Redo2, RefreshCw, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { fetchOwnerSlots } from '@/lib/api/event-content';
 import { useAuth } from '@/lib/auth/auth-provider';
@@ -26,10 +16,13 @@ import { FlatFormContext } from './fields';
 import {
   completion,
   createGaps,
+  priceSummary,
   stepStatus,
   validate,
+  type Draft,
   type StepId,
 } from '@/lib/organizer/wizard/model';
+import { formatMoney } from '@/lib/discovery/format';
 import { checklistItems } from '@/lib/organizer/wizard/checklist';
 import {
   PHASES,
@@ -37,11 +30,10 @@ import {
   phaseAt,
   phaseIndex,
   phaseOf,
-  phaseStatus,
-  type PhaseId,
   type PhaseMember,
 } from '@/lib/organizer/wizard/phases';
 import { CouponsStep, usePendingCouponFlush } from './coupons-step';
+import { StepTracker } from './step-tracker';
 
 /**
  * The step a phase OPENS on.
@@ -382,7 +374,9 @@ export function EventWizard({
     () => checklistItems(draft, issues, missingForSave(draft), orgs),
     [draft, issues, orgs],
   );
-  const status = React.useMemo(() => stepStatus(draft, issues), [draft, issues]);
+  // The marks follow what the organiser can SEE: a required field they have not
+  // reached yet is "to do", not a red alert on a form nobody has touched.
+  const status = React.useMemo(() => stepStatus(draft, shownIssues), [draft, shownIssues]);
   const percent = completion(draft);
 
   const tierIssues = React.useMemo(() => {
@@ -479,6 +473,7 @@ export function EventWizard({
             <header className="flex flex-col gap-1.5">
               <h2 className="text-h3">Tickets</h2>
             </header>
+            {draft.tiers.length > 0 ? <TicketTotals tiers={draft.tiers} /> : null}
             {/* The ticket types come FIRST: they are what every organiser has to do,
                 and the three panels below are optional extras. Seated events
                 keep the old order, because their sections are priced in the
@@ -735,7 +730,9 @@ export function EventWizard({
     );
   }
 
-  if (layout === 'single') {
+  // A co-host edits on the flat form: it is the one that hides tickets, coupons
+  // and publishing, which stay with the host.
+  if (layout === 'single' || coHostEditing) {
     const failure = publishError ? describePublishFailure(publishError) : null;
     return (
       <FlatFormContext.Provider value>
@@ -890,11 +887,27 @@ export function EventWizard({
         </div>
       </div>
 
-      <div className="grid gap-block lg:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[13rem_minmax(0,1fr)_21rem]">
-        <StepRail current={phase} status={status} percent={percent} onSelect={setStep} />
-
+      <div className="grid gap-block xl:grid-cols-[minmax(0,1fr)_21rem]">
         <main className="min-w-0">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-block-lg">
+            <header className="flex flex-col gap-stack">
+              <p className="flex flex-wrap items-center gap-2 text-caption">
+                <span className="rounded-full bg-primary/10 px-2.5 py-0.5 font-semibold uppercase tracking-wide text-primary">
+                  Step {index + 1} of {PHASES.length}
+                </span>
+                <span className="text-muted-foreground">{current.label}</span>
+              </p>
+              <h1 className="text-h2 font-bold tracking-tight">{current.title}</h1>
+              <p className="text-body-sm text-muted-foreground">{current.hint}</p>
+            </header>
+
+            <StepTracker
+              current={phase}
+              status={status}
+              percent={percent}
+              onSelect={(id) => setStep(firstMemberStep(phaseAt(id)))}
+            />
+
             {/* ── THE PHASE, AS A STACK ────────────────────────────────────
                 Every member of the current phase renders at once, in the order
                 `PHASES` lists them, each already a set of closed-by-default
@@ -908,25 +921,28 @@ export function EventWizard({
                 accordions happen to line up, so Schedule would open already
                 expanded because Basics was. The key also restarts the
                 transition, which is what the fade is attached to. */}
-            {/* THE PAGE'S ONE `h1`. Each form below carries an `h2`, so the
-                outline reads "Core & Media > Basics, Venue, Media…" rather
-                than five sibling page titles. On Review the component's own
-                heading says the same thing, so this one is `sr-only` there to
-                avoid printing it twice. */}
-            <h1 className={cn('text-h3', current.id === 'review' && 'sr-only')}>{current.label}</h1>
-
             <div
               key={phase}
               className="flex flex-col gap-block-lg duration-base animate-in fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none"
             >
-              {current.members.map((member) => (
-                // A landmark per member, so Review's checklist can scroll to
-                // the exact form rather than to the top of a phase with five
-                // in it.
-                <section key={member} id={memberAnchor(member)} className="scroll-mt-20">
-                  {renderMember(member)}
-                </section>
-              ))}
+              <FlatFormContext.Provider value>
+                {current.members.map((member) => (
+                  // A landmark per member, so Review's checklist can scroll to
+                  // the exact form. Review draws its own cards; every other
+                  // member is a card of open fields, as in the design.
+                  <section
+                    key={member}
+                    id={memberAnchor(member)}
+                    className={cn(
+                      'scroll-mt-20',
+                      member !== 'review' &&
+                        'rounded-3xl border border-border bg-surface p-card-lg shadow-sm sm:p-6',
+                    )}
+                  >
+                    {renderMember(member)}
+                  </section>
+                ))}
+              </FlatFormContext.Provider>
             </div>
 
             {/* The step footer. `Next` is the ONE filled pill on the screen and
@@ -941,7 +957,7 @@ export function EventWizard({
                   onClick={() => setStep(firstMemberStep(previous))}
                   leftIcon={<ArrowLeft className="size-4" aria-hidden />}
                 >
-                  {previous.label}
+                  Back
                 </Button>
               ) : (
                 <span />
@@ -956,7 +972,7 @@ export function EventWizard({
                   rightIcon={<ArrowRight className="size-4" aria-hidden />}
                   className="hidden sm:inline-flex"
                 >
-                  {next.label}
+                  Continue to {next.label}
                 </Button>
               ) : null}
             </nav>
@@ -984,7 +1000,12 @@ export function EventWizard({
               onPreview={openPreview}
               previewOpen={previewOpen}
               forward={
-                next ? { label: next.label, onClick: () => goForward(firstMemberStep(next)) } : null
+                next
+                  ? {
+                      label: `Continue to ${next.short}`,
+                      onClick: () => goForward(firstMemberStep(next)),
+                    }
+                  : null
               }
             />
           </div>
@@ -1021,165 +1042,36 @@ export function EventWizard({
 }
 
 /**
- * THE THREE-PHASE TRACKER.
+ * CAPACITY AND GROSS POTENTIAL, from the tiers as configured.
  *
- * Eight entries became three. The eight were a horizontal scroller on a phone
- * — a progress indicator you have to scroll is one that has stopped telling
- * you where you are — and at any width they presented eight forms as eight
- * journeys.
- *
- * ── THE LINE IS CONTINUOUS, AND IT IS DRAWN PER ITEM ────────────────────
- *
- * Each phase draws the segment LEADING INTO it, so the rule always ends at a
- * dot rather than running off the right-hand edge, and the dot's own opaque
- * fill is what covers the join. One absolute rule behind the whole row would
- * have to know where the row starts and ends; three stubs do not.
- *
- * The segment is violet once the phase behind it has been REACHED, which is
- * what makes the line read as travelled distance rather than as decoration.
- *
- * ── EVERY PHASE IS PRESSABLE, INCLUDING THE ONES AHEAD ──────────────────
- *
- * The wizard is local-first and every field autosaves, so filling in tickets
- * before the venue is a reasonable thing to do; a tracker that refused to move
- * forward would turn a form you can complete in any order into a queue.
- * Publish is the gate, and Review lists every blocker.
- *
- * ── VIOLET FOR THE ACTIVE PHASE ─────────────────────────────────────────
- *
- * The same `--primary` the footer bar's active tab and this dashboard's filter
- * pills use. The butter `--nav-active` that used to fill the active row here
- * is the attendee site's mark now: one product, one colour for "you are here".
+ * Both are arithmetic over what the organiser typed (`priceSummary`), never a
+ * stored or assumed figure. "Gross potential" is every ticket sold at its
+ * listed price — a ceiling, not revenue — and the label says so, because
+ * nothing has sold on a draft and a projection read as earnings is a false
+ * claim. No fees, tax or payout are shown: none is computed here.
  */
-function StepRail({
-  current,
-  status,
-  percent,
-  onSelect,
-}: {
-  current: PhaseId;
-  status: Record<StepId, 'done' | 'todo' | 'error'>;
-  percent: number;
-  onSelect: (step: StepId) => void;
-}) {
-  const activeIndex = phaseIndex(current);
-
+function TicketTotals({ tiers }: { tiers: Draft['tiers'] }) {
+  const summary = priceSummary(tiers);
   return (
-    // ── STICKY, LIKE THE PREVIEW OPPOSITE IT ──────────────────────────────
-    //
-    // `self-start` is load-bearing: a grid item stretches to the row height by
-    // default, which leaves a sticky child nowhere to stick because its
-    // container is already as tall as the content beside it. Only from `lg`,
-    // where the rail is a column; below that it is a horizontal strip in flow
-    // and pinning it would eat a phone's viewport.
-    <nav aria-label="Wizard steps" className="min-w-0 lg:sticky lg:top-20 lg:self-start">
-      <div className="mb-stack hidden flex-col gap-1.5 lg:flex">
-        <div className="flex items-baseline justify-between">
-          <span className="text-caption text-muted-foreground">Progress</span>
-          <span className="text-caption tabular-nums text-muted-foreground">{percent}%</span>
-        </div>
-        {/* Violet survives here BECAUSE it is not a button: a completion bar is
-            wayfinding, which is exactly the role `--primary` keeps. */}
-        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full bg-primary transition-[width] duration-base ease-out motion-reduce:transition-none"
-            style={{ width: `${percent}%` }}
-            role="progressbar"
-            aria-valuenow={percent}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Draft completion"
-          />
-        </div>
+    <dl className="grid grid-cols-3 gap-stack rounded-2xl border border-border bg-muted/40 px-card py-3">
+      <div className="min-w-0">
+        <dt className="text-caption text-muted-foreground">Ticket types</dt>
+        <dd className="text-body font-semibold tabular-nums">{tiers.length}</dd>
       </div>
-
-      <ol className="flex items-start gap-x-0 lg:flex-col lg:items-stretch lg:gap-y-1">
-        {PHASES.map((phase, position) => {
-          const state = phaseStatus(phase, status);
-          const active = current === phase.id;
-          const reached = position <= activeIndex;
-
-          return (
-            <li
-              key={phase.id}
-              className="relative flex min-w-0 flex-1 items-center lg:w-full lg:min-w-0 lg:flex-initial lg:flex-none"
-            >
-              {/* The connector INTO this phase. `aria-hidden` scenery, sitting
-                  behind the dot so the join is covered by the dot's own fill. */}
-              {position > 0 ? (
-                <span
-                  aria-hidden
-                  className={cn(
-                    'absolute left-0 top-[1.125rem] -z-10 h-px w-full lg:hidden',
-                    'transition-colors duration-slow ease-out motion-reduce:transition-none',
-                    reached ? 'bg-primary' : 'bg-border',
-                  )}
-                />
-              ) : null}
-
-              <button
-                type="button"
-                onClick={() => onSelect(firstMemberStep(phase))}
-                aria-current={active ? 'step' : undefined}
-                className={cn(
-                  'group/step flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-xl px-1 py-1.5',
-                  'transition-colors duration-slow ease-out motion-reduce:transition-none',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  'lg:min-h-control lg:flex-row lg:items-center lg:gap-2.5 lg:px-3 lg:py-2 lg:text-left',
-                  active
-                    ? 'lg:bg-primary lg:text-primary-foreground'
-                    : 'text-muted-foreground lg:hover:bg-muted lg:hover:text-foreground',
-                )}
-              >
-                <span
-                  className={cn(
-                    'inline-flex size-7 shrink-0 items-center justify-center rounded-full text-caption tabular-nums lg:size-5',
-                    'transition-colors duration-slow ease-out motion-reduce:transition-none',
-                    // OPAQUE on purpose: it is what covers the connector where
-                    // the line meets the dot.
-                    state === 'error'
-                      ? 'bg-destructive text-destructive-foreground'
-                      : state === 'done'
-                        ? 'bg-success text-success-foreground'
-                        : active
-                          ? 'bg-primary text-primary-foreground lg:bg-primary-foreground lg:text-primary'
-                          : 'border border-border bg-surface text-muted-foreground',
-                  )}
-                  aria-hidden
-                >
-                  {state === 'error' ? (
-                    <AlertTriangle className="size-3.5 lg:size-3" />
-                  ) : state === 'done' ? (
-                    <Check className="size-3.5 lg:size-3" />
-                  ) : (
-                    position + 1
-                  )}
-                </span>
-
-                <span className="min-w-0 lg:flex-1">
-                  <span
-                    className={cn(
-                      'block truncate text-caption lg:text-label',
-                      active ? 'font-semibold text-primary lg:font-medium lg:text-inherit' : '',
-                    )}
-                  >
-                    {phase.label}
-                  </span>
-                  <span
-                    className={cn(
-                      'hidden truncate text-caption lg:block',
-                      active ? 'text-primary-foreground/75' : 'text-foreground-subtle',
-                    )}
-                  >
-                    {phase.hint}
-                  </span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
+      <div className="min-w-0">
+        <dt className="text-caption text-muted-foreground">Total capacity</dt>
+        <dd className="text-body font-semibold tabular-nums">{summary.capacity}</dd>
+      </div>
+      <div className="min-w-0">
+        <dt className="text-caption text-muted-foreground">Gross potential</dt>
+        <dd className="truncate text-body font-semibold tabular-nums">
+          {formatMoney(summary.potentialMinor)}
+        </dd>
+      </div>
+      <p className="col-span-3 text-caption text-muted-foreground">
+        If every ticket sells at its listed price. Nothing has sold yet.
+      </p>
+    </dl>
   );
 }
 

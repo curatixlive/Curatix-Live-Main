@@ -178,7 +178,10 @@ export function WizardActionBar({
         // `-mx-*` then `px-*`: the bar's surface runs to the column's edges
         // while its contents stay on the form's own gutter, so it reads as a
         // ledge under the form rather than a card floating on it.
-        'sticky bottom-0 z-sticky -mx-card mt-stack border-t border-border px-card',
+        // Below `lg` the organiser's bottom tab bar is fixed over the viewport
+        // edge, so the ledge rests ABOVE it rather than behind it.
+        'sticky bottom-[calc(var(--bottom-nav-height)_+_env(safe-area-inset-bottom)_+_1.75rem)] lg:bottom-0',
+        'z-sticky -mx-card mt-stack border-t border-border px-card',
         // OPAQUE, not the `.glass` frost the shell header wears. Two reasons,
         // and the second is the real one: form text scrolling under a
         // translucent bar is unreadable in a way a page header over prose is

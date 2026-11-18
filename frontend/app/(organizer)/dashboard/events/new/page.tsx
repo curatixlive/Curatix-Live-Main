@@ -25,5 +25,5 @@ export default function CreateEventPage({ searchParams }: { searchParams?: { fro
    * not-available branch already answers for it, and it is the component that
    * knows what a half-loaded editor should look like.
    */
-  return <EventWizard cloneFrom={searchParams?.from} layout="single" />;
+  return <EventWizard cloneFrom={searchParams?.from} layout="steps" />;
 }

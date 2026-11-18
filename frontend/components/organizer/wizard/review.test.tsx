@@ -77,6 +77,42 @@ describe('ReviewStep decides whether submitting is a real action', () => {
     // "Is this event actually complete" stays a useful question long after it
     // went on sale, so only the ACTION is withdrawn, not the review.
     render(<ReviewStep {...props} eventStatus="live" />);
-    expect(screen.getByText(/checklist/i)).toBeTruthy();
+    expect(screen.getByText(/pre-flight checks/i)).toBeTruthy();
+  });
+});
+
+describe('the seven required pre-flight checks', () => {
+  const future = () => {
+    const d = new Date(Date.now() + 3 * 24 * 3600 * 1000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T19:00`;
+  };
+  const complete = () => ({
+    ...emptyDraft('org-1'),
+    title: 'Sunset Acoustic Evening',
+    venue: 'Taj Mahal Palace',
+    city: 'Mumbai',
+    startsAt: future(),
+    posterUrl: 'https://cdn.example.test/p.jpg',
+    tiers: [{ ...emptyDraft('org-1').tiers[0], name: 'GA', price: 49900, qty: 100 }] as never,
+  });
+
+  it('counts none verified on an empty draft', () => {
+    render(<ReviewStep {...props} />);
+    expect(screen.getByText('0/7 verified')).toBeTruthy();
+  });
+
+  it('counts all seven on a complete draft', () => {
+    const draft = complete();
+    draft.tiers = [{ id: 't', name: 'GA', price: 499, qty: 100 }] as never;
+    render(<ReviewStep {...props} draft={draft} />);
+    expect(screen.getByText('7/7 verified')).toBeTruthy();
+  });
+
+  it('does not count a start date that has already passed', () => {
+    const draft = { ...complete(), startsAt: '2020-01-01T19:00' };
+    draft.tiers = [{ id: 't', name: 'GA', price: 499, qty: 100 }] as never;
+    render(<ReviewStep {...props} draft={draft} />);
+    expect(screen.getByText('6/7 verified')).toBeTruthy();
   });
 });
