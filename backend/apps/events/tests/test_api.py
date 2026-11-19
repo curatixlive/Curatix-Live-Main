@@ -277,6 +277,33 @@ def test_patch_updates_and_bumps_version(authed_client, make_event):
 
 
 @pytest.mark.django_db
+def test_poster_upload_does_not_switch_off_invite_only(authed_client, make_event):
+    """The cover upload is a multipart PATCH holding only `version` and `poster`.
+
+    DRF reads a missing boolean as False for form data, so this used to flip
+    `invite_only` off — an invite-only event became public the moment a cover
+    image was added.
+    """
+    from core.tests.images import event_image
+
+    event = make_event(title="Private", status=EventStatus.DRAFT)
+    authed_client.patch(
+        f"/api/v1/events/{event.id}",
+        {"version": 1, "invite_only": True, "access_code": "FRIENDS24"},
+        format="json",
+    )
+
+    resp = authed_client.patch(
+        f"/api/v1/events/{event.id}",
+        {"version": 2, "poster": event_image("cover.jpg")},
+        format="multipart",
+    )
+
+    assert resp.status_code == 200
+    assert resp.json()["invite_only"] is True
+
+
+@pytest.mark.django_db
 def test_patch_with_stale_version_is_409(authed_client, make_event):
     event = make_event(title="Old", status=EventStatus.DRAFT)
 
