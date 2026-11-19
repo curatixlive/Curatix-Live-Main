@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
@@ -66,3 +67,10 @@ urlpatterns = [
 
 if settings.ENABLE_SILK:
     urlpatterns += [path("silk/", include("silk.urls"))]
+
+# LOCAL DEVELOPMENT ONLY. With STORAGE_BACKEND=local, uploads are written under
+# MEDIA_ROOT and the API hands back `/media/...` URLs — but nothing served them,
+# so every poster uploaded in dev was a 404 (the frontend's dev rewrite proxies
+# /media here and got one too). `static()` returns an EMPTY list unless DEBUG is
+# on, so this adds nothing in production, where storage URLs are absolute.
+urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

@@ -304,6 +304,21 @@ class CreateEventRequestSerializer(_ScheduleAliasMixin, serializers.Serializer):
         return attrs
 
 
+class PresenceBooleanField(serializers.BooleanField):
+    """A boolean where ABSENT means "not sent", even in form data.
+
+    DRF's `BooleanField` follows the HTML-checkbox rule for form input — an
+    unchecked box sends nothing, so a missing key reads as `False`. This
+    endpoint is also called as `multipart/form-data` (the cover-image upload
+    carries just `version` and `poster`), and under that rule every poster
+    upload silently set `invite_only=False`: an organiser who made an event
+    invite-only and then added a cover published a PUBLIC event. Nothing in the
+    wizard sends an HTML checkbox, so absence is always "leave it alone".
+    """
+
+    default_empty_html = serializers.empty
+
+
 class UpdateEventRequestSerializer(_ScheduleAliasMixin, serializers.Serializer):
     # The optimistic-lock version the client last read; the write fails with
     # 409 stale_event_version if the event has changed since.
@@ -400,7 +415,7 @@ class UpdateEventRequestSerializer(_ScheduleAliasMixin, serializers.Serializer):
     )
     tags = TagListField(required=False)
     #: Booking needs the access code or a standing relationship with the organiser.
-    invite_only = serializers.BooleanField(required=False)
+    invite_only = PresenceBooleanField(required=False)
     #: Letters, digits, dash — 4 to 32, stored upper-case. Blank removes the code.
     access_code = serializers.RegexField(
         r"^[A-Za-z0-9-]{4,32}$", required=False, allow_blank=True, max_length=32
