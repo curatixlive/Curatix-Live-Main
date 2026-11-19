@@ -107,4 +107,29 @@ describe('VenueAutocomplete', () => {
     expect(fetchVenueSuggestions).toHaveBeenCalled();
     expect(JSON.stringify(fetchVenueSuggestions.mock.calls[0])).not.toContain('establishment');
   });
+
+  it('closes the suggestion list on Escape and reopens it on ArrowDown', async () => {
+    fetchVenueSuggestions.mockResolvedValue({
+      data: [
+        {
+          place_id: 'osm:W1~19.1~72.8~Mumbai~Prithvi%20Theatre',
+          description: 'Prithvi Theatre, Mumbai',
+          main_text: 'Prithvi Theatre',
+          secondary_text: 'Mumbai',
+          types: [],
+        },
+      ],
+    });
+    renderBox();
+    const input = screen.getByRole('combobox');
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'Prithvi' } });
+    await flush();
+    await flush();
+    expect(screen.getByRole('option', { name: /Prithvi Theatre/ })).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByRole('option')).toBeNull();
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(screen.getByRole('option', { name: /Prithvi Theatre/ })).toBeTruthy();
+  });
 });

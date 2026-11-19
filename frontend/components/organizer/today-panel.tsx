@@ -251,8 +251,13 @@ function Stat({
       <dt className="truncate text-caption text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 text-h4 tabular-nums text-foreground">
         {loading ? <Skeleton className="h-6 w-14" /> : (value ?? '—')}
+        {/* Inside the <dd>: a <p> straight under the <dl>'s group is invalid. */}
+        {hint ? (
+          <span className="block truncate text-caption font-normal text-muted-foreground">
+            {hint}
+          </span>
+        ) : null}
       </dd>
-      {hint ? <p className="truncate text-caption text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }

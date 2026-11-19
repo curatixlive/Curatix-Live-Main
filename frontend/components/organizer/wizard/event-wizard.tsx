@@ -327,6 +327,19 @@ export function EventWizard({
   const [step, setStep] = React.useState<StepId>('basics');
   const [previewOpen, setPreviewOpen] = React.useState(false);
 
+  // The pinned action bar (and, on phones, the tab bar under it) covers the
+  // bottom edge of the page. A browser scrolling a focused field into view
+  // parks it at that edge — straight behind the bar — so somebody tabbing down
+  // the form lands on a field they cannot see. Reserving scroll padding for the
+  // length of the visit keeps focus, and anchors, clear of it. WCAG 2.4.11.
+  React.useEffect(() => {
+    const root = document.documentElement;
+    root.style.scrollPaddingBottom = 'calc(var(--bottom-nav-height) + 6rem)';
+    return () => {
+      root.style.scrollPaddingBottom = '';
+    };
+  }, []);
+
   /**
    * PREVIEW OPENS A TAB, not an embedded pane.
    *
@@ -888,7 +901,7 @@ export function EventWizard({
       </div>
 
       <div className="grid gap-block xl:grid-cols-[minmax(0,1fr)_21rem]">
-        <main className="min-w-0">
+        <div className="min-w-0">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-block-lg">
             <header className="flex flex-col gap-stack">
               <p className="flex flex-wrap items-center gap-2 text-caption">
@@ -1009,7 +1022,7 @@ export function EventWizard({
               }
             />
           </div>
-        </main>
+        </div>
 
         <aside className="hidden xl:block">
           <div className="sticky top-20">
