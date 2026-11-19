@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Drawer, DrawerContent } from '@/components/ui/drawer';
+import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { formatMoney } from '@/lib/discovery/format';
 import type { EventRow } from '@/lib/api/organizer';
 import { eventBadge } from '@/lib/organizer/event-status';
@@ -74,7 +74,7 @@ export function EventPanel({ row, onClose }: { row: EventRow | null; onClose: ()
                     {shown.organization_name}
                   </span>
                 </div>
-                <h2 className="mt-1 truncate text-h4">{shown.title}</h2>
+                <DrawerTitle className="mt-1 truncate text-h4">{shown.title}</DrawerTitle>
                 <p className="truncate text-body-sm text-muted-foreground">
                   {shown.venue}, {shown.city} ·{' '}
                   {new Date(shown.starts_at).toLocaleString('en-IN', {

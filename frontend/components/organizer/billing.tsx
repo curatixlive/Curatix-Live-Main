@@ -5,14 +5,21 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from '@/lib/api/errors';
 import { fetchGstProfile, fetchInvoices, saveGstProfile, type GstProfile } from '@/lib/api/billing';
 import { useActiveOrganization } from '@/lib/organizer/active-organization';
-import { GST_RATES_BPS, INDIAN_STATES, billingQuestions, bpsLabel, formatInr } from '@/lib/organizer/wallet';
+import {
+  GST_RATES_BPS,
+  INDIAN_STATES,
+  billingQuestions,
+  bpsLabel,
+  formatInr,
+} from '@/lib/organizer/wallet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Panel, Skeleton } from '@/components/organizer/primitives';
 
 export function BillingPage() {
-  const { organization, organizations, ready, needsChoice, hasNone, choose } = useActiveOrganization();
+  const { organization, organizations, ready, needsChoice, hasNone, choose } =
+    useActiveOrganization();
   const orgId = organization?.id;
   const profile = useQuery({
     queryKey: ['organizer', 'billing', orgId],
@@ -32,7 +39,12 @@ export function BillingPage() {
         <div className="flex flex-col gap-2 p-card">
           <p className="text-body-sm text-muted-foreground">Choose an organisation.</p>
           {organizations.map((o) => (
-            <Button key={o.id} variant="outline" className="justify-start" onClick={() => choose(o)}>
+            <Button
+              key={o.id}
+              variant="outline"
+              className="justify-start"
+              onClick={() => choose(o)}
+            >
               {o.name}
             </Button>
           ))}
@@ -117,7 +129,11 @@ function GstForm({ orgId, initial }: { orgId: string; initial: GstProfile }) {
         }}
       >
         <label className="flex items-center gap-2 text-body-sm font-medium">
-          <input type="checkbox" checked={p.has_gst} onChange={(e) => up('has_gst', e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={p.has_gst}
+            onChange={(e) => up('has_gst', e.target.checked)}
+          />
           I have a GST registration
         </label>
         {q.details ? (
@@ -125,13 +141,28 @@ function GstForm({ orgId, initial }: { orgId: string; initial: GstProfile }) {
             <fieldset className="flex flex-col gap-stack">
               <legend className="mb-1 text-body-sm font-medium">Registered GST details</legend>
               <Row id="g-gstin" label="GSTIN">
-                <Input id="g-gstin" value={p.gstin} onChange={(e) => up('gstin', e.target.value.toUpperCase())} autoComplete="off" />
+                <Input
+                  id="g-gstin"
+                  value={p.gstin}
+                  onChange={(e) => up('gstin', e.target.value.toUpperCase())}
+                  autoComplete="off"
+                />
               </Row>
               <Row id="g-name" label="Legal name">
-                <Input id="g-name" value={p.legal_name} onChange={(e) => up('legal_name', e.target.value)} autoComplete="organization" />
+                <Input
+                  id="g-name"
+                  value={p.legal_name}
+                  onChange={(e) => up('legal_name', e.target.value)}
+                  autoComplete="organization"
+                />
               </Row>
               <Row id="g-addr" label="Registered address">
-                <Input id="g-addr" value={p.address} onChange={(e) => up('address', e.target.value)} autoComplete="street-address" />
+                <Input
+                  id="g-addr"
+                  value={p.address}
+                  onChange={(e) => up('address', e.target.value)}
+                  autoComplete="street-address"
+                />
               </Row>
               <Row id="g-state" label="State">
                 <select
@@ -158,7 +189,13 @@ function GstForm({ orgId, initial }: { orgId: string; initial: GstProfile }) {
               legend="Is GST included in your ticket prices?"
               name="gst_included"
               value={p.gst_included}
-              onChange={(v) => setP((s) => ({ ...s, gst_included: v, add_gst_on_top: v ? false : s.add_gst_on_top }))}
+              onChange={(v) =>
+                setP((s) => ({
+                  ...s,
+                  gst_included: v,
+                  add_gst_on_top: v ? false : s.add_gst_on_top,
+                }))
+              }
             />
             {q.onTop ? (
               <>
@@ -225,16 +262,33 @@ function Invoices({ orgId }: { orgId: string }) {
   if (rows.length === 0) return null;
   return (
     <Panel title="Recent invoices">
-      <div className="overflow-x-auto">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Recent invoices, scrollable"
+        className="overflow-x-auto"
+      >
         <table className="w-full min-w-[32rem] text-left text-body-sm">
           <thead className="text-caption text-muted-foreground">
             <tr>
-              <th scope="col" className="px-card py-2 font-medium">Invoice</th>
-              <th scope="col" className="px-2 py-2 font-medium">Date</th>
-              <th scope="col" className="px-2 py-2 text-right font-medium">Taxable</th>
-              <th scope="col" className="px-2 py-2 text-right font-medium">GST</th>
-              <th scope="col" className="px-2 py-2 text-right font-medium">Curatix fee</th>
-              <th scope="col" className="px-card py-2 text-right font-medium">Total</th>
+              <th scope="col" className="px-card py-2 font-medium">
+                Invoice
+              </th>
+              <th scope="col" className="px-2 py-2 font-medium">
+                Date
+              </th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">
+                Taxable
+              </th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">
+                GST
+              </th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">
+                Curatix fee
+              </th>
+              <th scope="col" className="px-card py-2 text-right font-medium">
+                Total
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -244,7 +298,8 @@ function Invoices({ orgId }: { orgId: string }) {
                 <td className="px-2 py-2">{new Date(r.issued_at).toLocaleDateString('en-IN')}</td>
                 <td className="px-2 py-2 text-right">{formatInr(r.taxable_minor)}</td>
                 <td className="px-2 py-2 text-right">
-                  {formatInr(r.gst_minor)} <span className="text-muted-foreground">({bpsLabel(r.gst_rate_bps)})</span>
+                  {formatInr(r.gst_minor)}{' '}
+                  <span className="text-muted-foreground">({bpsLabel(r.gst_rate_bps)})</span>
                 </td>
                 <td className="px-2 py-2 text-right">{formatInr(r.platform_fee_minor)}</td>
                 <td className="px-card py-2 text-right">{formatInr(r.total_minor)}</td>

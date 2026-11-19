@@ -65,7 +65,7 @@ export function LivePreview({
   );
 
   const frame = React.useRef<HTMLDivElement>(null);
-  const inner = React.useRef<HTMLDivElement>(null);
+  const inner = React.useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = React.useState<number | null>(null);
   const [innerHeight, setInnerHeight] = React.useState(0);
 
@@ -115,21 +115,22 @@ export function LivePreview({
       >
         <div style={scale ? { height: innerHeight * scale } : undefined}>
           <div
-            ref={inner}
-            // `inert=""`, NOT a bare `inert`.
+            // `inert` IS SET IMPERATIVELY, and that is not a style choice.
             //
-            // Bare JSX `inert` compiles to `inert={true}`, and React 18 does
-            // not know `inert` — it warns "Received `true` for a non-boolean
-            // attribute" and DROPS IT. So the attribute was never in the DOM
-            // and the keyboard trap this comment describes did not exist: tab
-            // walked straight into a scaled clone of the event page and got
-            // stranded in links that go nowhere. An empty string is what React
-            // 18 passes through verbatim, which is a valid boolean attribute
-            // in HTML. React 19 handles the boolean form; until then this is
-            // the spelling that works.
-            // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-            // @ts-expect-error -- valid HTML that React 18's types predate.
-            inert=""
+            // Neither JSX spelling is right in both Reacts this app runs on. A
+            // bare `inert` is `inert={true}`, which React 18 does not know — it
+            // warns and DROPS it. `inert=""` is what React 18 passes through,
+            // but the App Router runs Next's own React 19, where an empty
+            // string for a boolean attribute is `false` — it warns and drops
+            // it again. Either way the attribute never reached the DOM, so the
+            // keyboard trap this block describes did not exist: tab walked
+            // straight into a scaled clone of the event page and got stranded
+            // in links that go nowhere. Setting it on the node works under any
+            // version, and it is valid HTML that React's types predate.
+            ref={(node) => {
+              inner.current = node;
+              node?.setAttribute('inert', '');
+            }}
             style={{
               width: PREVIEW_WIDTH,
               transform: scale ? `scale(${scale})` : undefined,

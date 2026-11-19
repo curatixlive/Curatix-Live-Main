@@ -109,8 +109,9 @@ export default function EventPreviewPage() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-[60vh] w-full max-w-md items-center justify-center px-4 text-center text-body-sm text-muted-foreground">
+    // A div: the organiser shell already supplies the page's one <main>.
+    <div className="mx-auto flex min-h-[60vh] w-full max-w-md items-center justify-center px-4 text-center text-body-sm text-muted-foreground">
       {children}
-    </main>
+    </div>
   );
 }

@@ -209,6 +209,17 @@ export function VenueAutocomplete({
           value={query}
           onChange={(event) => handleType(event.target.value)}
           onFocus={() => setOpen(true)}
+          onKeyDown={(event) => {
+            // The combobox pattern: Escape dismisses the list, and the list
+            // can be summoned back from the keyboard. Without it the open list
+            // sat over the fields below it until somebody reached for a mouse.
+            if (event.key === 'Escape' && open) {
+              event.stopPropagation();
+              setOpen(false);
+            } else if (event.key === 'ArrowDown' && !open) {
+              setOpen(true);
+            }
+          }}
           placeholder={placeholder}
           disabled={disabled}
           autoComplete="off"

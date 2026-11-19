@@ -518,8 +518,9 @@ function MoneyCell({ label, value, hint }: { label: string; value: string | null
       <dt className="text-caption text-muted-foreground">{label}</dt>
       <dd className="mt-1 text-h4 tabular-nums text-foreground">
         {value ?? <Skeleton className="h-6 w-24" />}
+        {/* Inside the <dd>: a <p> straight under the <dl>'s group is invalid. */}
+        <span className="block text-caption font-normal text-muted-foreground">{hint}</span>
       </dd>
-      <p className="text-caption text-muted-foreground">{hint}</p>
     </div>
   );
 }

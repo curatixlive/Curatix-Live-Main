@@ -532,7 +532,19 @@ export function DataGrid<Row>({
           const chosen = table.isSelected(id);
           const [identity, ...rest] = table.columns;
           return (
-            <li key={id}>
+            <li key={id} className="relative">
+              {/* The checkbox is a SIBLING of the card, laid over its top-left, not a
+                  child: a control nested inside `role="button"` is invalid and
+                  assistive tech announces neither reliably. */}
+              {selectable ? (
+                <input
+                  type="checkbox"
+                  checked={chosen}
+                  onChange={() => table.toggleRow(id)}
+                  aria-label={chosen ? 'Deselect row' : 'Select row'}
+                  className="absolute left-3 top-3.5 z-10 size-5 cursor-pointer accent-primary"
+                />
+              ) : null}
               <div
                 role={onOpen ? 'button' : undefined}
                 tabIndex={onOpen ? 0 : undefined}
@@ -554,16 +566,7 @@ export function DataGrid<Row>({
                 )}
               >
                 <div className="flex items-start gap-2.5">
-                  {selectable ? (
-                    <input
-                      type="checkbox"
-                      checked={chosen}
-                      onChange={() => table.toggleRow(id)}
-                      onClick={(event) => event.stopPropagation()}
-                      aria-label={chosen ? 'Deselect row' : 'Select row'}
-                      className="mt-0.5 size-5 shrink-0 cursor-pointer accent-primary"
-                    />
-                  ) : null}
+                  {selectable ? <span className="size-5 shrink-0" aria-hidden /> : null}
                   {identity ? (
                     <div className="min-w-0 flex-1 text-body-sm font-semibold text-foreground">
                       {identity.render(row)}
@@ -898,6 +901,9 @@ function ResizeHandle<Row>({ column, table }: { column: ColumnDef<Row>; table: D
       role="separator"
       aria-orientation="vertical"
       aria-label={`Resize ${column.header}`}
+      // A focusable separator is a slider and must report its value.
+      aria-valuenow={Math.round(table.widthFor(column))}
+      aria-valuemin={column.minWidth ?? 64}
       tabIndex={0}
       onKeyDown={(event) => {
         // Keyboard resizing, because a drag handle nobody can reach is not a

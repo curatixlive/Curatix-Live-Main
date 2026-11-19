@@ -107,7 +107,12 @@ function Feedback({ data, eventId }: { data: EventAnalytics; eventId: string }) 
           clipping — sitting in the off-screen second card, they widened the
           whole page to 552px at a 390px viewport and a phone zoomed out to
           fit it. Measured, then fixed here. */}
-      <div className="relative -mx-4 flex touch-manipulation snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Audience and feedback cards, scrollable"
+        className="relative -mx-4 flex touch-manipulation snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
+      >
         <div
           className={cn(
             CARD,

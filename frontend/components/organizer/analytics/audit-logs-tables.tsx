@@ -521,7 +521,12 @@ function CouponUsage({ data, eventId }: { data: EventAnalytics; eventId: string 
       {/* `relative` so anything absolutely positioned inside stays inside —
           see the same scroller in `audience-and-feedback.tsx` for the 552px
           page that taught this. */}
-      <div className="relative -mx-4 flex touch-manipulation snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Coupon statistics, scrollable"
+        className="relative -mx-4 flex touch-manipulation snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
+      >
         <StatCard
           icon={TicketPercent}
           label="Coupons Used"
