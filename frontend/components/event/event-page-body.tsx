@@ -19,7 +19,6 @@ import {
   OrganizerPolicies,
   Policies,
   QuickFacts,
-  RunningOrder,
   SectionHeading,
   Showtimes,
   VenueCard,
@@ -166,7 +165,6 @@ export function EventPageBody({
     .map((item) => ({
       ...item,
       preview: undefined,
-      value: item.key === 'schedule' ? scheduleSummary(content) : item.value,
     }));
 
   const crumbs = [
@@ -431,20 +429,11 @@ export function EventPageBody({
  * The array is the ordering too, so this is the single place the rail's shape
  * is stated.
  */
-const RAIL_KEYS = ['venue', 'schedule'];
+const RAIL_KEYS = ['venue'];
 
 /* -------------------------------------------------------------------------- */
 /* Progressive disclosure                                                     */
 /* -------------------------------------------------------------------------- */
-
-/** "Gates open at 1:00 PM" — the one schedule fact worth a rail row. */
-function scheduleSummary(content: EventContent): string | undefined {
-  const first = content.timeline[0];
-  if (!first) return undefined;
-  // The time is omitted rather than guessed: an entry may carry a label and
-  // no `starts_at`, and "Gates open at Invalid Date" is worse than "Gates open".
-  return first.starts_at ? `${first.label} at ${formatEventTime(first.starts_at)}` : first.label;
-}
 
 /** A compact "2h 30m" for a ROW. The sheet shows the precise value. */
 function briefDuration(event: EventDetail): string | null {
@@ -549,30 +538,6 @@ function buildDisclosures(
           : `${total} shows on ${days[0]?.dayLabel ?? formatEventDateLong(event.starts_at)}`,
       size: 'lg',
       content: <Showtimes days={days} />,
-    });
-  }
-
-  if (content.timeline.length) {
-    const first = content.timeline[0];
-    const rest = content.timeline.length - 1;
-    items.push({
-      key: 'schedule',
-      icon: <CalendarClock />,
-      label: 'Schedule and timeline',
-      value: rest > 0 ? `${first.label} · ${rest} more` : first.label,
-      description: formatEventDateLong(event.starts_at),
-      size: 'lg',
-      content: <RunningOrder entries={content.timeline} />,
-      // "Gates open at 1:00 PM" is the single fact somebody scans this section
-      // for; the rest of the running order is for the day itself. The time is
-      // omitted rather than guessed when the organiser left it out — a
-      // timeline entry may carry a label and no `starts_at`.
-      preview: (
-        <p className="text-body-lg font-semibold text-foreground">
-          {first.starts_at ? `${first.label} at ${formatEventTime(first.starts_at)}` : first.label}
-        </p>
-      ),
-      previewCta: 'View full schedule & timeline',
     });
   }
 

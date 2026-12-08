@@ -49,7 +49,6 @@ import { CrewPicker } from './crew-picker';
 import { StartFromEvent } from './start-from-event';
 import { EVENT_TYPES } from '@/lib/events/taxonomy';
 import { RunningOrder } from './running-order';
-import { formatWhen } from '@/lib/organizer/wizard/when';
 
 type StepProps = {
   draft: Draft;
@@ -813,14 +812,6 @@ function LocationMethod({
 // wall gone there is nothing on this step that saves on demand — the wizard's
 // own autosave and the action bar own that.
 export function ScheduleStep({ draft, update, issues }: StepProps) {
-  const starts = draft.startsAt ? new Date(draft.startsAt) : null;
-  const ends = draft.endsAt ? new Date(draft.endsAt) : null;
-  const valid = starts && !Number.isNaN(starts.valueOf());
-  const durationHours =
-    valid && ends && !Number.isNaN(ends.valueOf()) && ends > starts
-      ? Math.round(((ends.getTime() - starts.getTime()) / 3_600_000) * 10) / 10
-      : null;
-
   // `datetime-local`'s own `min`, so the picker greys out the past rather than
   // letting someone choose a date the API will reject.
   const nowLocal = toLocalInput(new Date().toISOString());
@@ -993,32 +984,6 @@ export function ScheduleStep({ draft, update, issues }: StepProps) {
         )}
       </FieldGroup>
 
-      {valid ? (
-        <div className="flex flex-col gap-stack rounded-xl border border-border bg-surface p-card shadow-sm">
-          <p className="text-body-sm font-medium">Timeline</p>
-          <ol className="flex flex-col gap-2.5">
-            <TimelineRow
-              label="Doors and check-in open"
-              value={formatWhen(new Date(starts.getTime() - 60 * 60_000))}
-              note="One hour before doors"
-            />
-            <TimelineRow label="Event starts" value={formatWhen(starts)} emphasis />
-            {ends && !Number.isNaN(ends.valueOf()) && ends > starts ? (
-              <TimelineRow
-                label="Event ends"
-                value={formatWhen(ends)}
-                note={durationHours ? `${durationHours} hours long` : undefined}
-              />
-            ) : null}
-            <TimelineRow
-              label="Payout releases"
-              value="After the event ends, plus the refund window"
-              note="Not before — the money is held until then"
-            />
-          </ol>
-        </div>
-      ) : null}
-
       {/* ── NO LONGER GATED ON A SAVED DRAFT ─────────────────────────────
           These three sections used to render a `NeedsSavedDraft` wall until
           the event existed, because every write in them addresses
@@ -1106,37 +1071,6 @@ function CityChip({
     >
       {name}
     </button>
-  );
-}
-
-function TimelineRow({
-  label,
-  value,
-  note,
-  emphasis,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-  emphasis?: boolean;
-}) {
-  return (
-    <li className="flex gap-3">
-      {/* Violet marks the one moment that matters on the line — an accent, not
-          an action. Every other dot is a neutral rule. */}
-      <span
-        className={cn(
-          'mt-1.5 size-2 shrink-0 rounded-full',
-          emphasis ? 'bg-primary' : 'bg-border-strong',
-        )}
-        aria-hidden
-      />
-      <span className="min-w-0">
-        <span className={cn('block text-body-sm', emphasis && 'font-medium')}>{label}</span>
-        <span className="block text-caption text-muted-foreground">{value}</span>
-        {note ? <span className="block text-caption text-muted-foreground">{note}</span> : null}
-      </span>
-    </li>
   );
 }
 
