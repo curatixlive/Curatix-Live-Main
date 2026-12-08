@@ -134,7 +134,6 @@ function AmbientField() {
 
 function ProfileHero() {
   const { user } = useAuth();
-  const { isOrganizer } = useScope();
   const savedIds = useSavedEventIds();
   const tickets = useActiveTickets();
 
@@ -190,11 +189,6 @@ function ProfileHero() {
                 padding comes straight out of the NAME, and a person's own name
                 clipped to "Hemanth Su…" on their own profile is the one string
                 here that must not truncate for decoration's sake. */}
-            {isOrganizer ? (
-              <span className="shrink-0 rounded-full bg-nav-active px-1.5 py-0.5 text-caption font-semibold text-nav-active-foreground">
-                Organiser
-              </span>
-            ) : null}
           </div>
           <p className="mt-0.5 truncate text-body-sm text-muted-foreground">{user?.email}</p>
           {memberSince ? (

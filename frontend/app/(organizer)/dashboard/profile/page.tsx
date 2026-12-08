@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { OrganizationName } from '@/components/organizer/organization-name';
 import { ProfileEditor } from '@/components/account/profile-editor';
 
 export const metadata: Metadata = { title: 'Profile' };
@@ -17,6 +18,7 @@ export default function OrganizerProfilePage() {
   return (
     <div className="flex flex-col gap-block">
       <h1 className="text-h3">Profile</h1>
+      <OrganizationName />
       <ProfileEditor />
     </div>
   );
