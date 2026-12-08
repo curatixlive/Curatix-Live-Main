@@ -11,7 +11,6 @@ work in CI with no Docker daemon.
 from __future__ import annotations
 
 import re
-from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -958,16 +957,16 @@ class TestReleaseWorkflow:
         for stage in ("ci", "frontend", "security", "resolve"):
             assert "if" not in jobs[stage], f"'{stage}' is conditional — it can be bypassed"
 
-    # The frontend E2E suite is deliberately outside the deploy gate. This is
-    # the date that decision expires; see the test below.
-    #
-    # Extended on 2026-11-01 by the owner, for 30 days: the suite still runs and
-    # reports in its own workflow. The standing action is to make it a required
-    # status check in GitHub branch protection (a repo setting, not code).
-    E2E_EXCEPTION_EXPIRES = date(2026, 12, 1)
+    # DECISION (2026-12-08, owner): the frontend E2E suite is a REQUIRED status
+    # check in GitHub branch protection (check name: `e2e`, from the
+    # `frontend-e2e` workflow). It stays out of release.yml's `needs:` graph for
+    # the concurrency reason documented below, so the gate lives in the repo
+    # setting, which cannot be asserted from inside this repo. If that setting is
+    # ever removed, nothing here will notice; review it with the other branch
+    # protection rules.
 
-    def test_the_e2e_exception_is_real_visible_and_expiring(self):
-        """E2E runs and reports, but does not gate — and cannot do so quietly.
+    def test_e2e_runs_honestly_and_cannot_delay_a_deploy(self):
+        """E2E runs on every push, can go red, and cannot stall a deploy.
 
         ── THE ORIGINAL JUSTIFICATION HAS LAPSED, AND SAYING SO IS THE POINT ──
 
@@ -988,7 +987,7 @@ class TestReleaseWorkflow:
         below forbid that, for the concurrency reason, and they are still right.
         It is a required status check in branch protection, which is a
         repository SETTING and cannot be made from inside this repo. That is the
-        decision this date now exists to force, and it is a smaller one than it
+        decision the old expiry date existed to force, and it is a smaller one than it
         was: the evidence it was waiting for exists.
 
         What this asserts is that the exception stays HONEST:
@@ -1000,9 +999,8 @@ class TestReleaseWorkflow:
           - and it is genuinely outside `deploy`'s dependency graph rather than
             being quietly satisfied by something else.
 
-        The date is the part that matters most. "Temporary" with no deadline is
-        how a skipped test suite becomes permanent, so this fails once the date
-        passes, putting the decision back in front of a person.
+        The decision this test used to force by date has been made: E2E is a
+        required status check in branch protection (see the comment above).
         """
         release = _load(REPO_ROOT / ".github" / "workflows" / "release.yml")
         e2e_path = REPO_ROOT / ".github" / "workflows" / "frontend-e2e.yml"
@@ -1037,14 +1035,6 @@ class TestReleaseWorkflow:
             assert not str(job.get("uses", "")).endswith(
                 "frontend-e2e.yml"
             ), f"job '{name}' calls frontend-e2e.yml — see above"
-
-        assert date.today() <= self.E2E_EXCEPTION_EXPIRES, (
-            f"The frontend E2E deploy-gate exception expired on "
-            f"{self.E2E_EXCEPTION_EXPIRES}. Re-sync tests/e2e/*.spec.ts to the "
-            f"shipped UI and put `frontend-e2e` back in `resolve`'s needs — or "
-            f"make a fresh, dated decision to extend it. Do not just move the "
-            f"date: see frontend/BACKLOG.md."
-        )
 
     def test_publish_is_idempotent_against_immutable_tags(self):
         """ECR repositories are IMMUTABLE-tagged, so re-pushing an existing tag
