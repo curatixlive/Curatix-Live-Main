@@ -191,6 +191,9 @@ function Sidebar({
   return (
     <aside
       aria-label="Dashboard sections"
+      // 15% of the screen, as a floor AND a ceiling, so the rail scales with the
+      // window instead of staying a fixed 280px. Collapsed it is the icon rail.
+      style={collapsed ? undefined : { width: '15vw', minWidth: '15vw', maxWidth: '15vw' }}
       className={cn(
         // Below `lg` the same navigation lives in the slide-in drawer
         // (`MobileMenu`); this fixed rail is the desktop presentation of it.
@@ -198,7 +201,7 @@ function Sidebar({
         'bg-[linear-gradient(180deg,#1c1240_0%,#120a2b_55%,#0d0720_100%)]',
         'lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col',
         ready && 'transition-[width] duration-base ease-out motion-reduce:transition-none',
-        collapsed ? 'lg:w-[4.75rem]' : 'lg:w-sidebar',
+        collapsed && 'lg:w-[4.75rem]',
       )}
     >
       <div
@@ -235,7 +238,14 @@ export function TopBar({
   onToggleSidebar?: () => void;
 } = {}) {
   const pathname = usePathname() ?? '/dashboard';
-  const title = organizerPageTitle(pathname);
+  const { user } = useAuth();
+  const name = (user?.full_name || '').trim();
+  // The landing page greets the organiser by name; every other screen is named
+  // for what it is.
+  const title =
+    pathname === '/dashboard' && name
+      ? `Welcome back, ${name}`
+      : organizerPageTitle(pathname);
   return (
     <header className="sticky top-0 z-sticky flex h-[4.5rem] shrink-0 items-center gap-2 border-b border-border bg-white px-4 text-neutral-900 sm:gap-3 lg:px-6 dark:bg-surface dark:text-foreground">
       {/* One hamburger, two jobs: it opens the drawer on a phone or tablet and

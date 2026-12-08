@@ -64,7 +64,7 @@ describe('organizer TopBar', () => {
 
     renderBar();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Welcome back, Asha Rao' })).toBeInTheDocument();
     expect(screen.getByLabelText('Notifications')).toBeInTheDocument();
   });
 
