@@ -221,11 +221,14 @@ function LanguageField({
       <SelectField
         id="event-language"
         label="Language"
+        hideLabel
         value={custom ? OTHER_LANGUAGE : value}
         onChange={(next) => {
           if (next === OTHER_LANGUAGE) {
             setCustom(true);
-            // Not cleared: a listed language they had stays as the starting text.
+            // A listed language is cleared: leaving it would save "English"
+            // under a drop-down that now says "Other" and an empty text box.
+            if (isListedLanguage(value)) onChange('');
             return;
           }
           setCustom(false);

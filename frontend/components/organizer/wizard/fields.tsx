@@ -518,7 +518,7 @@ function Label({
             )}
           >
             {count.used}/{count.max}
-            {count.soft ? ' suggested' : ''}
+            {count.soft ? ' max' : ''}
           </span>
         ) : null}
         {action}

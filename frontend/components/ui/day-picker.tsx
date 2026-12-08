@@ -94,12 +94,14 @@ export function DayPicker({
   const cells = monthGrid(cursor);
   const years = React.useMemo(() => {
     const current = Number(today.slice(0, 4));
-    const from = yearRange?.from ?? current - 5;
-    const to = yearRange?.to ?? current + 5;
+    // A bound narrows the default: an event cannot start in 2021, so offering
+    // 2021–2025 above a calendar with every day greyed is a list of dead ends.
+    const from = yearRange?.from ?? (min ? Number(min.slice(0, 4)) : current - 5);
+    const to = yearRange?.to ?? (max ? Number(max.slice(0, 4)) : current + 5);
     // Descending: a birthday picker opens near the present and the useful
     // years are the recent ones, so they are the ones you do not scroll for.
     return Array.from({ length: to - from + 1 }, (_, index) => to - index);
-  }, [today, yearRange]);
+  }, [today, yearRange, min, max]);
 
   const blocked = (day: string) => Boolean((min && day < min) || (max && day > max));
 

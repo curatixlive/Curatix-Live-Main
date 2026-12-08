@@ -84,6 +84,7 @@ export function BasicsStep({
   issues,
   organizations,
 }: StepProps & { organizations: readonly { id: string; name: string }[] }) {
+  const [trimmed, setTrimmed] = React.useState(false);
   return (
     <div className="flex flex-col gap-block">
       <StepHeader title="Basics" step={1} />
@@ -156,11 +157,15 @@ export function BasicsStep({
           label="Description"
           hideLabel
           value={draft.description}
-          onChange={(description) =>
-            update({ description: clampDescription(description, draft.description) })
-          }
+          onChange={(description) => {
+            const next = clampDescription(description, draft.description);
+            setTrimmed(next.length < description.length);
+            update({ description: next });
+          }}
           softMax={DESCRIPTION_SOFT_MAX}
-          overHint={`Past ${DESCRIPTION_SOFT_MAX} characters people stop reading — but this saves and publishes exactly as written.`}
+          hint={trimmed ? `Trimmed to ${DESCRIPTION_SOFT_MAX} characters.` : undefined}
+          overHint="Older descriptions can be longer than this, but they cannot grow further."
+
         />
       </AccordionCard>
 
