@@ -14,16 +14,16 @@ vi.mock('@/lib/auth/auth-provider', () => ({
 }));
 vi.mock('@/components/shell/theme-toggle', () => ({ ThemeToggle: () => null }));
 
-import { ORGANIZER_SECTIONS } from '@/lib/organizer/nav';
+import { ORGANIZER_NAV_GROUPS } from '@/lib/organizer/nav';
 import { BackButton, MobileMenu } from './mobile-menu';
 
 describe('MobileMenu', () => {
-  it('opens a list of EVERY organizer section from any screen', () => {
+  it('opens every grouped organizer destination from any screen', () => {
     render(<MobileMenu />);
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
     const nav = screen.getByRole('navigation', { name: 'Dashboard sections' });
-    for (const section of ORGANIZER_SECTIONS) {
-      expect(nav.querySelector(`a[href="${section.href}"]`), section.label).not.toBeNull();
+    for (const item of ORGANIZER_NAV_GROUPS.flatMap((group) => group.items)) {
+      expect(nav.querySelector(`a[href="${item.href}"]`), item.label).not.toBeNull();
     }
   });
 

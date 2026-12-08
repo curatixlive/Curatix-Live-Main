@@ -90,11 +90,11 @@ export function EventsFilterBar({
         className={cn(
           // The REAL glass: this is chrome the deck scrolls under. `z-[999]`
           // is one below the shell header's `z-sticky`, so it pins beneath the
-          // header instead of sliding over its edge; `top-14` is that header.
+          // header instead of sliding over its edge; `top-[4.5rem]` is that header.
           // In the page flow on a phone: pinned there, the glass bar slid over
           // the first card and hid its title and status. From `lg` there is
           // room for it to pin under the header without covering a card.
-          'glass relative z-[999] border-b lg:sticky lg:top-14 lg:rounded-t-xl',
+          'glass relative z-[999] border-b lg:sticky lg:top-[4.5rem] lg:rounded-t-xl',
         )}
       >
         <div

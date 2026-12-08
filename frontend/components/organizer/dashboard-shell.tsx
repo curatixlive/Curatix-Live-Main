@@ -5,12 +5,12 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchCoHostedEvents } from '@/lib/api/event-access-admin';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Loader2, LogOut, Ticket } from 'lucide-react';
+import { ChevronDown, Loader2, LogOut, Menu, Search, Ticket } from 'lucide-react';
 import { ThemeToggle } from '@/components/shell/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth/auth-provider';
 import { useScope } from '@/lib/identity/scope';
-import { ORGANIZER_SECTIONS, isSectionActive } from '@/lib/organizer/nav';
+import { organizerPageTitle } from '@/lib/organizer/nav';
 import { useSidebar } from '@/lib/organizer/use-sidebar';
 import {
   OrganizerFooterNav,
@@ -23,7 +23,8 @@ import { cn } from '@/lib/utils/cn';
 import { NotificationBell } from './notification-bell';
 import { OrganizerPalette } from './command-palette';
 import { LeaveDashboardGuard } from './leave-dashboard-guard';
-import { BackButton, MobileMenu } from './mobile-menu';
+import { MobileMenu } from './mobile-menu';
+import { SidebarNav } from './sidebar-nav';
 
 /**
  * The organizer dashboard's frame: sidebar, top bar, and the guard around both.
@@ -138,12 +139,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-dvh bg-background">
-      <Sidebar collapsed={collapsed} ready={ready} onToggle={toggle} pathname={pathname} />
+      <Sidebar collapsed={collapsed} ready={ready} pathname={pathname} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* No props: the bar is the brand, the bell and the account menu. The
             palette is still opened by ⌘K, which the shell listens for above. */}
-        <TopBar />
+        <TopBar onOpenSearch={() => setPaletteOpen(true)} onToggleSidebar={toggle} />
         {/* Capped at 1600px and centred — a table stretched across an
             ultrawide is unreadable, not impressive.
 
@@ -181,117 +182,44 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 function Sidebar({
   collapsed,
   ready,
-  onToggle,
   pathname,
 }: {
   collapsed: boolean;
   ready: boolean;
-  onToggle: () => void;
   pathname: string;
 }) {
   return (
-    <>
-      {/* No scrim: there is no drawer to dim the page behind any more. */}
-      <aside
-        aria-label="Dashboard sections"
+    <aside
+      aria-label="Dashboard sections"
+      className={cn(
+        // Below `lg` the same navigation lives in the slide-in drawer
+        // (`MobileMenu`); this fixed rail is the desktop presentation of it.
+        'hidden border-r border-white/10 text-white',
+        'bg-[linear-gradient(180deg,#1c1240_0%,#120a2b_55%,#0d0720_100%)]',
+        'lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col',
+        ready && 'transition-[width] duration-base ease-out motion-reduce:transition-none',
+        collapsed ? 'lg:w-[4.75rem]' : 'lg:w-sidebar',
+      )}
+    >
+      <div
         className={cn(
-          // `hidden lg:flex`, not an off-canvas panel that slides. Below `lg`
-          // the sidebar does not exist at all — the footer bar is the
-          // navigation — so there is nothing to translate off screen and
-          // nothing a stray swipe can drag back on.
-          'hidden border-r border-border bg-surface',
-          'lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col',
-          // Width is the only animated property, and only once the stored
-          // state has been read — otherwise every load plays a collapse.
-          ready &&
-            'transition-[width,transform] duration-base ease-out motion-reduce:transition-none',
-          collapsed ? 'w-sidebar lg:w-sidebar-collapsed' : 'w-sidebar',
+          'flex h-[4.5rem] shrink-0 items-center border-b border-white/10',
+          collapsed ? 'justify-center px-2' : 'px-5',
         )}
       >
-        {/* Same 56px as the top bar, so the brand and the breadcrumb sit on
-            one line across the fold rather than half a rung apart. */}
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3">
-          <Link
-            href="/dashboard"
-            className="flex min-w-0 items-center gap-2 rounded-full px-1 py-1 font-display text-body-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {/* THE product mark, not a stand-in.
+        <Link
+          href="/dashboard"
+          aria-label="Curatix dashboard"
+          className="flex min-w-0 items-center rounded-lg text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+        >
+          {collapsed ? <BrandMark title="Curatix" className="h-7 w-auto" /> : <BrandLockup />}
+        </Link>
+      </div>
 
-                Both console shells drew a lucide `Ticket` glyph here while the
-                public site drew the CX monogram — so the same product had two
-                different logos depending on which half of it you were in, and
-                an organizer moving between the site and their dashboard saw the
-                brand change under them. `BrandMark` is the one definition
-                (`components/shell/brand-mark.tsx`); it inherits `currentColor`,
-                so it takes the sidebar's ink without a second asset. */}
-            {collapsed ? <BrandMark title="Curatix" className="h-6 w-auto" /> : <BrandLockup />}
-          </Link>
-        </div>
-
-        <nav className="flex-1 overflow-y-auto p-2">
-          <ul className="flex flex-col gap-0.5">
-            {ORGANIZER_SECTIONS.map((section) => {
-              const active = isSectionActive(pathname, section.href);
-              return (
-                <li key={section.href}>
-                  <Link
-                    href={section.href}
-                    aria-current={active ? 'page' : undefined}
-                    title={collapsed ? section.label : undefined}
-                    className={cn(
-                      // 44px in the phone drawer, 36px once there is a mouse.
-                      'flex h-control items-center gap-3 rounded-full px-2.5 text-label transition-colors duration-fast lg:h-control-sm',
-                      'motion-reduce:transition-none',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      active
-                        ? // The warm butter pill: "you are here" is STATE, and
-                          // wearing the near-black CTA fill would put ten
-                          // primary actions in a rail.
-                          'bg-nav-active text-nav-active-foreground hover:bg-nav-active-hover'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                      collapsed && 'lg:justify-center lg:px-0',
-                    )}
-                  >
-                    <section.icon className="size-4 shrink-0" aria-hidden />
-                    <span className={cn('truncate', collapsed && 'lg:sr-only')}>
-                      {section.label}
-                    </span>
-                    {/* CRITICAL items only, and only on Dashboard. A badge on
-                        five sections at once is a badge nobody reads, and one
-                        that counts "for information" items would never reach
-                        zero — which is how people learn to ignore it. */}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-
-        <div className="flex shrink-0 flex-col gap-1 border-t border-border p-2">
-          <div
-            className={cn(
-              'flex items-center gap-1',
-              collapsed ? 'lg:flex-col' : 'justify-between px-1',
-            )}
-          >
-            <ThemeToggle />
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onToggle}
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="hidden text-muted-foreground lg:inline-flex"
-            >
-              {collapsed ? (
-                <ChevronRight className="size-4" aria-hidden />
-              ) : (
-                <ChevronLeft className="size-4" aria-hidden />
-              )}
-            </Button>
-          </div>
-        </div>
-      </aside>
-    </>
+      <div className="flex-1 overflow-y-auto px-3 py-4">
+        <SidebarNav pathname={pathname} collapsed={collapsed} />
+      </div>
+    </aside>
   );
 }
 
@@ -299,57 +227,54 @@ function Sidebar({
 // check that mattered here ran signed-OUT, where the shell short-circuits to
 // `SignedOut` and this bar never mounts — which is how a throw inside it
 // reached production looking like a healthy deploy.
-export function TopBar() {
+export function TopBar({
+  onOpenSearch,
+  onToggleSidebar,
+}: {
+  onOpenSearch?: () => void;
+  onToggleSidebar?: () => void;
+} = {}) {
+  const pathname = usePathname() ?? '/dashboard';
+  const title = organizerPageTitle(pathname);
   return (
-    // The gutter is the SAME rung as `<main>`'s, so the breadcrumb starts on
-    // the same vertical line as the content it names. It was 16px against a
-    // 24px page at lg, which reads as a wobble on every scroll.
-    <header className="glass sticky top-0 z-sticky flex h-14 shrink-0 items-center gap-2 border-b border-border px-card lg:px-card-lg">
-      {/* ── THE BRAND, WHERE THE BREADCRUMB WAS ────────────────────────────
-          The bar used to carry a dynamic trail ("Dashboard / Create event")
-          and it WAS the page title — a separate <h1> saying the same word
-          twice is the biggest waste of vertical space in most admin UIs.
-
-          That argument still holds and the trail still went, at the owner's
-          instruction, so the job it was doing has to land somewhere: every
-          screen under this shell carries its own <h1> (the deck, the analytics
-          hero, the gate list) and the footer bar marks the current tab. What
-          the trail additionally gave — a link back UP a level — is what this
-          lockup now is: it goes to `/dashboard`, which is the one destination
-          the bar no longer has room to repeat on every screen.
-
-          NOT the public home. Home is the bottom bar's job now, and a logo in
-          an organizer shell that quietly exits the product is a trapdoor. */}
-      {/* Phone only (each hides itself at `lg`): the menu that opens every
-          section from any screen, and a way back off a sub-page. */}
+    <header className="sticky top-0 z-sticky flex h-[4.5rem] shrink-0 items-center gap-2 border-b border-border bg-white px-4 text-neutral-900 sm:gap-3 lg:px-6 dark:bg-surface dark:text-foreground">
+      {/* One hamburger, two jobs: it opens the drawer on a phone or tablet and
+          collapses the rail on a desktop. */}
       <MobileMenu />
-      <BackButton />
-
-      <Link
-        href="/dashboard"
-        aria-label="Curatix dashboard"
-        className="flex min-w-0 shrink-0 items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      <button
+        type="button"
+        aria-label="Toggle sidebar"
+        onClick={onToggleSidebar}
+        className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-current transition-colors duration-fast hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex dark:hover:bg-white/10"
       >
-        <BrandLockup collapsed />
-      </Link>
+        <Menu className="size-5" aria-hidden />
+      </button>
 
-      {/* The spacer, so the two remaining controls sit hard right at every
-          width. A `justify-between` on the header would also have to survive
-          the bar being empty in the middle, which this does not care about. */}
+      <h1 className="min-w-0 shrink truncate font-display text-lg font-semibold sm:text-xl">
+        {title}
+      </h1>
+
       <span className="flex-1" aria-hidden />
 
-      {/* ── WHAT IS LEFT, AND WHAT LEFT ────────────────────────────────────
-          Search and the filled "Create event" pill are both gone.
+      <button
+        type="button"
+        onClick={onOpenSearch}
+        aria-label="Search events, bookings and customers"
+        className="hidden h-10 w-full max-w-md items-center gap-2 rounded-full border border-border bg-neutral-50 px-4 text-left text-body-sm text-muted-foreground transition-colors duration-fast hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex dark:bg-muted dark:hover:bg-muted/80"
+      >
+        <Search className="size-4 shrink-0" aria-hidden />
+        <span className="flex-1 truncate">Search events, bookings, customers</span>
+        <kbd className="hidden rounded border border-border px-1.5 text-caption md:inline">⌘K</kbd>
+      </button>
+      <button
+        type="button"
+        onClick={onOpenSearch}
+        aria-label="Search events, bookings and customers"
+        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border text-current transition-colors duration-fast hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+      >
+        <Search className="size-4" aria-hidden />
+      </button>
 
-          Create moved to the raised `+` in `OrganizerFooterNav`, so a second
-          one here would have been the same action twice, four inches apart.
-
-          Search opened the ⌘K palette, and the shell still listens for that
-          binding — so the palette is intact for anybody with a keyboard and
-          unreachable on a phone. That is the real cost of removing the button
-          and it is stated here rather than discovered: the phone's answer is
-          the sections grid on the dashboard landing plus the deck's own search
-          field, both of which are reachable from the bottom bar. */}
       <NotificationBell />
 
       <AccountButton />
@@ -376,9 +301,12 @@ function AccountButton() {
       <button
         type="button"
         aria-label="Account"
-        className="inline-flex h-control w-control items-center justify-center rounded-full bg-secondary text-caption font-semibold text-secondary-foreground transition-colors duration-fast hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:h-control-sm lg:w-control-sm"
+        className="inline-flex h-10 items-center gap-1.5 rounded-full pr-1 text-current transition-colors duration-fast hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/10"
       >
-        {initials}
+        <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-fuchsia-600 text-caption font-semibold text-white">
+          {initials}
+        </span>
+        <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
       </button>
       <div className="invisible absolute right-0 top-full z-dropdown mt-2 w-56 rounded-xl border border-border bg-elevated p-2 opacity-0 shadow-lg transition-opacity duration-fast group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
         <div className="border-b border-border px-2.5 pb-2 pt-1">
@@ -397,6 +325,9 @@ function AccountButton() {
           <LogOut className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           Sign out
         </button>
+        <div className="px-1 pt-1">
+          <ThemeToggle />
+        </div>
       </div>
     </div>
   );

@@ -66,25 +66,15 @@ const errorFor = (issues: Issue[], field: string) =>
 /* ─────────────────────────────── basics ─────────────────────────────── */
 
 /**
- * The organisation picker appears ONLY when there is a choice to make.
- *
- * Most accounts own exactly one, and for them the hook has already adopted it
- * — a select with a single option is a question nobody needs asked, so it is
- * not rendered at all. When there are several, picking the first one silently
- * is a guess that attaches an event, its ticket revenue and its payouts to the
- * wrong company, so the organizer is asked instead, and nothing saves until
- * they answer.
- *
- * It locks once the event exists on the server: `organization_id` is set by
- * `POST /events` and is not in the PATCH body, so a control that still moved
- * afterwards would change this preview and nothing else.
+ * There is no organisation picker. The event is created under the organisation
+ * the dashboard is currently scoped to (the header's selection), which the
+ * wizard hook adopts — see `activeOrganizationId` in `event-wizard.tsx`.
  */
 export function BasicsStep({
   draft,
   update,
   issues,
-  organizations,
-}: StepProps & { organizations: readonly { id: string; name: string }[] }) {
+}: StepProps) {
   return (
     <div className="flex flex-col gap-block">
       <StepHeader title="Basics" step={1} />
@@ -94,29 +84,6 @@ export function BasicsStep({
           moment a title is typed or the draft reaches the server, so this can
           never sit above work in progress inviting somebody to discard it. */}
       {isDraftUntouched(draft) ? <StartFromEvent /> : null}
-
-      {organizations.length > 1 ? (
-        <AccordionCard title="Organisation">
-          <SelectField
-            id="event-organization"
-            label="Organisation"
-            value={draft.organizationId}
-            onChange={(organizationId) => update({ organizationId })}
-            options={organizations.map((organization) => ({
-              value: organization.id,
-              label: organization.name,
-            }))}
-            placeholder="Choose an organisation"
-            disabled={Boolean(draft.eventId)}
-            error={errorFor(issues, 'organizationId')}
-            hint={
-              draft.eventId
-                ? 'Fixed once the draft exists — the event belongs to this organisation now.'
-                : 'It receives the payouts and its verification is what lets the event go live.'
-            }
-          />
-        </AccordionCard>
-      ) : null}
 
       {/* ── EVERY FIELD BEHIND ITS OWN HEADING ──────────────────────────
           At the owner's instruction: nothing on this step is editable until

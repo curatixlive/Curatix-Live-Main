@@ -7,7 +7,7 @@ import { ArrowLeft, LogOut, Menu, Ticket } from 'lucide-react';
 import { ThemeToggle } from '@/components/shell/theme-toggle';
 import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from '@/components/ui';
 import { useAuth } from '@/lib/auth/auth-provider';
-import { ORGANIZER_SECTIONS, isSectionActive } from '@/lib/organizer/nav';
+import { SidebarNav } from './sidebar-nav';
 import { cn } from '@/lib/utils/cn';
 
 /**
@@ -60,33 +60,19 @@ export function MobileMenu({ variant = 'icon' }: { variant?: 'icon' | 'tab' }) {
           </button>
         )}
       </DrawerTrigger>
-      <DrawerContent side="left" bare hideClose aria-describedby={undefined} className="max-w-xs">
-        <DrawerTitle className="border-b border-border px-4 py-3">Organizer menu</DrawerTitle>
-        <nav aria-label="Dashboard sections" className="flex-1 overflow-y-auto p-2">
-          <ul className="flex flex-col gap-0.5">
-            {ORGANIZER_SECTIONS.map((section) => {
-              const active = isSectionActive(pathname, section.href);
-              return (
-                <li key={section.href}>
-                  <Link
-                    href={section.href}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      'flex h-control items-center gap-3 rounded-full px-3 text-label transition-colors duration-fast',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      active
-                        ? 'bg-nav-active text-nav-active-foreground'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                    )}
-                  >
-                    <section.icon className="size-4 shrink-0" aria-hidden />
-                    <span className="truncate">{section.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+      <DrawerContent
+        side="left"
+        bare
+        hideClose
+        aria-describedby={undefined}
+        className="max-w-xs border-white/10 bg-[linear-gradient(180deg,#1c1240_0%,#120a2b_55%,#0d0720_100%)] text-white"
+      >
+        <DrawerTitle className="border-b border-white/10 px-5 py-4 text-white">
+          Organizer menu
+        </DrawerTitle>
+        <div className="flex-1 overflow-y-auto px-3 py-4">
+          <SidebarNav pathname={pathname} onNavigate={() => setOpen(false)} />
+        </div>
         <MenuFooter />
       </DrawerContent>
     </Drawer>

@@ -47,6 +47,7 @@ function firstMemberStep(phase: { members: readonly PhaseMember[] }): StepId {
   const first = phase.members.find((member): member is StepId => member !== 'coupons');
   return first ?? 'basics';
 }
+import { useActiveOrganization } from '@/lib/organizer/active-organization';
 import { useWizard, type SaveState } from '@/lib/organizer/wizard/use-wizard';
 import { cn } from '@/lib/utils/cn';
 import { Skeleton } from '../primitives';
@@ -263,9 +264,18 @@ export function EventWizard({
     cloneSlotsQuery.data,
   ]);
 
+  // A new event is created under the organisation the dashboard is scoped to,
+  // so the form never asks which one. Editing keeps the full list: the event
+  // already belongs to somebody, and a co-host's event is not in this scope.
+  const { organization: activeOrganization } = useActiveOrganization();
+  const wizardOrganizationIds = React.useMemo(
+    () => (!editing && activeOrganization ? [activeOrganization.id] : organizationIds),
+    [editing, activeOrganization, organizationIds],
+  );
+
   const wizard = useWizard({
     userId: user?.id ?? null,
-    organizationIds,
+    organizationIds: wizardOrganizationIds,
     // In edit mode the event has to be IN HAND before hydration runs — the
     // effect is synchronous and commits once. Gating here rather than letting
     // it hydrate an empty draft first is what stops the editor flashing a
@@ -468,7 +478,7 @@ export function EventWizard({
     switch (member) {
       case 'basics':
         return (
-          <BasicsStep draft={draft} update={update} issues={shownIssues} organizations={orgs} />
+          <BasicsStep draft={draft} update={update} issues={shownIssues} />
         );
       case 'venue':
         return <VenueStep draft={draft} update={update} issues={shownIssues} />;

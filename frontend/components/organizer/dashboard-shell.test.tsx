@@ -38,6 +38,8 @@ vi.mock('@/lib/auth/auth-provider', () => ({
   useAuth: () => ({ user: { full_name: 'Asha Rao', email: 'asha@example.com' }, signOut: vi.fn() }),
 }));
 
+vi.mock('@/components/shell/theme-toggle', () => ({ ThemeToggle: () => null }));
+
 vi.mock('next/navigation', () => ({
   usePathname: () => '/dashboard',
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -56,22 +58,20 @@ describe('organizer TopBar', () => {
 
     renderBar();
 
-    expect(screen.getByLabelText('Curatix dashboard')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.getByLabelText('Notifications')).toBeInTheDocument();
   });
 
-  it('carries the brand and NOT the controls that moved', () => {
-    // Create lives on the footer bar's raised `+` now, and search was removed
-    // outright. Either one reappearing here is the same action offered twice
-    // on one screen, which is how neither of them reads as the primary.
+  it('carries the title, the search, the bell and the account menu', () => {
     useAttention.mockReturnValue({ items: [], isPending: false, isError: false });
 
     renderBar();
 
-    expect(screen.queryByLabelText('Create event')).toBeNull();
-    expect(screen.queryByLabelText('Search the dashboard')).toBeNull();
-    // And the trail it replaced is gone: every screen under this shell carries
-    // its own <h1>, so a second copy of the page name here was duplication.
+    expect(screen.getByLabelText('Toggle sidebar')).toBeInTheDocument();
+    expect(screen.getAllByLabelText('Search events, bookings and customers').length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('Account')).toBeInTheDocument();
+    // The breadcrumb trail stays gone: the title is the one statement of where
+    // you are, and it is the page's <h1>.
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
   });
 
@@ -91,6 +91,6 @@ describe('organizer TopBar', () => {
     renderBar();
 
     expect(screen.getByLabelText('Notifications, 2 needing attention')).toBeInTheDocument();
-    expect(screen.getByLabelText('Curatix dashboard')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
   });
 });

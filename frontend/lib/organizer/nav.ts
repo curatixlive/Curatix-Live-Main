@@ -200,3 +200,85 @@ export function isSectionActive(pathname: string, href: string): boolean {
   }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
+
+/**
+ * The sidebar's grouped structure: five categories, in this order, with these
+ * labels. It is a VIEW over `ORGANIZER_SECTIONS` (hrefs and icons come from
+ * there), so a route is declared once and the ⌘K palette still reads the flat
+ * list. Dashboard and Support are reachable by the logo and the palette; the
+ * grouped sidebar deliberately lists only the items below.
+ */
+export type OrganizerNavGroup = {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  items: { href: string; label: string; icon: LucideIcon }[];
+};
+
+const sectionIcon = (href: string): LucideIcon =>
+  ORGANIZER_SECTIONS.find((section) => section.href === href)?.icon ?? LayoutDashboard;
+
+const navItem = (href: string, label: string) => ({ href, label, icon: sectionIcon(href) });
+
+export const ORGANIZER_NAV_GROUPS: OrganizerNavGroup[] = [
+  {
+    id: 'event',
+    label: 'Event',
+    icon: Ticket,
+    items: [
+      navItem('/dashboard/events', 'All Events'),
+      navItem('/dashboard/events/new', 'Create Event'),
+      navItem('/dashboard/community', 'Community Page'),
+    ],
+  },
+  {
+    id: 'business',
+    label: 'Business',
+    icon: Receipt,
+    items: [
+      navItem('/dashboard/bookings', 'Bookings'),
+      navItem('/dashboard/customers', 'Customers'),
+      navItem('/dashboard/promotions', 'Promotions'),
+      navItem('/dashboard/campaigns', 'Campaigns'),
+    ],
+  },
+  {
+    id: 'operations',
+    label: 'Operations',
+    icon: UserCog,
+    items: [
+      navItem('/dashboard/crew', 'Crew'),
+      navItem('/dashboard/team', 'Team'),
+      navItem('/dashboard/check-in', 'Check-in'),
+    ],
+  },
+  {
+    id: 'finance',
+    label: 'Finance',
+    icon: Wallet,
+    items: [navItem('/dashboard/payouts', 'Payouts'), navItem('/dashboard/refunds', 'Refunds')],
+  },
+  {
+    id: 'insights',
+    label: 'Insights',
+    icon: BarChart3,
+    items: [
+      navItem('/dashboard/analytics', 'Analytics'),
+      navItem('/dashboard/reviews', 'Reviews'),
+      navItem('/dashboard/activity', 'Activity'),
+    ],
+  },
+];
+
+/** The header's page title for a path — the longest matching section wins. */
+export function organizerPageTitle(pathname: string): string {
+  if (pathname === '/dashboard') return 'Dashboard';
+  const match = [...ORGANIZER_SECTIONS]
+    .filter((section) => section.href !== '/dashboard' && isSectionActive(pathname, section.href))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  if (!match) return 'Dashboard';
+  const grouped = ORGANIZER_NAV_GROUPS.flatMap((group) => group.items).find(
+    (item) => item.href === match.href,
+  );
+  return grouped?.label ?? match.label;
+}
