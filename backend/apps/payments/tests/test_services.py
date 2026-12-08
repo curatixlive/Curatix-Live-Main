@@ -548,3 +548,24 @@ def test_tickets_issued_by_the_demo_path_carry_a_verifiable_qr_token(
     # Two admissions, two DISTINCT tokens — one token admitting twice would be
     # the oversell bug wearing a different hat.
     assert len({ticket.qr_token for ticket in tickets}) == 2
+
+
+@pytest.mark.django_db
+def test_a_refund_stops_the_booking_answering_its_idempotency_key(
+    payment_service, booking_service, a_booking
+):
+    """Buy, get refunded, choose the same tickets again inside the replay
+    window: the old key must not hand back the dead, void-ticket booking."""
+    from apps.booking.repositories import BookingRepository
+
+    Booking.objects.filter(pk=a_booking.pk).update(idempotency_key="book:same-selection")
+    booking_service.confirm_booking(booking_id=a_booking.id, payment_ref="pay_paid_1")
+    repo = BookingRepository()
+    assert repo.get_replayable_by_idempotency_key(a_booking.user_id, "book:same-selection")
+
+    payment = _make_paid_payment(a_booking)
+    assert payment_service.execute_refund(payment_id=payment.id, reason="organizer_refund") is True
+
+    a_booking.refresh_from_db()
+    assert a_booking.refunded_at is not None
+    assert repo.get_replayable_by_idempotency_key(a_booking.user_id, "book:same-selection") is None
