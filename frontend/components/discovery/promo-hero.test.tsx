@@ -90,3 +90,40 @@ describe('PromoHero', () => {
     }
   });
 });
+
+describe('PromoHero hydration', () => {
+  // The front page is served from a cache. An ad that goes live between the
+  // cached render and the moment the browser hydrates it used to give the
+  // browser one more slide than the markup it was hydrating (React #418).
+  it('hydrates cleanly when an ad window opens after the server rendered', async () => {
+    const { renderToString } = await import('react-dom/server');
+    const { hydrateRoot } = await import('react-dom/client');
+    const { act } = await import('react');
+
+    const serverClock = Date.now() - 60_000;
+    const ad = { ...image, starts_at: new Date(serverClock + 30_000).toISOString() };
+
+    // The "server" renders with the clock a minute behind the browser's.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(serverClock);
+    const html = renderToString(<PromoHero campaigns={[ad]} renderedAt={serverClock} />);
+    vi.useRealTimers();
+    const host = document.createElement('div');
+    host.innerHTML = html;
+    document.body.appendChild(host);
+
+    const errors: unknown[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...a) => {
+      errors.push(a);
+    });
+    await act(async () => {
+      hydrateRoot(host, <PromoHero campaigns={[ad]} renderedAt={serverClock} />, {
+        onRecoverableError: (e) => errors.push(e),
+      });
+    });
+    spy.mockRestore();
+    host.remove();
+
+    expect(errors).toEqual([]);
+  });
+});

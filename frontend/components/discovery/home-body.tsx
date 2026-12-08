@@ -78,17 +78,24 @@ import {
  * off) arrive here as `config.settings` and are passed to the component as props;
  * the components themselves know nothing about the CMS.
  */
-type Context = { cms: Homepage | null; ads: PromoCampaign[]; config: SectionConfig };
+type Context = {
+  cms: Homepage | null;
+  ads: PromoCampaign[];
+  config: SectionConfig;
+  /** The server's clock for this render, so a client component can start from it. */
+  renderedAt: number;
+};
 
 const RENDER: Record<SectionKey, (ctx: Context) => React.ReactNode> = {
   // A. THE HERO. Advertisements an operator published, or — when there are none —
   // the Curatix brand hero, so the first screen is never an empty carousel. Ads
   // and events are different things: an ad may link to an event but is never
   // drawn as one. Turning "Promotions" off removes this whole slot.
-  promotions: ({ cms, ads, config }) =>
+  promotions: ({ cms, ads, config, renderedAt }) =>
     ads.length ? (
       <PromoHero
         campaigns={ads}
+        renderedAt={renderedAt}
         intervalSeconds={numberSetting(config, 'interval_seconds', { min: 3, max: 30 })}
       />
     ) : (
@@ -171,7 +178,8 @@ export async function HomeBody() {
   const cms = await fetchHomepageSafe();
   // Published, approved, in-window ads only (the backend already filtered; this
   // is the second check, because the response may have sat in an edge cache).
-  const ads = activeCampaigns(cms?.campaigns);
+  const renderedAt = Date.now();
+  const ads = activeCampaigns(cms?.campaigns, new Date(renderedAt));
 
   return (
     <>
@@ -188,7 +196,7 @@ export async function HomeBody() {
           rendered at all: no component, so no timer, no video, no request and no
           empty container or stray gap where it used to be. */}
       {visibleSections(cms?.sections).map((config) => (
-        <React.Fragment key={config.key}>{RENDER[config.key]({ cms, ads, config })}</React.Fragment>
+        <React.Fragment key={config.key}>{RENDER[config.key]({ cms, ads, config, renderedAt })}</React.Fragment>
       ))}
 
       {/* A prompt, not a section: it renders nothing until it has something to ask. */}

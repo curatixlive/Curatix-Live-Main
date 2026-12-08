@@ -84,12 +84,29 @@ function prefersSavingData(): boolean {
 export function PromoHero({
   campaigns,
   intervalSeconds = DEFAULT_INTERVAL_SECONDS,
+  renderedAt,
 }: {
   campaigns: PromoCampaign[] | undefined;
+  /**
+   * The SERVER's clock for the render that produced this HTML. The front page is
+   * cached, so by the time the browser hydrates it the window an ad is judged
+   * against may have moved; judging by the browser's own `Date.now()` on that
+   * first pass gives a different slide list from the markup it is hydrating —
+   * React error #418. The first pass uses this instead, and the real clock takes
+   * over once mounted.
+   */
+  renderedAt?: number;
   /** Seconds each slide stays up; set by an operator in Admin → Homepage. */
   intervalSeconds?: number;
 }) {
-  const slides = React.useMemo(() => activeCampaigns(campaigns), [campaigns]);
+  const [clock, setClock] = React.useState<number | undefined>(renderedAt);
+  React.useEffect(() => {
+    if (renderedAt !== undefined) setClock(Date.now());
+  }, [renderedAt]);
+  const slides = React.useMemo(
+    () => activeCampaigns(campaigns, clock === undefined ? undefined : new Date(clock)),
+    [campaigns, clock],
+  );
   const [index, setIndex] = React.useState(0);
   const [userPaused, setUserPaused] = React.useState(false);
   const [engaged, setEngaged] = React.useState(false);

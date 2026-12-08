@@ -35,8 +35,11 @@ export function SellingFastCard({
   event,
   allEvents,
   index = 0,
+  renderedAt,
 }: {
   event: EventCardData;
+  /** The server's clock; see `PromoHero`. The "starts soon" cut-off is time-based. */
+  renderedAt?: number;
   /**
    * The list this card belongs to, so the widget opens as a deck you can swipe
    * rather than a single dead-end card — and so "More from {organiser}" has
@@ -47,7 +50,11 @@ export function SellingFastCard({
   index?: number;
 }) {
   const { openDeck } = useEventDeck();
-  const signal = demandSignal(event);
+  const [clock, setClock] = React.useState<number | undefined>(renderedAt);
+  React.useEffect(() => {
+    if (renderedAt !== undefined) setClock(Date.now());
+  }, [renderedAt]);
+  const signal = demandSignal(event, clock);
   if (!signal) return null;
 
   const category = inferCategory(event);

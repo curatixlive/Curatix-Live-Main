@@ -47,7 +47,8 @@ export async function TrendingSection() {
 
 export async function SellingFastSection() {
   const { events } = await fetchEventsSafe({ page_size: DEMAND_SCAN_SIZE });
-  const scarce = sellingFast(events);
+  const renderedAt = Date.now();
+  const scarce = sellingFast(events, 6, renderedAt);
 
   // Nothing is genuinely scarce right now, so there is nothing honest to say.
   // An always-present "Selling fast" shelf is manufactured urgency.
@@ -83,7 +84,7 @@ export async function SellingFastSection() {
           {scarce.map((event, index) => (
             <li key={event.id} className="h-full w-4/5 shrink-0 snap-start sm:w-auto sm:shrink">
               <Reveal delayMs={Math.min(index, 5) * 60} className="h-full">
-                <SellingFastCard event={event} allEvents={scarce} index={index} />
+                <SellingFastCard event={event} allEvents={scarce} index={index} renderedAt={renderedAt} />
               </Reveal>
             </li>
           ))}
