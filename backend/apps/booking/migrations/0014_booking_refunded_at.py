@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('booking', '0013_booking_gst_amount_minor'),
+        ('booking', '0012_fee_policy'),
     ]
 
     operations = [
