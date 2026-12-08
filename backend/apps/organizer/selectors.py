@@ -27,7 +27,7 @@ where an organizer acts on an individual row — are NOT cached at all.
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -1143,4 +1143,100 @@ def _best(
         # A recommendation without its sample size is indistinguishable from a
         # guess, and this platform does not ship numbers a reader cannot weigh.
         "sample_size": int(sample_size),
+    }
+
+
+def _local_midnight(day: dt.date) -> dt.datetime:
+    return dt.datetime.combine(day, dt.time.min, tzinfo=PLATFORM_TZ)
+
+
+def get_summary(
+    owner_id: UUID,
+    *,
+    start_date: dt.date,
+    end_date: dt.date,
+    event_ids: Sequence[UUID] | None,
+    repository: OrganizerRepository | None = None,
+) -> dict[str, Any]:
+    """Totals AND the daily shape for one filter, in a single response.
+
+    The dashboard used to ask for the overview and then three separate
+    timeseries, each its own request with its own auth lookup. One question
+    ("how did these events do over these days") is one call now; the three
+    series ride along because the chart toggles between them without asking
+    again.
+
+    The range is INCLUSIVE of both dates, in platform-local days, and bounded:
+    a reversed pair is swapped and a span past `MAX_SERIES_DAYS` is clipped to
+    its END, since the recent end is the one somebody is looking at. A future
+    end is clamped to today. `event_ids=None` is "all my events"; an empty list
+    is "none" and answers zeros rather than silently widening.
+    """
+    repository = repository or OrganizerRepository()
+    if start_date > end_date:
+        start_date, end_date = end_date, start_date
+    today = timezone.now().astimezone(PLATFORM_TZ).date()
+    end_date = min(end_date, today)
+    start_date = min(start_date, end_date)
+    start_date = max(start_date, end_date - dt.timedelta(days=MAX_SERIES_DAYS - 1))
+
+    start = _local_midnight(start_date)
+    end = _local_midnight(end_date + dt.timedelta(days=1))
+    days = (end_date - start_date).days + 1
+
+    if event_ids is not None and not event_ids:
+        totals = repository.range_summary(owner_id, start, end, event_ids=[])
+        by_day: dict[str, dict[dt.date, int]] = {"revenue": {}, "bookings": {}, "tickets": {}}
+    else:
+        totals = repository.range_summary(owner_id, start, end, event_ids=event_ids)
+        by_day = repository.range_series(owner_id, start, end, event_ids=event_ids, tz=PLATFORM_TZ)
+
+    dates = [start_date + dt.timedelta(days=offset) for offset in range(days)]
+    return {
+        "from": start_date.isoformat(),
+        "to": end_date.isoformat(),
+        "days": days,
+        "totals": totals,
+        "series": {
+            metric: [{"date": d.isoformat(), "value": int(by_day[metric].get(d, 0))} for d in dates]
+            for metric in SERIES_METRICS
+        },
+    }
+
+
+def get_event_days(
+    owner_id: UUID,
+    *,
+    start_date: dt.date,
+    end_date: dt.date,
+    repository: OrganizerRepository | None = None,
+) -> dict[str, Any]:
+    """Which days of a window have an event of the caller's on them.
+
+    A multi-day event marks EVERY day it runs, not just the first — the calendar
+    answers "was something on" and an event that ran Friday to Sunday was on
+    Saturday. Each day lists the events so a press can select them. Windows are
+    clipped to 62 days: this feeds a month grid, and an unbounded span is an
+    unbounded response.
+    """
+    repository = repository or OrganizerRepository()
+    if start_date > end_date:
+        start_date, end_date = end_date, start_date
+    end_date = min(end_date, start_date + dt.timedelta(days=61))
+    start = _local_midnight(start_date)
+    end = _local_midnight(end_date + dt.timedelta(days=1))
+
+    days: dict[dt.date, list[dict[str, str]]] = {}
+    for event_id, title, starts_at, ends_at in repository.events_in_window(owner_id, start, end):
+        first = starts_at.astimezone(PLATFORM_TZ).date()
+        last = (ends_at or starts_at).astimezone(PLATFORM_TZ).date()
+        cursor = max(first, start_date)
+        while cursor <= min(last, end_date):
+            days.setdefault(cursor, []).append({"id": str(event_id), "title": title})
+            cursor += dt.timedelta(days=1)
+
+    return {
+        "from": start_date.isoformat(),
+        "to": end_date.isoformat(),
+        "days": [{"date": d.isoformat(), "events": days[d]} for d in sorted(days)],
     }

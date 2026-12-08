@@ -17,6 +17,7 @@ import datetime as dt
 from typing import cast
 from uuid import UUID
 
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
@@ -49,6 +50,7 @@ from .schemas import (
     CustomerProfileSerializer,
     CustomerRowSerializer,
     EventAnalyticsSerializer,
+    EventDaysSerializer,
     EventRowSerializer,
     OrganizerBookingSerializer,
     OrganizerEarningsSerializer,
@@ -57,6 +59,7 @@ from .schemas import (
     OrganizerOverviewSerializer,
     OrganizerRefundSerializer,
     OrganizerReviewSerializer,
+    SummarySerializer,
     TimeseriesSerializer,
     UnifiedActivitySerializer,
 )
@@ -209,6 +212,67 @@ class TimeseriesView(OrganizerView):
             end_date=_date_param(request, "end"),
         )
         return _no_store(Response(TimeseriesSerializer(payload).data))
+
+
+def _event_ids_param(request: Request) -> list[UUID] | None:
+    """`event_ids=a,b,c` -> a list; absent or blank -> None (every event).
+
+    Malformed entries are dropped rather than answered with a 400, like every
+    other filter here. If the parameter was SENT but nothing in it parsed, the
+    answer is an empty list ("none"), not None: a filter that silently widens
+    to everything when it is mistyped would show the organizer figures for
+    events they had just excluded.
+    """
+    raw = (request.query_params.get("event_ids") or "").strip()
+    if not raw:
+        return None
+    ids: list[UUID] = []
+    for part in raw.split(",")[:100]:
+        try:
+            ids.append(UUID(part.strip()))
+        except ValueError:
+            continue
+    return ids
+
+
+class SummaryView(OrganizerView):
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "from", str, description="YYYY-MM-DD, inclusive. Default: 13 days ago."
+            ),
+            OpenApiParameter("to", str, description="YYYY-MM-DD, inclusive. Default: today."),
+            OpenApiParameter("event_ids", str, description="Comma-separated; omit for all events."),
+        ],
+        responses={200: SummarySerializer},
+    )
+    def get(self, request: Request) -> Response:
+        today = timezone.now().astimezone(selectors.PLATFORM_TZ).date()
+        end = _date_param(request, "to") or today
+        start = _date_param(request, "from") or end - dt.timedelta(days=13)
+        payload = selectors.get_summary(
+            self.owner_id,
+            start_date=start,
+            end_date=end,
+            event_ids=_event_ids_param(request),
+        )
+        return _no_store(Response(SummarySerializer(payload).data))
+
+
+class EventDaysView(OrganizerView):
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("from", str, description="YYYY-MM-DD"),
+            OpenApiParameter("to", str, description="YYYY-MM-DD (at most 62 days after from)"),
+        ],
+        responses={200: EventDaysSerializer},
+    )
+    def get(self, request: Request) -> Response:
+        today = timezone.now().astimezone(selectors.PLATFORM_TZ).date()
+        start = _date_param(request, "from") or today.replace(day=1)
+        end = _date_param(request, "to") or start + dt.timedelta(days=30)
+        payload = selectors.get_event_days(self.owner_id, start_date=start, end_date=end)
+        return _no_store(Response(EventDaysSerializer(payload).data))
 
 
 class ReviewListView(OrganizerView):
