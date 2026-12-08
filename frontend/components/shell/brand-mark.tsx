@@ -90,15 +90,29 @@ export function BrandMark({
 export function BrandLockup({
   className,
   collapsed = false,
+  onDark = false,
 }: {
   className?: string;
   collapsed?: boolean;
+  /** Always draw the white lettering, for a surface that is dark in both themes. */
+  onDark?: boolean;
 }) {
   // The logo's lettering WITHOUT the ticket icon: the same drawn "curatix"
   // (near-black or white, with the blue-to-violet x) cropped from the official
   // artwork, rather than a font that only approximates it. Two files because the
   // letters invert with the theme; the second is hidden from assistive technology
   // so the name is announced once.
+  if (onDark) {
+    return (
+      <span className={cn('inline-flex shrink-0 items-center', className)}>
+        <img
+          src="/curatix-wordmark-dark.png"
+          alt={BRAND_NAME}
+          className={cn('w-auto object-contain', collapsed ? 'h-4' : 'h-5')}
+        />
+      </span>
+    );
+  }
   return (
     <span className={cn('inline-flex shrink-0 items-center', className)}>
       <img

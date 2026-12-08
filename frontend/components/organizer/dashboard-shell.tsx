@@ -212,7 +212,7 @@ function Sidebar({
           aria-label="Curatix dashboard"
           className="flex min-w-0 items-center rounded-lg text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
         >
-          {collapsed ? <BrandMark title="Curatix" className="h-7 w-auto" /> : <BrandLockup />}
+          {collapsed ? <BrandMark title="Curatix" className="h-7 w-auto" /> : <BrandLockup onDark />}
         </Link>
       </div>
 

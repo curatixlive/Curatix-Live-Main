@@ -226,6 +226,7 @@ export const ORGANIZER_NAV_GROUPS: OrganizerNavGroup[] = [
     label: 'Event',
     icon: Ticket,
     items: [
+      navItem('/dashboard', 'Dashboard'),
       navItem('/dashboard/events', 'All Events'),
       navItem('/dashboard/events/new', 'Create Event'),
       navItem('/dashboard/community', 'Community Page'),
