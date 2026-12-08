@@ -6,7 +6,8 @@ import { ArrowRight, CalendarDays, CalendarPlus, CalendarRange, MapPin } from 'l
 import { Button } from '@/components/ui/button';
 import { ProgressBar } from '@/components/ui';
 import { formatMoney } from '@/lib/discovery/format';
-import { useEventRows, useSettlements } from '@/lib/organizer/queries';
+import { useAuth } from '@/lib/auth/auth-provider';
+import { useEventRows, useOrganizerBookings, useSettlements } from '@/lib/organizer/queries';
 import { owedTotal } from '@/lib/organizer/attention';
 import { ORGANIZER_SECTIONS } from '@/lib/organizer/nav';
 import { cn } from '@/lib/utils/cn';
@@ -92,15 +93,19 @@ export function DashboardHome() {
           FIRST because they are the slowest-moving numbers on the page and the
           ones somebody scans once and stops thinking about; today's figures
           are what they came to watch. */}
-      <EarningsStrip />
+      <DashboardHeader />
 
+      {/* Filters (events, month, day range) + Total Revenue chart lead. */}
       <RangePanel />
+
+      <EarningsStrip />
 
       <TodayPanel />
 
       <div className="grid gap-block xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] xl:gap-block-lg">
         <div className="flex min-w-0 flex-col gap-block">
           <UpcomingEvents />
+          <RecentBookings />
         </div>
 
         <div className="flex min-w-0 flex-col gap-block">
@@ -116,6 +121,73 @@ export function DashboardHome() {
 
       <AllSections />
     </div>
+  );
+}
+
+function DashboardHeader() {
+  const { user } = useAuth();
+  const first = (user as { first_name?: string; name?: string } | null)?.first_name
+    ?? (user as { name?: string } | null)?.name?.split(' ')[0];
+  return (
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="text-h3 font-semibold text-foreground">
+          {first ? `Welcome back, ${first}` : 'Welcome back'}
+        </h1>
+        <p className="text-body-sm text-muted-foreground">
+          Here is how your events are doing. Use the filters to narrow by event or dates.
+        </p>
+      </div>
+      <Button asChild size="md">
+        <Link href="/dashboard/events/new">
+          <CalendarPlus className="size-4 shrink-0" aria-hidden />
+          Create event
+        </Link>
+      </Button>
+    </header>
+  );
+}
+
+/** The latest bookings, newest first — real rows from the bookings endpoint. */
+function RecentBookings() {
+  const query = useOrganizerBookings({});
+  const rows = (query.data?.pages.flatMap((page) => page.data) ?? []).slice(0, 6);
+  return (
+    <section className="flex flex-col gap-stack">
+      <SectionHeading title="Recent bookings" href="/dashboard/bookings" linkLabel="All bookings" />
+      {query.isError ? (
+        <ErrorState
+          message="Could not load bookings."
+          onRetry={() => void query.refetch()}
+          className="rounded-xl border border-border bg-surface shadow-sm"
+        />
+      ) : query.isPending ? (
+        <Skeleton className="h-40 w-full rounded-xl" />
+      ) : rows.length === 0 ? (
+        <p className="rounded-xl border border-border bg-surface p-card text-body-sm text-muted-foreground shadow-sm">
+          No bookings yet.
+        </p>
+      ) : (
+        <ul className="divide-y divide-border rounded-xl border border-border bg-surface shadow-sm">
+          {rows.map((b) => (
+            <li key={b.id} className="flex items-center justify-between gap-3 p-card">
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-body-sm font-medium">{b.customer_name || b.customer_email}</span>
+                <span className="truncate text-caption text-muted-foreground">
+                  {b.event_title} · {b.quantity} ticket{b.quantity === 1 ? '' : 's'}
+                </span>
+              </span>
+              <span className="flex shrink-0 flex-col items-end gap-0.5">
+                <span className="text-body-sm tabular-nums">
+                  {b.total_amount_minor === null ? '—' : formatMoney(b.total_amount_minor)}
+                </span>
+                <span className="text-caption capitalize text-muted-foreground">{b.status}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
