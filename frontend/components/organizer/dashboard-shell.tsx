@@ -24,7 +24,7 @@ import { AccountMenu } from '@/components/account/account-menu';
 import { NotificationBell } from './notification-bell';
 import { OrganizerPalette } from './command-palette';
 import { LeaveDashboardGuard } from './leave-dashboard-guard';
-import { BackButton, MobileMenu } from './mobile-menu';
+import { BackButton } from './mobile-menu';
 
 /**
  * The organizer dashboard's frame: sidebar, top bar, and the guard around both.
@@ -331,9 +331,9 @@ export function TopBar() {
 
           NOT the public home. Home is the bottom bar's job now, and a logo in
           an organizer shell that quietly exits the product is a trapdoor. */}
-      {/* Phone only (each hides itself at `lg`): the menu that opens every
-          section from any screen, and a way back off a sub-page. */}
-      <MobileMenu />
+      {/* Phone only (hides itself at `lg`): a way back off a sub-page. The menu
+          that opens every section is the bottom bar's Menu tab, so the top bar
+          no longer carries a second one. */}
       <BackButton />
 
       <Link
