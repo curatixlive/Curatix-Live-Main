@@ -5,8 +5,9 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchCoHostedEvents } from '@/lib/api/event-access-admin';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Loader2, Menu, Search } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, Loader2, Menu, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ThemeToggle } from '@/components/shell/theme-toggle';
 import { useAuth } from '@/lib/auth/auth-provider';
 import { AccountMenu } from '@/components/account/account-menu';
 import { useScope } from '@/lib/identity/scope';
@@ -139,7 +140,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-dvh bg-background">
-      <Sidebar collapsed={collapsed} ready={ready} pathname={pathname} />
+      <Sidebar collapsed={collapsed} ready={ready} pathname={pathname} onToggle={toggle} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* No props: the bar is the brand, the bell and the account menu. The
@@ -183,10 +184,12 @@ function Sidebar({
   collapsed,
   ready,
   pathname,
+  onToggle,
 }: {
   collapsed: boolean;
   ready: boolean;
   pathname: string;
+  onToggle: () => void;
 }) {
   return (
     <aside
@@ -221,6 +224,29 @@ function Sidebar({
 
       <div className="flex-1 overflow-y-auto px-3 py-4">
         <SidebarNav pathname={pathname} collapsed={collapsed} />
+      </div>
+
+      <div className="shrink-0 border-t border-white/10 p-3">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!collapsed}
+          title={collapsed ? 'Expand sidebar' : undefined}
+          className={cn(
+            'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-label font-medium text-white/70 transition-colors duration-fast hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400',
+            collapsed && 'justify-center px-0',
+          )}
+        >
+          {collapsed ? (
+            <ChevronsRight className="size-5 shrink-0" aria-hidden />
+          ) : (
+            <>
+              <ChevronsLeft className="size-5 shrink-0" aria-hidden />
+              <span>Collapse</span>
+            </>
+          )}
+        </button>
       </div>
     </aside>
   );
@@ -284,6 +310,8 @@ export function TopBar({
       >
         <Search className="size-4" aria-hidden />
       </button>
+
+      <ThemeToggle />
 
       <NotificationBell />
 
