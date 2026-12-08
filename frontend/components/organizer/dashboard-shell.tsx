@@ -149,7 +149,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const bleed = FULL_BLEED_ROUTES.has(pathname);
 
   return (
-    <div className="flex min-h-dvh bg-background">
+    <div data-organizer-shell className="relative isolate flex min-h-dvh">
+      {/* The page background IS the glass: one fixed layer of blurred light
+          behind opaque content. Nothing here is transparent but the sidebar. */}
+      <div aria-hidden className="organizer-backdrop" />
       <Sidebar collapsed={collapsed} ready={ready} onToggle={toggle} pathname={pathname} />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -211,7 +214,7 @@ function Sidebar({
           // the sidebar does not exist at all — the footer bar is the
           // navigation — so there is nothing to translate off screen and
           // nothing a stray swipe can drag back on.
-          'hidden border-r border-border bg-surface',
+          'organizer-sidebar hidden border-r',
           'lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col',
           // Width is the only animated property, and only once the stored
           // state has been read — otherwise every load plays a collapse.
@@ -222,7 +225,7 @@ function Sidebar({
       >
         {/* Same 56px as the top bar, so the brand and the breadcrumb sit on
             one line across the fold rather than half a rung apart. */}
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3">
+        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-white/10 px-3">
           <Link
             href="/dashboard"
             className="flex min-w-0 items-center gap-2 rounded-full px-1 py-1 font-display text-body-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -256,11 +259,10 @@ function Sidebar({
                       'motion-reduce:transition-none',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       active
-                        ? // The warm butter pill: "you are here" is STATE, and
-                          // wearing the near-black CTA fill would put ten
-                          // primary actions in a rail.
-                          'bg-nav-active text-nav-active-foreground hover:bg-nav-active-hover'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                        ? // Curatix violet on the midnight rail: "you are here" is
+                          // STATE (white on violet-600 is 5.7:1).
+                          'bg-violet-600 text-white hover:bg-violet-500'
+                        : 'text-white/80 hover:bg-white/10 hover:text-white',
                       collapsed && 'lg:justify-center lg:px-0',
                     )}
                   >
@@ -279,7 +281,7 @@ function Sidebar({
           </ul>
         </nav>
 
-        <div className="flex shrink-0 flex-col gap-1 border-t border-border p-2">
+        <div className="flex shrink-0 flex-col gap-1 border-t border-white/10 p-2">
           <div
             className={cn(
               'flex items-center gap-1',
@@ -291,7 +293,7 @@ function Sidebar({
               size="icon"
               onClick={onToggle}
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="hidden text-muted-foreground lg:inline-flex"
+              className="hidden text-white/80 hover:bg-white/10 hover:text-white lg:inline-flex"
             >
               {collapsed ? (
                 <ChevronRight className="size-4" aria-hidden />

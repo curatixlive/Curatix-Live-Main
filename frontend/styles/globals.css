@@ -194,6 +194,84 @@
   }
 
   /*
+   * ORGANIZER: GLASS BACKGROUND, SOLID CONTENT.
+   *
+   * The frosted look comes from the PAGE BACKGROUND and the sidebar only. A
+   * card, table, form, modal or filter bar is opaque, so text contrast never
+   * depends on what happens to be blurred behind it.
+   *
+   * `.organizer-backdrop` is one fixed layer of blurred colour shapes (static:
+   * no animation, no scroll-linked paint). The orbs are blurred by `filter` on
+   * the layer itself, which is painted once. Both themes: lavender/blue on
+   * light, deep purple/charcoal on dark.
+   */
+  .organizer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    overflow: hidden;
+    background-color: #e9e4f7;
+    background-image:
+      radial-gradient(60rem 40rem at 8% 6%, rgb(167 139 250 / 0.55), transparent 62%),
+      radial-gradient(52rem 38rem at 92% 12%, rgb(96 165 250 / 0.45), transparent 60%),
+      radial-gradient(48rem 36rem at 70% 98%, rgb(139 92 246 / 0.4), transparent 62%),
+      radial-gradient(40rem 30rem at 12% 90%, rgb(71 85 105 / 0.28), transparent 60%);
+  }
+  .organizer-backdrop::after {
+    /* The frosted-glass feel: a soft veil so the shapes read as diffused light
+       rather than gradients, and never fight the content above them. */
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgb(255 255 255 / 0.18);
+  }
+  .dark .organizer-backdrop {
+    background-color: #14111f;
+    background-image:
+      radial-gradient(60rem 40rem at 8% 6%, rgb(109 40 217 / 0.5), transparent 62%),
+      radial-gradient(52rem 38rem at 92% 12%, rgb(37 99 235 / 0.34), transparent 60%),
+      radial-gradient(48rem 36rem at 70% 98%, rgb(124 58 237 / 0.34), transparent 62%),
+      radial-gradient(40rem 30rem at 12% 90%, rgb(51 65 85 / 0.45), transparent 60%);
+  }
+  .dark .organizer-backdrop::after {
+    background: rgb(0 0 0 / 0.12);
+  }
+
+  /* The sidebar: translucent midnight, blurred. Dark in BOTH themes, so its
+     text is fixed light and not theme-adaptive. */
+  .organizer-sidebar {
+    background-color: rgb(14 12 28 / 0.78);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border-color: rgb(255 255 255 / 0.1);
+    color: rgb(255 255 255 / 0.92);
+  }
+
+  /* Everything inside the organizer shell that would otherwise be frosted is
+     opaque. `.glass-card` (event deck cards, GLASS_PANEL), `.glass` (top bar,
+     sticky filter rail) and the bottom bar's `.glass-strong` lose their
+     translucency and their blur. */
+  [data-organizer-shell] .glass,
+  [data-organizer-shell] .glass-card,
+  [data-organizer-shell] .glass-strong {
+    background-image: none;
+    background-color: rgb(var(--surface));
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  [data-organizer-shell] .glass-card {
+    box-shadow: 0 1px 2px rgb(var(--ink-950) / 0.06), 0 8px 24px -12px rgb(var(--ink-950) / 0.16);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .organizer-sidebar {
+      background-color: rgb(14 12 28);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+
+  /*
    * A CARD that wants the frost — the organizer's event deck, and anything
    * after it that is a PANE rather than a bar.
    *
