@@ -412,6 +412,16 @@ export function EventWizard({
   const previous = PHASES[index - 1];
   const next = PHASES[index + 1];
 
+  // A new phase opens at its top. Continue and Back sit at the END of a long
+  // form, so without this the next screen opened scrolled to ITS end — the
+  // reader landed on the last card of a page they had not read. Called from
+  // the two buttons rather than watching `phase`, so Review's "take me to the
+  // problem" (which scrolls to a member) is not fought by a jump to the top.
+  const scrollToTop = React.useCallback(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  }, []);
+
   /**
    * FORWARD, AND WHAT IS WRONG WITH THIS STEP IF ANYTHING IS.
    *
@@ -449,8 +459,9 @@ export function EventWizard({
         });
       }
       setStep(target);
+      scrollToTop();
     },
-    [issues, current, setStep, toast],
+    [issues, current, setStep, toast, scrollToTop],
   );
 
   /**
@@ -967,7 +978,10 @@ export function EventWizard({
               {previous ? (
                 <Button
                   variant="ghost"
-                  onClick={() => setStep(firstMemberStep(previous))}
+                  onClick={() => {
+                    setStep(firstMemberStep(previous));
+                    scrollToTop();
+                  }}
                   leftIcon={<ArrowLeft className="size-4" aria-hidden />}
                 >
                   Back

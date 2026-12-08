@@ -261,7 +261,9 @@ export function TicketBuilder({
                     <span className="block truncate text-caption tabular-nums text-muted-foreground">
                       {tier.price === ''
                         ? 'No price set'
-                        : formatMoney(Math.round(Number(tier.price) * 100))}
+                        : Number(tier.price) < 0 || Number.isNaN(Number(tier.price))
+                          ? 'Invalid price'
+                          : formatMoney(Math.round(Number(tier.price) * 100))}
                       {tier.quantity ? ` · ${tier.quantity} available` : ''}
                       {/* A schedule is invisible once the card is collapsed, and
                           it is the thing most likely to be half-finished. */}
@@ -335,6 +337,19 @@ export function TicketBuilder({
                   )}
                 </div>
               </div>
+
+              {/* The red border alone said "something is wrong" and never what.
+                  Each message is the organiser's own words from `model.ts`. */}
+              {problems.length ? (
+                <ul
+                  role="alert"
+                  className="flex flex-col gap-0.5 border-t border-destructive/30 px-card py-2 text-caption text-foreground"
+                >
+                  {problems.map((message) => (
+                    <li key={message}>{message}</li>
+                  ))}
+                </ul>
+              ) : null}
 
               {expanded ? (
                 <div className="border-t border-border bg-sunken p-card">
