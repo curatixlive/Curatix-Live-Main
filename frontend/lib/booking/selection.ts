@@ -154,7 +154,7 @@ export type SelectionTotals = {
    */
   total: number;
   /**
-   * The platform's fee, 1% of `total`, and PART OF `grandTotal`.
+   * The platform's fee, 2% of `total`, and PART OF `grandTotal`.
    *
    * The old comment here said the opposite — "taken OUT at settlement, NOT a
    * surcharge, adding it would be a lie". That was true of a flat per-ticket fee
@@ -198,14 +198,14 @@ export type SelectionTotals = {
 };
 
 /**
- * Matches the backend's `PLATFORM_FEE_BPS`. 100 basis points = 1%.
+ * Matches the backend's `PLATFORM_FEE_BPS`. 200 basis points = 2%.
  *
  * Basis points and integer arithmetic on both sides, rounded half up, so this
  * estimate and the amount the lock actually bills agree to the paise. A float
  * percentage here would disagree with Python's integer division on exactly the
  * orders where a customer would notice.
  */
-export const PLATFORM_FEE_BPS = 100;
+export const PLATFORM_FEE_BPS = 200;
 
 /** The legacy flat fee on a ticket subtotal, in whole paise. */
 export const platformFeeFor = (subtotalMinor: number) =>

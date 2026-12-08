@@ -2690,7 +2690,7 @@ The progress row counted to four, then to two, and now to nothing: a row of disc
 restating a heading that already says "Review your booking".
 
 **3. THE PLATFORM FEE IS NOW A PERCENTAGE, ADDED ON TOP.**
-`PLATFORM_FEE_BPS` (100 bps = 1% of the ticket subtotal) replaces
+`PLATFORM_FEE_BPS` (200 bps = 2% of the ticket subtotal) replaces
 `PLATFORM_FEE_PER_TICKET`, and `booking.total_amount_minor` now means **subtotal
 + fee + donation** — the number the payment order is created for and the number
 the webhook amount-checks against, so that guard keeps working untouched on a
