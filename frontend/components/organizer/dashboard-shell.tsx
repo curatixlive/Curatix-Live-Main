@@ -274,18 +274,6 @@ export function TopBar({
       : organizerPageTitle(pathname);
   return (
     <header className="sticky top-0 z-sticky flex h-[4.5rem] shrink-0 items-center gap-2 border-b border-border bg-white px-4 text-neutral-900 sm:gap-3 lg:px-6 dark:bg-surface dark:text-foreground">
-      {/* One hamburger, two jobs: it opens the drawer on a phone or tablet and
-          collapses the rail on a desktop. */}
-      <MobileMenu />
-      <button
-        type="button"
-        aria-label="Toggle sidebar"
-        onClick={onToggleSidebar}
-        className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-current transition-colors duration-fast hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex dark:hover:bg-white/10"
-      >
-        <Menu className="size-5" aria-hidden />
-      </button>
-
       <h1 className="min-w-0 shrink truncate font-display text-lg font-semibold sm:text-xl">
         {title}
       </h1>
@@ -318,6 +306,18 @@ export function TopBar({
       {/* The SAME Profile drawer the customer site opens — one account
           experience for customer, organiser and operator. */}
       <AccountMenu variant="avatar" />
+
+      {/* One hamburger, two jobs: it opens the drawer on a phone or tablet and
+          collapses the rail on a desktop. */}
+      <MobileMenu />
+      <button
+        type="button"
+        aria-label="Toggle sidebar"
+        onClick={onToggleSidebar}
+        className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-current transition-colors duration-fast hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex dark:hover:bg-white/10"
+      >
+        <Menu className="size-5" aria-hidden />
+      </button>
     </header>
   );
 }

@@ -65,7 +65,7 @@ export function MobileMenu({ variant = 'icon' }: { variant?: 'icon' | 'tab' }) {
         bare
         hideClose
         aria-describedby={undefined}
-        className="max-w-xs border-white/10 bg-[linear-gradient(180deg,#1c1240_0%,#120a2b_55%,#0d0720_100%)] text-white"
+        className="w-[68%] max-w-[15rem] border-white/10 sm:max-w-[16rem] bg-[linear-gradient(180deg,#1c1240_0%,#120a2b_55%,#0d0720_100%)] text-white"
       >
         <DrawerTitle className="border-b border-white/10 px-5 py-4 text-white">
           Organizer menu

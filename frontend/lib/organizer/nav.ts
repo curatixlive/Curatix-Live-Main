@@ -220,13 +220,15 @@ const sectionIcon = (href: string): LucideIcon =>
 
 const navItem = (href: string, label: string) => ({ href, label, icon: sectionIcon(href) });
 
+/** Dashboard stands alone above every group, so it is never behind a chevron. */
+export const ORGANIZER_NAV_HOME = navItem('/dashboard', 'Dashboard');
+
 export const ORGANIZER_NAV_GROUPS: OrganizerNavGroup[] = [
   {
     id: 'event',
     label: 'Event',
     icon: Ticket,
     items: [
-      navItem('/dashboard', 'Dashboard'),
       navItem('/dashboard/events', 'All Events'),
       navItem('/dashboard/events/new', 'Create Event'),
       navItem('/dashboard/community', 'Community Page'),

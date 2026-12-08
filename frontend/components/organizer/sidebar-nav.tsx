@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
-import { ORGANIZER_NAV_GROUPS, isSectionActive } from '@/lib/organizer/nav';
+import { ORGANIZER_NAV_GROUPS, ORGANIZER_NAV_HOME, isSectionActive } from '@/lib/organizer/nav';
 import { cn } from '@/lib/utils/cn';
 
 const STORAGE_KEY = 'ee-organizer-nav-groups';
@@ -58,13 +58,37 @@ export function SidebarNav({
     if (owner) setClosed((current) => (current[owner.id] ? { ...current, [owner.id]: false } : current));
   }, [pathname]);
 
+  const renderLink = (item: (typeof ORGANIZER_NAV_HOME)) => {
+    const active = isSectionActive(pathname, item.href);
+    return (
+      <Link
+        href={item.href}
+        onClick={onNavigate}
+        aria-current={active ? 'page' : undefined}
+        title={collapsed ? item.label : undefined}
+        className={cn(
+          'flex h-11 items-center gap-3 rounded-xl px-3 text-label transition-all duration-fast',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400',
+          active
+            ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-lg shadow-violet-500/40'
+            : 'text-white/70 hover:bg-white/10 hover:text-white',
+          collapsed && 'justify-center px-0',
+        )}
+      >
+        <item.icon className="size-5 shrink-0" aria-hidden />
+        <span className={cn('truncate', collapsed && 'sr-only')}>{item.label}</span>
+      </Link>
+    );
+  };
+
   return (
     <nav aria-label="Dashboard sections" className="flex flex-col gap-1">
-      {ORGANIZER_NAV_GROUPS.map((group, index) => {
+      {renderLink(ORGANIZER_NAV_HOME)}
+      {ORGANIZER_NAV_GROUPS.map((group) => {
         const open = collapsed || !closed[group.id];
         const panelId = `nav-group-${group.id}`;
         return (
-          <div key={group.id} className={cn(collapsed && index > 0 && 'mt-1 border-t border-white/10 pt-2')}>
+          <div key={group.id} className={cn(collapsed && 'mt-1 border-t border-white/10 pt-2')}>
             {collapsed ? null : (
               <button
                 type="button"
@@ -83,28 +107,7 @@ export function SidebarNav({
             {open ? (
               <ul id={panelId} className="flex flex-col gap-0.5">
                 {group.items.map((item) => {
-                  const active = isSectionActive(pathname, item.href);
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        onClick={onNavigate}
-                        aria-current={active ? 'page' : undefined}
-                        title={collapsed ? item.label : undefined}
-                        className={cn(
-                          'flex h-11 items-center gap-3 rounded-xl px-3 text-label transition-all duration-fast',
-                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400',
-                          active
-                            ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-lg shadow-violet-500/40'
-                            : 'text-white/70 hover:bg-white/10 hover:text-white',
-                          collapsed && 'justify-center px-0',
-                        )}
-                      >
-                        <item.icon className="size-5 shrink-0" aria-hidden />
-                        <span className={cn('truncate', collapsed && 'sr-only')}>{item.label}</span>
-                      </Link>
-                    </li>
-                  );
+                  return <li key={item.href}>{renderLink(item)}</li>;
                 })}
               </ul>
             ) : null}

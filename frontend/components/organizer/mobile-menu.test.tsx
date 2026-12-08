@@ -14,7 +14,7 @@ vi.mock('@/lib/auth/auth-provider', () => ({
 }));
 vi.mock('@/components/shell/theme-toggle', () => ({ ThemeToggle: () => null }));
 
-import { ORGANIZER_NAV_GROUPS } from '@/lib/organizer/nav';
+import { ORGANIZER_NAV_GROUPS, ORGANIZER_NAV_HOME } from '@/lib/organizer/nav';
 import { BackButton, MobileMenu } from './mobile-menu';
 
 describe('MobileMenu', () => {
@@ -22,7 +22,7 @@ describe('MobileMenu', () => {
     render(<MobileMenu />);
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
     const nav = screen.getByRole('navigation', { name: 'Dashboard sections' });
-    for (const item of ORGANIZER_NAV_GROUPS.flatMap((group) => group.items)) {
+    for (const item of [ORGANIZER_NAV_HOME, ...ORGANIZER_NAV_GROUPS.flatMap((group) => group.items)]) {
       expect(nav.querySelector(`a[href="${item.href}"]`), item.label).not.toBeNull();
     }
   });

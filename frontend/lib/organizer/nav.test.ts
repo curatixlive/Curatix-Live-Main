@@ -37,7 +37,7 @@ describe('ORGANIZER_NAV_GROUPS', () => {
     expect(
       ORGANIZER_NAV_GROUPS.map((group) => [group.label, group.items.map((item) => item.label)]),
     ).toEqual([
-      ['Event', ['Dashboard', 'All Events', 'Create Event', 'Community Page']],
+      ['Event', ['All Events', 'Create Event', 'Community Page']],
       ['Business', ['Bookings', 'Customers', 'Promotions', 'Campaigns']],
       ['Operations', ['Crew', 'Team', 'Check-in']],
       ['Finance', ['Payouts', 'Refunds']],
