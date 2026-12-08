@@ -70,7 +70,8 @@ const FULL_BLEED_ROUTES = new Set<string>();
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '/dashboard';
   const { status } = useAuth();
-  const { isOrganizer, hasOrganization, ready: scopeReady } = useScope();
+  const { isOrganizer, hasOrganization, ready: scopeReady, active, organizations, switchTo } =
+    useScope();
   // Somebody who is not an approved organiser may still be a CO-HOST of an event
   // — the host let them in, so they get the dashboard (the server scopes every
   // read to what they were given). Asked only when they would otherwise be turned
@@ -83,6 +84,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   });
   const isCoHost = (coHosted.data ?? []).length > 0;
   const coHostResolved = isOrganizer || !coHosted.isPending;
+  // Inside the portal the active scope IS the organisation. Somebody who opens
+  // /dashboard from a link while the remembered scope is "personal" would see
+  // the account menu tick "Personal account" over an organiser screen — and
+  // after switching to the customer view the two disagreed the other way. The
+  // switch to personal navigates AWAY, so seeding here cannot fight it.
+  React.useEffect(() => {
+    if (!scopeReady || !isOrganizer || active.kind !== 'personal') return;
+    const first = organizations.find((org) => org.verified_level === 'verified');
+    if (first) switchTo({ kind: 'organization', organization: first });
+  }, [scopeReady, isOrganizer, active.kind, organizations, switchTo]);
   const { collapsed, ready, toggle } = useSidebar();
   const [paletteOpen, setPaletteOpen] = React.useState(false);
 

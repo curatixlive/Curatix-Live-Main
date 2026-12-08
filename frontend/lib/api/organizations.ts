@@ -104,6 +104,7 @@ export const linkPayoutAccount = (organizationId: string) =>
 export function updateOrganizationProfile(
   organizationId: string,
   input: {
+    name?: string;
     bio?: string;
     cover?: File | null;
     logo?: File | null;
@@ -113,6 +114,7 @@ export function updateOrganizationProfile(
   },
 ) {
   const form = new FormData();
+  if (input.name !== undefined) form.append('name', input.name);
   if (input.bio !== undefined) form.append('bio', input.bio);
   if (input.instagram !== undefined) form.append('instagram', input.instagram);
   if (input.youtube !== undefined) form.append('youtube', input.youtube);
