@@ -429,6 +429,41 @@ export const fetchOrganizerTimeseries = (metric: SeriesMetric, days = 30, end?: 
     `/organizer/timeseries?metric=${metric}&days=${days}${end ? `&end=${end}` : ''}`,
   );
 
+export type OrganizerSummary = {
+  from: string;
+  to: string;
+  days: number;
+  totals: {
+    revenue_minor: number;
+    /** Every booking STARTED in the window, including abandoned holds. */
+    bookings_total: number;
+    bookings_confirmed: number;
+    tickets: number;
+    refunds: number;
+    refunds_minor: number;
+  };
+  series: Record<SeriesMetric, SeriesPoint[]>;
+};
+
+/**
+ * Totals and the daily shape for one filter — ONE request where the dashboard
+ * used to make an overview call and three series calls. `eventIds` omitted is
+ * "all my events"; an empty array is "none" and must not be sent as omitted.
+ */
+export const fetchOrganizerSummary = (from: string, to: string, eventIds: string[] | null) =>
+  api.get<OrganizerSummary>(
+    `/organizer/summary?from=${from}&to=${to}${
+      eventIds === null ? '' : `&event_ids=${eventIds.length ? eventIds.join(',') : 'none'}`
+    }`,
+  );
+
+export type EventDay = { date: string; events: { id: string; title: string }[] };
+
+export const fetchOrganizerEventDays = (from: string, to: string) =>
+  api.get<{ from: string; to: string; days: EventDay[] }>(
+    `/organizer/event-days?from=${from}&to=${to}`,
+  );
+
 export const fetchOrganizerBreakdown = (by: BreakdownKind, limit = 8) =>
   api.get<OrganizerBreakdown>(`/organizer/breakdown?by=${by}&limit=${limit}`);
 

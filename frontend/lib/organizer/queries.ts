@@ -24,7 +24,9 @@ import {
   fetchOrganizerInsights,
   fetchOrganizerOverview,
   fetchOrganizerRefunds,
+  fetchOrganizerEventDays,
   fetchOrganizerReviews,
+  fetchOrganizerSummary,
   fetchOrganizerTimeseries,
   fetchSettlements,
   type AttendeeFilters,
@@ -353,4 +355,27 @@ export function useOrganizerMutation<TArgs, TResult>(
 ) {
   const invalidate = useInvalidateOrganizer();
   return useMutation({ mutationFn, onSuccess: () => void invalidate() });
+}
+
+/**
+ * The dashboard's filtered figures. The filter is the whole key: two windows or
+ * two event sets are different data, and a shared entry would draw one
+ * selection's numbers under another's label.
+ */
+export function useOrganizerSummary(from: string, to: string, eventIds: string[] | null) {
+  return useQuery({
+    queryKey: ['organizer', 'summary', from, to, eventIds === null ? 'all' : eventIds.join(',')],
+    queryFn: () => fetchOrganizerSummary(from, to, eventIds),
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useOrganizerEventDays(from: string, to: string) {
+  return useQuery({
+    queryKey: ['organizer', 'event-days', from, to],
+    queryFn: () => fetchOrganizerEventDays(from, to),
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
 }

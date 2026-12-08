@@ -17,6 +17,8 @@ from . import api
 urlpatterns = [
     path("organizer/overview", api.OverviewView.as_view(), name="organizer-overview"),
     path("organizer/timeseries", api.TimeseriesView.as_view(), name="organizer-timeseries"),
+    path("organizer/summary", api.SummaryView.as_view(), name="organizer-summary"),
+    path("organizer/event-days", api.EventDaysView.as_view(), name="organizer-event-days"),
     path("organizer/breakdown", api.BreakdownView.as_view(), name="organizer-breakdown"),
     path("organizer/activity", api.ActivityView.as_view(), name="organizer-activity"),
     path("organizer/feed", api.ActivityFeedView.as_view(), name="organizer-feed"),

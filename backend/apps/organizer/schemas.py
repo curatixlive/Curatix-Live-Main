@@ -565,3 +565,53 @@ class OrganizerReviewSerializer(serializers.Serializer):
         # as an empty cell that reads like a rendering fault.
         user = getattr(review, "user", None)
         return (getattr(user, "full_name", "") or "").strip() or "A guest"
+
+
+class SummaryTotalsSerializer(serializers.Serializer):
+    revenue_minor = serializers.IntegerField()
+    bookings_total = serializers.IntegerField()
+    bookings_confirmed = serializers.IntegerField()
+    tickets = serializers.IntegerField()
+    refunds = serializers.IntegerField()
+    refunds_minor = serializers.IntegerField()
+
+
+class SummarySeriesSerializer(serializers.Serializer):
+    revenue = SeriesPointSerializer(many=True)
+    bookings = SeriesPointSerializer(many=True)
+    tickets = SeriesPointSerializer(many=True)
+
+
+class SummarySerializer(serializers.Serializer):
+    # `from` is a keyword, so the wire name is restored in `to_representation`.
+    from_ = serializers.CharField(source="from")
+    to = serializers.CharField()
+    days = serializers.IntegerField()
+    totals = SummaryTotalsSerializer()
+    series = SummarySeriesSerializer()
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["from"] = data.pop("from_")
+        return data
+
+
+class EventDayEventSerializer(serializers.Serializer):
+    id = serializers.CharField()
+    title = serializers.CharField()
+
+
+class EventDaySerializer(serializers.Serializer):
+    date = serializers.CharField()
+    events = EventDayEventSerializer(many=True)
+
+
+class EventDaysSerializer(serializers.Serializer):
+    from_ = serializers.CharField(source="from")
+    to = serializers.CharField()
+    days = EventDaySerializer(many=True)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["from"] = data.pop("from_")
+        return data

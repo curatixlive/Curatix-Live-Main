@@ -15,6 +15,7 @@ import { EmptyState, ErrorState, Panel, Poster, Skeleton, StatusPill } from './p
 import { ActivityFeed } from './activity-feed';
 import { EarningsStrip, InsightsCard } from './earnings';
 import { GrowthCard } from './growth-card';
+import { RangePanel } from './range-panel';
 import { TodayPanel } from './today-panel';
 import { StatusBadge } from './status-badge';
 
@@ -92,6 +93,8 @@ export function DashboardHome() {
           ones somebody scans once and stops thinking about; today's figures
           are what they came to watch. */}
       <EarningsStrip />
+
+      <RangePanel />
 
       <TodayPanel />
 

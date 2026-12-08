@@ -279,6 +279,140 @@ class OrganizerRepository:
             Count("id"),
         )
 
+    # ------------------------------------------- filtered range summary
+
+    def range_summary(
+        self,
+        owner_id: UUID,
+        start: dt.datetime,
+        end: dt.datetime,
+        *,
+        event_ids: Sequence[UUID] | None,
+    ) -> dict[str, int]:
+        """Totals for `[start, end)`, optionally for chosen events only.
+
+        `event_ids` NARROWS an owner-scoped query and never replaces the owner
+        filter, so an id belonging to somebody else matches nothing instead of
+        leaking their figures. `None` means every event of the caller's.
+        """
+        payments = Payment.objects.filter(
+            status=PaymentStatus.PAID,
+            booking__event__organization__owner_id=owner_id,
+            booking__event__deleted_at__isnull=True,
+            created_at__gte=start,
+            created_at__lt=end,
+        )
+        bookings = Booking.objects.filter(
+            event__organization__owner_id=owner_id,
+            event__deleted_at__isnull=True,
+            created_at__gte=start,
+            created_at__lt=end,
+        )
+        tickets = Ticket.objects.filter(
+            booking__event__organization__owner_id=owner_id,
+            booking__event__deleted_at__isnull=True,
+            created_at__gte=start,
+            created_at__lt=end,
+        ).exclude(status=TicketStatus.VOID)
+        refunds = Refund.objects.filter(
+            payment__booking__event__organization__owner_id=owner_id,
+            created_at__gte=start,
+            created_at__lt=end,
+        )
+        if event_ids is not None:
+            payments = payments.filter(booking__event_id__in=event_ids)
+            bookings = bookings.filter(event_id__in=event_ids)
+            tickets = tickets.filter(booking__event_id__in=event_ids)
+            refunds = refunds.filter(payment__booking__event_id__in=event_ids)
+
+        booking_counts = bookings.aggregate(
+            started=Count("id"),
+            confirmed=Count("id", filter=Q(status=BookingStatus.PAID)),
+        )
+        refund_totals = refunds.aggregate(count=Count("id"), total=Sum("amount_minor"))
+        return {
+            "revenue_minor": int(payments.aggregate(t=Sum("amount_minor"))["t"] or 0),
+            "bookings_total": int(booking_counts["started"] or 0),
+            "bookings_confirmed": int(booking_counts["confirmed"] or 0),
+            "tickets": tickets.count(),
+            "refunds": int(refund_totals["count"] or 0),
+            "refunds_minor": int(refund_totals["total"] or 0),
+        }
+
+    def range_series(
+        self,
+        owner_id: UUID,
+        start: dt.datetime,
+        end: dt.datetime,
+        *,
+        event_ids: Sequence[UUID] | None,
+        tz: dt.tzinfo,
+    ) -> dict[str, dict[dt.date, int]]:
+        """Revenue / bookings / tickets per LOCAL day over `[start, end)`.
+
+        Bucketed in `tz` (the platform's), not UTC: a sale at 01:00 IST belongs
+        to that Indian day, and `TruncDate` over a UTC column files it under the
+        day before.
+        """
+        payments = Payment.objects.filter(
+            status=PaymentStatus.PAID,
+            booking__event__organization__owner_id=owner_id,
+            booking__event__deleted_at__isnull=True,
+            created_at__gte=start,
+            created_at__lt=end,
+        )
+        bookings = Booking.objects.filter(
+            event__organization__owner_id=owner_id,
+            event__deleted_at__isnull=True,
+            status=BookingStatus.PAID,
+            created_at__gte=start,
+            created_at__lt=end,
+        )
+        tickets = Ticket.objects.filter(
+            booking__event__organization__owner_id=owner_id,
+            booking__event__deleted_at__isnull=True,
+            created_at__gte=start,
+            created_at__lt=end,
+        ).exclude(status=TicketStatus.VOID)
+        if event_ids is not None:
+            payments = payments.filter(booking__event_id__in=event_ids)
+            bookings = bookings.filter(event_id__in=event_ids)
+            tickets = tickets.filter(booking__event_id__in=event_ids)
+
+        def grouped(queryset, aggregate) -> dict[dt.date, int]:
+            rows = (
+                queryset.annotate(day=TruncDate("created_at", tzinfo=tz))
+                .values("day")
+                .annotate(total=aggregate)
+            )
+            return {row["day"]: int(row["total"] or 0) for row in rows}
+
+        return {
+            "revenue": grouped(payments, Sum("amount_minor")),
+            "bookings": grouped(bookings, Count("id")),
+            "tickets": grouped(tickets, Count("id")),
+        }
+
+    def events_in_window(
+        self, owner_id: UUID, start: dt.datetime, end: dt.datetime
+    ) -> list[tuple[UUID, str, dt.datetime, dt.datetime | None]]:
+        """`(id, title, starts_at, ends_at)` of events overlapping `[start, end)`.
+
+        Drafts and archived events are excluded: a green mark says "something
+        happened or is happening this day", and an unpublished draft is neither.
+        """
+        rows = (
+            self.owned_events(owner_id)
+            .filter(
+                status__in=[EventStatus.LIVE, EventStatus.PAUSED, EventStatus.FINISHED],
+                starts_at__lt=end,
+            )
+            .filter(Q(ends_at__gte=start) | Q(ends_at__isnull=True, starts_at__gte=start))
+            .order_by("starts_at")
+            .values_list("id", "title", "starts_at", "ends_at")[:500]
+        )
+        return list(rows)
+
     # ----------------------------------------------------- the events table
 
     def event_rows(
