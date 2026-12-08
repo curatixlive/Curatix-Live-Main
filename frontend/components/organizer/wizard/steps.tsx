@@ -95,27 +95,17 @@ export function BasicsStep({
           never sit above work in progress inviting somebody to discard it. */}
       {isDraftUntouched(draft) ? <StartFromEvent /> : null}
 
+      {/* No picker: the event is created under the organisation the organiser
+          is signed into (chosen from the header switcher). Shown as plain text
+          so it is clear which company the payouts will go to. */}
       {organizations.length > 1 ? (
-        <AccordionCard title="Organisation">
-          <SelectField
-            id="event-organization"
-            label="Organisation"
-            value={draft.organizationId}
-            onChange={(organizationId) => update({ organizationId })}
-            options={organizations.map((organization) => ({
-              value: organization.id,
-              label: organization.name,
-            }))}
-            placeholder="Choose an organisation"
-            disabled={Boolean(draft.eventId)}
-            error={errorFor(issues, 'organizationId')}
-            hint={
-              draft.eventId
-                ? 'Fixed once the draft exists — the event belongs to this organisation now.'
-                : 'It receives the payouts and its verification is what lets the event go live.'
-            }
-          />
-        </AccordionCard>
+        <p className="text-body-sm text-muted-foreground">
+          Organisation:{' '}
+          <span className="font-medium text-foreground">
+            {organizations.find((organization) => organization.id === draft.organizationId)?.name ??
+              'None selected — pick one from the menu at the top'}
+          </span>
+        </p>
       ) : null}
 
       {/* ── EVERY FIELD BEHIND ITS OWN HEADING ──────────────────────────
