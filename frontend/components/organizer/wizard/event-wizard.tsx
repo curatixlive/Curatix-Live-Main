@@ -50,6 +50,7 @@ function firstMemberStep(phase: { members: readonly PhaseMember[] }): StepId {
 import { useWizard, type SaveState } from '@/lib/organizer/wizard/use-wizard';
 import { cn } from '@/lib/utils/cn';
 import { Skeleton } from '../primitives';
+import { useScope } from '@/lib/identity/scope';
 import { BasicsStep, ScheduleStep, VenueStep } from './steps';
 import { DetailsStep, missingForSave } from './details-step';
 import { PublishChecklist } from './publish-checklist';
@@ -289,6 +290,17 @@ export function EventWizard({
     toast({ title: 'Draft saved', description: 'Everything so far is stored.' });
   }, [wizard.savedAt, toast]);
   const { draft, update, setTiers } = wizard;
+
+  // The organisation is the one the organiser is signed into (the header
+  // switcher), not a question asked on this form. Only for a NEW draft: once
+  // the event exists on the server its organisation is fixed.
+  const { active } = useScope();
+  const scopedOrgId = active.kind === 'organization' ? active.organization.id : '';
+  React.useEffect(() => {
+    if (!wizard.hydrated || draft.eventId || !scopedOrgId) return;
+    if (!organizationIds.includes(scopedOrgId) || draft.organizationId === scopedOrgId) return;
+    update({ organizationId: scopedOrgId });
+  }, [wizard.hydrated, draft.eventId, draft.organizationId, scopedOrgId, organizationIds, update]);
   // Creates promo codes typed before the event existed, once it has an id.
   usePendingCouponFlush(draft, update);
   // A co-host with the `edit` right opens the SAME editor on somebody else's
