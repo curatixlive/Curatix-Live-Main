@@ -8,7 +8,6 @@ import { HeroGallery, type GalleryImage } from '@/components/event/hero-gallery'
 import { AddToCalendar } from '@/components/event/add-to-calendar';
 import { ShareMenu } from '@/components/event/share-menu';
 import {
-  AccessibilityNotes,
   EventFaqs,
   EventGuidelines,
   EventInclusions,
@@ -380,8 +379,8 @@ export function EventPageBody({
                 outright, so the press is only for the rest. Rows that have
                 nothing behind them are ABSENT, not empty: `buildDisclosures`
                 omits the running order when the organiser supplied none, and
-                omits accessibility rather than opening a sheet that says
-                nothing — silence is honest where a placeholder is a claim. */}
+                nothing is shown for accessibility: the organiser form no longer
+                collects it, so the page does not display it either. */}
             <section id="scene-venue" className="flex scroll-mt-24 flex-col gap-4">
               <SectionHeading>Event information</SectionHeading>
               <EventDisclosures items={bodyItems} />
@@ -488,7 +487,6 @@ function buildDisclosures(
   const facts = [briefDuration(event), event.language?.trim(), event.age_restriction?.trim()]
     .filter(Boolean)
     .join(' · ');
-  const hasNotes = Boolean(event.accessibility_notes?.trim());
 
   items.push({
     key: 'know',
@@ -506,17 +504,6 @@ function buildDisclosures(
     content: (
       <div className="flex flex-col gap-6">
         <QuickFacts event={event} />
-        {hasNotes ? (
-          <div className="flex flex-col gap-3">
-            {/* An `h3`, not `SectionHeading`. Radix renders the sheet's own
-                title as an `h2`, so a subsection inside it that ALSO rendered
-                an `h2` would sit at the same level as the thing it belongs
-                to — the outline a screen-reader user navigates by would say
-                these are two peers rather than a heading and its part. */}
-            <h3 className="text-h4">Accessibility</h3>
-            <AccessibilityNotes notes={event.accessibility_notes} />
-          </div>
-        ) : null}
       </div>
     ),
   });

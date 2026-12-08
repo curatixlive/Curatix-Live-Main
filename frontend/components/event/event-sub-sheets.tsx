@@ -11,15 +11,7 @@ import { formatEventDateTime, formatFromPrice } from '@/lib/discovery/format';
 import { selectSimilarEvents } from '@/lib/discovery/similar-events';
 import { fetchEventsSafe } from '@/lib/api/events';
 import { useEventDeck } from '@/lib/discovery/event-deck-context';
-import {
-  AccessibilityNotes,
-  EventFaqs,
-  Faqs,
-  OrganizerPolicies,
-  Policies,
-  RunningOrder,
-  VenueCard,
-} from './sections';
+import { EventFaqs, Faqs, OrganizerPolicies, Policies, RunningOrder, VenueCard } from './sections';
 
 /**
  * The nested sheets the mobile event widget opens.
@@ -205,13 +197,6 @@ function VenueSheet({ event, detail }: { event: EventCardData; detail: EventDeta
           <p className="text-body-sm text-muted-foreground">{event.city}</p>
         </div>
       )}
-
-      {detail?.accessibility_notes ? (
-        <section className="flex flex-col gap-2">
-          <h3 className="text-body font-bold text-foreground">Accessibility</h3>
-          <AccessibilityNotes notes={detail.accessibility_notes} />
-        </section>
-      ) : null}
     </div>
   );
 }
