@@ -4,6 +4,7 @@ import * as React from 'react';
 import { CalendarDays, ExternalLink, MapPin } from 'lucide-react';
 import {
   DESCRIPTION_SOFT_MAX,
+  clampDescription,
   CITY_MAX,
   TITLE_MAX,
   VENUE_MAX,
@@ -28,7 +29,7 @@ import { PinPicker } from '@/components/maps/pin-picker';
 import { VenueAutocomplete, type VenueSelection } from '@/components/maps/venue-autocomplete';
 import { cn } from '@/lib/utils/cn';
 import {
-  DateField,
+  DayField,
   DateTimeField,
   TimeOnlyField,
   FieldFrame,
@@ -43,13 +44,11 @@ import {
   type DraftSave,
 } from './fields';
 import { CATEGORIES } from '@/lib/discovery/categories';
-import { CategoryScene } from '@/components/illustrations/category-scenes';
 import { SessionsEditor } from '@/components/organizer/wizard/sessions-editor';
 import { CrewPicker } from './crew-picker';
 import { StartFromEvent } from './start-from-event';
 import { EVENT_TYPES } from '@/lib/events/taxonomy';
 import { RunningOrder } from './running-order';
-import { formatWhen } from '@/lib/organizer/wizard/when';
 
 type StepProps = {
   draft: Draft;
@@ -144,12 +143,10 @@ export function BasicsStep({
         />
       </AccordionCard>
 
-      {/* `softMax` and not `max`, and the difference matters here more than
-          anywhere else on the form: the server's `description` field has no
-          `max_length`, and this number came DOWN from 2000, so drafts already
-          exist between the two. Enforcing it would block or truncate a
-          description the API accepts and the organiser can see on screen. It
-          warns; `overHint` is what it says. */}
+      {/* Trimmed to the cap as it is typed (`clampDescription`), at the owner's
+          request. `softMax` stays only for drafts saved over the cap before
+          this rule: those can shrink but never grow, and are never cut on load,
+          so `overHint` still explains the counter for them. */}
       <AccordionCard
         title="Description"
         count={draft.description.trim() ? `${draft.description.trim().length}` : undefined}
@@ -159,7 +156,9 @@ export function BasicsStep({
           label="Description"
           hideLabel
           value={draft.description}
-          onChange={(description) => update({ description })}
+          onChange={(description) =>
+            update({ description: clampDescription(description, draft.description) })
+          }
           softMax={DESCRIPTION_SOFT_MAX}
           overHint={`Past ${DESCRIPTION_SOFT_MAX} characters people stop reading — but this saves and publishes exactly as written.`}
         />
@@ -522,8 +521,18 @@ export function VenueStep({ draft, update, issues }: StepProps) {
   );
 }
 
+/** Sentinel for "None of these". Never stored. */
+const OWN_CATEGORY = '__own_category__';
+
 /**
  * The browse category.
+ *
+ * ── A DROP-DOWN, AGAIN (owner decision, 8 Dec: "save the space") ──────────
+ *
+ * It was a grid of drawn tiles, chosen so the organizer saw the picture their
+ * event would sit under. The owner prefers the space back; the scenes still
+ * appear on the browse page, so nothing public changed. What follows is the
+ * reasoning for the tiles, kept because the 'none of these' rule still holds.
  *
  * ── TILES, NOT A SELECT ───────────────────────────────────────────────────
  *
@@ -597,62 +606,33 @@ function CategoryPicker({
 
   return (
     <div className="flex flex-col gap-stack">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {CATEGORIES.map((category) => {
-          const selected = value === category.slug;
-          return (
-            <button
-              key={category.slug}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => {
-                onChange(selected ? '' : category.slug);
-                // Picking a tile answers the question the custom box was for,
-                // so the box closes. The stored row is NOT deleted — it is
-                // their vocabulary and they may want it on the next event —
-                // it is merely detached from this draft.
-                setChoosingOwn(false);
-                onCustom('', '');
-              }}
-              className={cn(
-                'flex flex-col items-start gap-1.5 rounded-xl border p-2 text-left',
-                'transition-colors duration-fast',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                selected
-                  ? 'bg-primary-subtle border-primary'
-                  : 'border-border hover:border-border-strong',
-              )}
-            >
-              <span className="h-12 w-full overflow-hidden rounded-lg">
-                <CategoryScene slug={category.slug} />
-              </span>
-              <span className="min-w-0 truncate text-caption font-medium">{category.label}</span>
-            </button>
-          );
-        })}
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          aria-expanded={choosingOwn}
-          aria-controls="custom-category"
-          onClick={() => {
-            setChoosingOwn((open) => !open);
-            // Clears any tile: "none of these" is the answer, so leaving a
-            // scene selected behind an open custom box would say both.
+      <SelectField
+        id="event-category"
+        label="Category"
+        hideLabel
+        value={choosingOwn ? OWN_CATEGORY : value}
+        onChange={(next) => {
+          if (next === OWN_CATEGORY) {
+            // "None of these": no browse category, and the organizer's own
+            // label is asked for below. Clears any category so the form never
+            // says both.
+            setChoosingOwn(true);
             onChange('');
-          }}
-          className={cn(
-            'inline-flex h-control items-center rounded-full border px-4 text-body-sm transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            choosingOwn
-              ? 'bg-primary-subtle text-primary-subtle-foreground border-primary'
-              : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground',
-          )}
-        >
-          None of these
-        </button>
-      </div>
+            return;
+          }
+          onChange(next);
+          // Picking a category answers the question the custom box was for, so
+          // the box closes. The stored row is NOT deleted (it is their
+          // vocabulary); it is merely detached from this draft.
+          setChoosingOwn(false);
+          onCustom('', '');
+        }}
+        options={[
+          ...CATEGORIES.map((category) => ({ value: category.slug, label: category.label })),
+          { value: OWN_CATEGORY, label: 'None of these (add your own)' },
+        ]}
+        placeholder="Choose a category"
+      />
 
       {choosingOwn ? (
         <div id="custom-category" className="flex flex-col gap-2 rounded-xl bg-sunken p-card">
@@ -846,14 +826,6 @@ function LocationMethod({
 // wall gone there is nothing on this step that saves on demand — the wizard's
 // own autosave and the action bar own that.
 export function ScheduleStep({ draft, update, issues }: StepProps) {
-  const starts = draft.startsAt ? new Date(draft.startsAt) : null;
-  const ends = draft.endsAt ? new Date(draft.endsAt) : null;
-  const valid = starts && !Number.isNaN(starts.valueOf());
-  const durationHours =
-    valid && ends && !Number.isNaN(ends.valueOf()) && ends > starts
-      ? Math.round(((ends.getTime() - starts.getTime()) / 3_600_000) * 10) / 10
-      : null;
-
   // `datetime-local`'s own `min`, so the picker greys out the past rather than
   // letting someone choose a date the API will reject.
   const nowLocal = toLocalInput(new Date().toISOString());
@@ -871,10 +843,34 @@ export function ScheduleStep({ draft, update, issues }: StepProps) {
   // separate controls, so whichever was picked first used to be thrown away —
   // a time chosen before a date snapped back to `--:--`, and the reverse. The
   // half that arrives first waits here until the other one does.
-  const [pending, setPending] = React.useState({ day: '', time: '', endTime: '' });
+  const [pending, setPending] = React.useState({ day: '', time: '', endTime: '', endDay: '' });
   const startDay = dayPart(draft.startsAt) || pending.day;
   const startTime = timePart(draft.startsAt) || pending.time;
   const endTime = timePart(draft.endsAt) || pending.endTime;
+  const endDay = dayPart(draft.endsAt) || pending.endDay;
+
+  /** Several-days layout: recompose the two datetimes from the four controls.
+   *  A half that has no partner yet waits in `pending`, as in one-day mode. */
+  const setMulti = (patch: {
+    startDay?: string;
+    startTime?: string;
+    endDay?: string;
+    endTime?: string;
+  }) => {
+    const sd = patch.startDay ?? startDay;
+    const st = patch.startTime ?? startTime;
+    const ed = patch.endDay ?? endDay;
+    const et = patch.endTime ?? endTime;
+    const startsAt = joinDateTime(sd, st);
+    const endsAt = joinDateTime(ed, et);
+    setPending({
+      day: startsAt ? '' : sd,
+      time: startsAt ? '' : st,
+      endDay: endsAt ? '' : ed,
+      endTime: endsAt ? '' : et,
+    });
+    update({ startsAt, endsAt });
+  };
 
   const setStart = (day: string, time: string) => {
     if (!day || !time) {
@@ -887,7 +883,7 @@ export function ScheduleStep({ draft, update, issues }: StepProps) {
     // the event finishes before it begins.
     const nextEndTime = timePart(draft.endsAt) || pending.endTime;
     const endsAt = nextEndTime ? endDateTimeFor(day, time, nextEndTime) : draft.endsAt;
-    setPending({ day: '', time: '', endTime: '' });
+    setPending((current) => ({ ...current, day: '', time: '', endTime: '' }));
     update({ startsAt, endsAt });
   };
 
@@ -975,23 +971,42 @@ export function ScheduleStep({ draft, update, issues }: StepProps) {
         }
       >
         {multiDay ? (
+          /* ── SEVERAL DAYS: DATES ONCE, TIMES ONCE (owner decision, 8 Dec) ───
+             "One time for all days": pick the first and last day, then the
+             daily start and end. Storage is unchanged — `startsAt` is the first
+             day at the daily start and `endsAt` the last day at the daily end —
+             so the check-in window, payout date and every reader downstream see
+             exactly what they always did. */
           <div className="grid gap-4 sm:grid-cols-2">
-            <DateField
+            <DayField
               id="event-starts"
-              label="Starts"
-              value={draft.startsAt}
-              onChange={(startsAt) => update({ startsAt })}
+              label="First day"
+              value={startDay}
+              onChange={(day) => setMulti({ startDay: day })}
               min={nowLocal}
               error={errorFor(issues, 'startsAt')}
               hint="Has to be in the future."
             />
-            <DateField
-              id="event-ends"
-              label="Ends"
-              value={draft.endsAt}
-              onChange={(endsAt) => update({ endsAt })}
-              min={draft.startsAt || nowLocal}
+            <DayField
+              id="event-ends-day"
+              label="Last day"
+              value={endDay}
+              onChange={(day) => setMulti({ endDay: day })}
+              min={startDay || nowLocal}
               error={errorFor(issues, 'endsAt')}
+            />
+            <TimeOnlyField
+              id="event-daily-start"
+              label="Daily start time"
+              value={startTime}
+              onChange={(time) => setMulti({ startTime: time })}
+              hint="The same on every day."
+            />
+            <TimeOnlyField
+              id="event-daily-end"
+              label="Daily end time"
+              value={endTime}
+              onChange={(time) => setMulti({ endTime: time })}
               hint="Optional. Drives the check-in window and the payout date."
             />
           </div>
@@ -1026,31 +1041,9 @@ export function ScheduleStep({ draft, update, issues }: StepProps) {
         )}
       </FieldGroup>
 
-      {valid ? (
-        <div className="flex flex-col gap-stack rounded-xl border border-border bg-surface p-card shadow-sm">
-          <p className="text-body-sm font-medium">Timeline</p>
-          <ol className="flex flex-col gap-2.5">
-            <TimelineRow
-              label="Doors and check-in open"
-              value={formatWhen(new Date(starts.getTime() - 60 * 60_000))}
-              note="One hour before doors"
-            />
-            <TimelineRow label="Event starts" value={formatWhen(starts)} emphasis />
-            {ends && !Number.isNaN(ends.valueOf()) && ends > starts ? (
-              <TimelineRow
-                label="Event ends"
-                value={formatWhen(ends)}
-                note={durationHours ? `${durationHours} hours long` : undefined}
-              />
-            ) : null}
-            <TimelineRow
-              label="Payout releases"
-              value="After the event ends, plus the refund window"
-              note="Not before — the money is held until then"
-            />
-          </ol>
-        </div>
-      ) : null}
+      {/* The Timeline card (doors open / starts / ends / payout) is gone at the
+          owner's instruction: the dates and times above already say it, and
+          'doors open one hour before' was a claim nobody had set. */}
 
       {/* ── NO LONGER GATED ON A SAVED DRAFT ─────────────────────────────
           These three sections used to render a `NeedsSavedDraft` wall until
@@ -1139,37 +1132,6 @@ function CityChip({
     >
       {name}
     </button>
-  );
-}
-
-function TimelineRow({
-  label,
-  value,
-  note,
-  emphasis,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-  emphasis?: boolean;
-}) {
-  return (
-    <li className="flex gap-3">
-      {/* Violet marks the one moment that matters on the line — an accent, not
-          an action. Every other dot is a neutral rule. */}
-      <span
-        className={cn(
-          'mt-1.5 size-2 shrink-0 rounded-full',
-          emphasis ? 'bg-primary' : 'bg-border-strong',
-        )}
-        aria-hidden
-      />
-      <span className="min-w-0">
-        <span className={cn('block text-body-sm', emphasis && 'font-medium')}>{label}</span>
-        <span className="block text-caption text-muted-foreground">{value}</span>
-        {note ? <span className="block text-caption text-muted-foreground">{note}</span> : null}
-      </span>
-    </li>
   );
 }
 

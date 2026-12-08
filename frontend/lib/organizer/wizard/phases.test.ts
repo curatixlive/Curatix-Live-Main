@@ -11,10 +11,16 @@ import { PHASES, memberAnchor, phaseAt, phaseIndex, phaseOf, phaseStatus } from 
  * that rolls up the wrong way shows a green tick over a blocker.
  */
 
-const ALL: StepId[] = STEPS.map((step) => step.id);
+/** Steps whose form is deliberately not shown (owner decision, 8 Dec: the Search
+ *  appearance form is hidden). The step id, its caps and the draft fields stay so
+ *  saved search copy round-trips; only the screen is gone. Anything added here must
+ *  be a conscious removal, which is why it is listed rather than filtered silently. */
+const HIDDEN: StepId[] = ['seo'];
+
+const ALL: StepId[] = STEPS.map((step) => step.id).filter((id) => !HIDDEN.includes(id));
 
 describe('every step has exactly one home', () => {
-  it('covers all eight forms, with none stranded', () => {
+  it('covers every shown form, with none stranded', () => {
     // THE TEST THAT MATTERS. The wizard renders members of the current phase
     // and nothing else, so a step missing from this list is a form with no
     // route to it at all — and it looks exactly like a wizard that works.
@@ -22,6 +28,11 @@ describe('every step has exactly one home', () => {
       (member): member is StepId => member !== 'coupons',
     );
     expect([...members].sort()).toEqual([...ALL].sort());
+  });
+
+  it('leaves exactly the hidden steps out, and nothing else', () => {
+    const members = PHASES.flatMap((phase) => phase.members);
+    for (const step of HIDDEN) expect(members).not.toContain(step);
   });
 
   it('never lists a step twice', () => {

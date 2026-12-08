@@ -11,6 +11,7 @@ import {
   createGaps,
   completion,
   countWords,
+  clampDescription,
   endDateTimeFor,
   draftStorageKey,
   dayPart,
@@ -1402,5 +1403,24 @@ describe('endDateTimeFor — an event that runs past midnight', () => {
 
   it('with no start time yet, simply uses the start day', () => {
     expect(endDateTimeFor('2026-12-26', '', '01:00')).toBe('2026-12-26T01:00');
+  });
+});
+
+describe('clampDescription', () => {
+  const cap = DESCRIPTION_SOFT_MAX;
+  it('leaves text under the cap alone', () => {
+    expect(clampDescription('hello', 'hell')).toBe('hello');
+  });
+  it('cuts typed or pasted text back to the cap', () => {
+    const pasted = 'a'.repeat(cap + 300);
+    expect(clampDescription(pasted, '')).toHaveLength(cap);
+  });
+  it('lets a description saved over the cap shrink', () => {
+    const old = 'a'.repeat(cap + 500);
+    expect(clampDescription(old.slice(0, cap + 100), old)).toHaveLength(cap + 100);
+  });
+  it('refuses growth of a description already over the cap, without cutting its tail', () => {
+    const old = 'a'.repeat(cap + 500);
+    expect(clampDescription(`${old}b`, old)).toBe(old);
   });
 });

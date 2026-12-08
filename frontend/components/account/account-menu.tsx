@@ -158,6 +158,19 @@ export function AccountMenu({
             <MenuLink href="/account/tickets" icon={Ticket} onNavigate={close}>
               View all bookings
             </MenuLink>
+            {/* Organizers edit their own details inside the portal; everyone
+                else uses the account settings, where the same editor lives. */}
+            <MenuLink
+              href={
+                active.kind === 'organization' || pathname.startsWith('/dashboard')
+                  ? '/dashboard/profile'
+                  : '/account/settings'
+              }
+              icon={UserIcon}
+              onNavigate={close}
+            >
+              Edit profile
+            </MenuLink>
           </div>
 
           {/* Scope Switcher (if organizer / staff) */}

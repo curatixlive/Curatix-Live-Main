@@ -245,6 +245,40 @@ export function DateField({
   );
 }
 
+/** A date with no time — the design system's calendar, labelled. Value is `YYYY-MM-DD`. */
+export function DayField({
+  id,
+  label,
+  value,
+  onChange,
+  hint,
+  error,
+  min,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (day: string) => void;
+  hint?: string;
+  error?: string;
+  /** A date or `datetime-local` string; sliced to a date. */
+  min?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id} value={label} />
+      <DayPicker
+        id={id}
+        value={value || null}
+        min={min ? min.slice(0, 10) : undefined}
+        onChange={(day: string) => onChange(day)}
+        placeholder="Pick a date"
+      />
+      <Messages id={id} hint={hint} error={error} />
+    </div>
+  );
+}
+
 /**
  * A plain date, and a plain time — two controls over ONE `datetime-local`.
  *
@@ -392,6 +426,7 @@ export function SelectField({
   hint,
   error,
   disabled,
+  hideLabel,
 }: {
   id: string;
   label: string;
@@ -402,13 +437,15 @@ export function SelectField({
   hint?: string;
   error?: string;
   disabled?: boolean;
+  /** See `Label`: hide the visible label when the heading above repeats it. */
+  hideLabel?: boolean;
 }) {
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null]
     .filter(Boolean)
     .join(' ');
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id} value={label} />
+      <Label htmlFor={id} value={label} hideLabel={hideLabel} />
       {/* Radix refuses `value=""` (an empty string is how it clears a
           selection), so an unresolved choice is `undefined` — which is also
           what makes the placeholder show. */}

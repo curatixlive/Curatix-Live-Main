@@ -83,11 +83,16 @@ export function NotificationBell() {
           <span
             aria-hidden
             className={cn(
-              'absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full px-1 text-caption font-medium leading-none text-white',
+              'absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full px-1 text-caption font-semibold leading-none',
               // Critical wears the warning colour; anything else is
               // informational and must not look like an alarm, or the alarm
               // stops meaning anything.
-              urgent ? 'bg-destructive' : 'bg-nav-active',
+              urgent
+                ? 'bg-destructive text-white'
+                : // Dark, not the pale nav tint: white on that tint was close to
+                  // unreadable. `foreground` flips with the theme, so the digit stays
+                  // high-contrast in both light and dark mode.
+                  'bg-foreground text-background',
             )}
           >
             {count > 9 ? '9+' : count}
