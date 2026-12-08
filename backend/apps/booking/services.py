@@ -1582,6 +1582,10 @@ class BookingService:
         means a refunded ticket is dead at the source. Returns the count voided.
         """
         voided = self._tickets.void_active_for_booking(booking_id)
+        # Stamp the booking too, in the same transaction, so its idempotency key
+        # stops answering for a purchase that no longer exists. Idempotent, and
+        # a no-op for a booking that never reached `paid`.
+        self._bookings.mark_refunded(booking_id)
         if voided:
             logger.info(
                 "booking.tickets_voided", extra={"booking_id": str(booking_id), "count": voided}

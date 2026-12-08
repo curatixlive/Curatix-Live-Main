@@ -59,9 +59,16 @@ def _replayable_q(now: datetime, replay_window: timedelta) -> Q:
     sweeper runs on a schedule, and replaying that window hands back a hold that
     has already run out.
     """
-    return Q(status=BookingStatus.PAID, created_at__gt=now - replay_window) | Q(
-        status=BookingStatus.RESERVED, hold_expires_at__gt=now
-    )
+    # A REFUNDED purchase is a finished attempt, not a retry: its tickets are
+    # void, so replaying it hands the customer a paid-looking booking they
+    # cannot use (and, once refunded seats return to sale, one they cannot
+    # re-buy either). `refunded_at` is the only thing that says so — a refund
+    # leaves `status` at `paid`.
+    return Q(
+        status=BookingStatus.PAID,
+        refunded_at__isnull=True,
+        created_at__gt=now - replay_window,
+    ) | Q(status=BookingStatus.RESERVED, hold_expires_at__gt=now)
 
 
 class BookingRepository(BaseRepository[Booking]):
@@ -76,6 +83,17 @@ class BookingRepository(BaseRepository[Booking]):
         decides whether somebody can buy the same tickets twice untested.
         """
         return timedelta(minutes=settings.BOOKING_IDEMPOTENCY_REPLAY_MINUTES)
+
+    def mark_refunded(self, booking_id: uuid.UUID | str) -> bool:
+        """Stamp a PAID booking as refunded. One conditional UPDATE, so it is
+        idempotent (the first timestamp is kept) and race-safe. Only a `paid`
+        booking qualifies: a hold that lapsed and was auto-refunded never
+        completed a purchase. Returns True if this call stamped it."""
+        return bool(
+            Booking.objects.filter(
+                pk=booking_id, status=BookingStatus.PAID, refunded_at__isnull=True
+            ).update(refunded_at=timezone.now())
+        )
 
     # --- writes / lifecycle ------------------------------------------------
 

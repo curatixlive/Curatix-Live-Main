@@ -111,6 +111,12 @@ class Booking(models.Model):
     # Client-supplied Idempotency-Key: a retry/double-click with the same key
     # returns the original booking instead of reserving again. NULL = no key.
     idempotency_key = models.CharField(max_length=255, null=True, blank=True)
+    # When this PAID booking was refunded. A refund leaves `status` at `paid` (the
+    # Payment and the tickets change, not the booking), so without this stamp the
+    # idempotency replay rule could not tell a refunded purchase from a live one
+    # and handed its void tickets back to a customer buying the same selection
+    # again. NULL = never refunded.
+    refunded_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

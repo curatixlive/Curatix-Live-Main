@@ -190,3 +190,61 @@ def test_a_bookings_tickets_come_back_in_a_STABLE_order(booking_service, buyer, 
     # The naming form reads the other query; it must agree, or a positional
     # submission lands on a different ticket than the one displayed.
     assert [str(t.id) for t in repo.list_for_attendee_assignment(result.booking.id)] == first
+
+
+# ── A REFUNDED BOOKING IS A FINISHED ATTEMPT ─────────────────────────────────
+#
+# A refund leaves `Booking.status` at `paid` (only the Payment and the tickets
+# change), so the PAID arm of the replay rule answered for a refunded booking
+# for the rest of its window: buy, get refunded, choose the same tickets again,
+# and the retry was handed a paid-looking booking whose tickets are void.
+
+
+@pytest.mark.django_db
+def test_a_refunded_booking_does_not_replay(repo, buyer, event):
+    booking = _keyed(buyer, event, key="k", status=BookingStatus.PAID)
+    assert repo.get_replayable_by_idempotency_key(buyer.id, "k").id == booking.id
+
+    assert repo.mark_refunded(booking.id) is True
+
+    assert repo.get_replayable_by_idempotency_key(buyer.id, "k") is None
+
+
+@pytest.mark.django_db
+def test_a_refunded_booking_frees_its_key_for_a_fresh_one(repo, buyer, event):
+    """Declining to replay is half the fix: the key is UNIQUE, so without the
+    release the fresh reserve collides with the very row the lookup ignored."""
+    booking = _keyed(buyer, event, key="k", status=BookingStatus.PAID)
+    repo.mark_refunded(booking.id)
+
+    assert repo.release_idempotency_key(buyer.id, "k") == 1
+    fresh = _keyed(buyer, event, key="k")
+    assert repo.get_replayable_by_idempotency_key(buyer.id, "k").id == fresh.id
+
+
+@pytest.mark.django_db
+def test_mark_refunded_is_idempotent_and_keeps_the_first_timestamp(repo, buyer, event):
+    booking = _keyed(buyer, event, key="k", status=BookingStatus.PAID)
+
+    assert repo.mark_refunded(booking.id) is True
+    booking.refresh_from_db()
+    first = booking.refunded_at
+    assert first is not None
+
+    assert repo.mark_refunded(booking.id) is False
+    booking.refresh_from_db()
+    assert booking.refunded_at == first
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "status", [BookingStatus.RESERVED, BookingStatus.EXPIRED, BookingStatus.CANCELLED]
+)
+def test_only_a_paid_booking_can_be_marked_refunded(repo, buyer, event, status):
+    """A hold that lapsed and was auto-refunded never issued a ticket and is not
+    `paid`; stamping it would claim a purchase that never completed."""
+    booking = _keyed(buyer, event, key="k", status=status)
+
+    assert repo.mark_refunded(booking.id) is False
+    booking.refresh_from_db()
+    assert booking.refunded_at is None
