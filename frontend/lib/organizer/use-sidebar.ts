@@ -7,10 +7,10 @@ const STORAGE_KEY = 'ee-organizer-sidebar';
 /**
  * Sidebar collapsed state, remembered across sessions.
  *
- * Starts EXPANDED on both server and first client render, then reads storage
+ * Starts COLLAPSED (the default) on both server and first client render, then reads storage
  * in an effect. Reading `localStorage` during render would be a hydration
  * mismatch (the server has no storage); reading it in `useState`'s initialiser
- * has the same problem. The one frame of expanded-then-collapsed is invisible
+ * has the same problem. The one frame of default-then-stored is invisible
  * because the transition is suppressed until after the first paint — see
  * `ready` below, which the shell uses to skip the width animation on load.
  *
@@ -24,12 +24,13 @@ export function useSidebar(): {
   toggle: () => void;
   setCollapsed: (value: boolean) => void;
 } {
-  const [collapsed, setCollapsedState] = React.useState(false);
+  const [collapsed, setCollapsedState] = React.useState(true);
   const [ready, setReady] = React.useState(false);
 
   React.useEffect(() => {
     try {
-      setCollapsedState(window.localStorage.getItem(STORAGE_KEY) === '1');
+      // Collapsed unless the organizer has explicitly expanded it before.
+      setCollapsedState(window.localStorage.getItem(STORAGE_KEY) !== '0');
     } catch {
       // Private mode or a blocked origin — the default is fine.
     }
