@@ -43,6 +43,12 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 
+// The account drawer is the customer site's own component (it reads the scope
+// query); the bar only has to mount it.
+vi.mock('@/components/account/account-menu', () => ({
+  AccountMenu: () => <button aria-label="Account menu" type="button" />,
+}));
+
 import { TopBar } from './dashboard-shell';
 
 function renderBar() {
