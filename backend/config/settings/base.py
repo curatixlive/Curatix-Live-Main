@@ -478,7 +478,7 @@ PAYMENTS_ROUTE_PROVIDER = env.str("PAYMENTS_ROUTE_PROVIDER", default="")
 # BASIS POINTS, not a float. 100 bps = 1%. Money is integer paise everywhere in
 # this codebase and a percentage stored as 0.01 would be the one place a float
 # rounding error could reach a charged amount.
-PLATFORM_FEE_BPS = env.int("PLATFORM_FEE_BPS", default=100)
+PLATFORM_FEE_BPS = env.int("PLATFORM_FEE_BPS", default=200)
 # The BUYER's per-ticket fee, added on top of the ticket price (the organiser
 # receives the full price): gateway% + max(platform%, minimum). A platform admin
 # can override all three per event or per organisation (`booking.FeePolicy`).
