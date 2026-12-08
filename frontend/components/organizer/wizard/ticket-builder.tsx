@@ -410,12 +410,11 @@ export function TicketBuilder({
                       type="datetime-local"
                     />
                     <Field
-                      label="Pre-sale starts"
+                      label="Pre-sale starts (optional)"
                       id={`${tier.key}-presale`}
                       value={tier.presaleStart}
                       onChange={(value) => patch(tier.key, { presaleStart: value })}
                       type="datetime-local"
-                      hint="Optional. Early access before general sales open, for people with your event's access code, followers and past attendees. Needs a Sales start date."
                     />
                   </div>
 
