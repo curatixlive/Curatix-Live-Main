@@ -1,12 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowLeft, LogOut, Menu, Ticket } from 'lucide-react';
-import { ThemeToggle } from '@/components/shell/theme-toggle';
+import { ArrowLeft, Menu } from 'lucide-react';
 import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from '@/components/ui';
-import { useAuth } from '@/lib/auth/auth-provider';
 import { SidebarNav } from './sidebar-nav';
 import { cn } from '@/lib/utils/cn';
 
@@ -73,35 +70,8 @@ export function MobileMenu({ variant = 'icon' }: { variant?: 'icon' | 'tab' }) {
         <div className="flex-1 overflow-y-auto px-3 py-4">
           <SidebarNav pathname={pathname} onNavigate={() => setOpen(false)} />
         </div>
-        <MenuFooter />
       </DrawerContent>
     </Drawer>
-  );
-}
-
-function MenuFooter() {
-  const { signOut } = useAuth();
-  const router = useRouter();
-  const row =
-    'flex h-control w-full items-center gap-3 rounded-full px-3 text-left text-label text-muted-foreground transition-colors duration-fast hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-  return (
-    <div className="flex shrink-0 flex-col gap-0.5 border-t border-border p-2">
-      <Link href="/" className={row}>
-        <Ticket className="size-4 shrink-0" aria-hidden />
-        Attendee site
-      </Link>
-      <button
-        type="button"
-        onClick={() => void signOut().then(() => router.push('/'))}
-        className={row}
-      >
-        <LogOut className="size-4 shrink-0" aria-hidden />
-        Sign out
-      </button>
-      <div className="px-1 pt-1">
-        <ThemeToggle />
-      </div>
-    </div>
   );
 }
 
