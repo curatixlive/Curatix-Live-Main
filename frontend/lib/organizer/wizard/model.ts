@@ -838,6 +838,30 @@ export const CITY_MAX = 120;
  */
 export const DESCRIPTION_SOFT_MAX = 1200;
 
+/**
+ * ── TRIMMED AS IT IS TYPED, NEVER AS IT IS LOADED (owner decision, 8 Dec) ──
+ *
+ * The owner asked for the description to trim itself to 1200. The warning
+ * above still stands for drafts saved between the old and new cap, so this
+ * cuts only the text a person is ADDING:
+ *
+ *   - typing or pasting past the cap is cut back to the cap;
+ *   - a description already longer than the cap (saved before this rule) can
+ *     shrink freely but cannot grow, so opening it and pressing a key never
+ *     deletes the tail somebody wrote.
+ *
+ * `next` is what the field now holds, `previous` what it held a moment ago.
+ */
+export function clampDescription(next: string, previous: string): string {
+  const limit = DESCRIPTION_SOFT_MAX;
+  if (next.length <= limit) return next;
+  // Already over the cap: allow shrinking, refuse growth. Refusing the edit
+  // outright (rather than slicing) is what keeps the existing tail intact.
+  if (next.length <= previous.length) return next;
+  if (previous.length > limit) return previous;
+  return next.slice(0, limit);
+}
+
 /* Content-field caps. Every one is the column's own `max_length`, so the
  * counter turns red at exactly the point the API would refuse. */
 export const SHORT_DESCRIPTION_MAX = 200;

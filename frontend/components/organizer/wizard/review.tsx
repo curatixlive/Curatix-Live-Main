@@ -174,17 +174,11 @@ export function ReviewStep({
       optional: true,
     },
     {
-      label: 'Duration, age policy and access notes',
+      label: 'Duration and age policy',
       done: Boolean(
-        draft.durationMinutes || draft.ageRestriction.trim() || draft.accessibilityNotes.trim(),
+        draft.durationMinutes || draft.ageRestriction.trim(),
       ),
       step: 'details',
-      optional: true,
-    },
-    {
-      label: 'Search and share copy',
-      done: Boolean(draft.seoTitle.trim() || draft.seoDescription.trim()),
-      step: 'seo',
       optional: true,
     },
   ];

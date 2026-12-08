@@ -18,10 +18,17 @@ import { TagMatrix } from './tag-matrix';
 const MAX_HIGHLIGHTS = 8;
 import { FaqBuilder } from './faq-builder';
 import { QuestionBuilder } from './question-builder';
-import { Section, StepHeader, TextArea, TextField } from './fields';
+import { Section, SelectField, StepHeader, TextField } from './fields';
+import { EVENT_LANGUAGES, isListedLanguage } from '@/lib/organizer/wizard/languages';
 
 /**
- * Duration, language, age policy, access notes and FAQs.
+ * Language, age policy, what is included, tags, policies and FAQs.
+ *
+ * ACCESSIBILITY IS NOT ASKED HERE ANY MORE (owner decision, 8 Dec). The
+ * column, the draft field and the patch mapping are untouched ON PURPOSE:
+ * `toPatchInput` sends the whole editable surface, so a field the mapper
+ * dropped would be BLANKED on every save, wiping notes already on live events.
+ * The control is hidden; the data round-trips and keeps showing publicly.
  *
  * ── EVERY FIELD HERE IS OPTIONAL, ON PURPOSE ──────────────────────────────
  *
@@ -74,18 +81,14 @@ export function DetailsStep({ draft, update, issues }: Props) {
           is, so it was a second place to state the same thing and a second
           place for the two to disagree. */}
       <Section title="Language">
-        <TextField
-          id="event-language"
-          label="Language"
-          hideLabel
+        <LanguageField
           value={draft.language}
           onChange={(language) => update({ language })}
-          max={LANGUAGE_MAX}
           error={errorFor(issues, 'language')}
         />
       </Section>
 
-      <Section title="Who can come, and how they get in">
+      <Section title="Who can come">
         <div className="flex flex-col gap-block">
           <div className="flex flex-col gap-1.5">
             <TextField
@@ -104,16 +107,6 @@ export function DetailsStep({ draft, update, issues }: Props) {
               onPick={(ageRestriction) => update({ ageRestriction })}
             />
           </div>
-
-          <TextArea
-            id="event-accessibility"
-            label="Accessibility"
-            value={draft.accessibilityNotes}
-            onChange={(accessibilityNotes) => update({ accessibilityNotes })}
-            placeholder="Step-free access, accessible toilets, assistance dogs welcome"
-            rows={4}
-            error={errorFor(issues, 'accessibilityNotes')}
-          />
         </div>
       </Section>
 
@@ -199,6 +192,61 @@ export function DetailsStep({ draft, update, issues }: Props) {
           onPending={(pendingQuestions) => update({ pendingQuestions })}
         />
       </Section>
+    </div>
+  );
+}
+
+/** The sentinel for "Other". Never stored: it opens the input, and what is
+ *  saved is whatever is typed there (same pattern as "More specifically"). */
+const OTHER_LANGUAGE = '__other_language__';
+
+/**
+ * Language, as a drop-down with a way out of the list.
+ *
+ * A value that is not on the list means custom mode on arrival, so reopening a
+ * draft shows the typed text rather than silently dropping it on the next save.
+ */
+function LanguageField({
+  value,
+  onChange,
+  error,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  error?: string;
+}) {
+  const [custom, setCustom] = React.useState(Boolean(value) && !isListedLanguage(value));
+  return (
+    <div className="flex flex-col gap-stack">
+      <SelectField
+        id="event-language"
+        label="Language"
+        value={custom ? OTHER_LANGUAGE : value}
+        onChange={(next) => {
+          if (next === OTHER_LANGUAGE) {
+            setCustom(true);
+            // Not cleared: a listed language they had stays as the starting text.
+            return;
+          }
+          setCustom(false);
+          onChange(next);
+        }}
+        options={[
+          ...EVENT_LANGUAGES.map((language) => ({ value: language, label: language })),
+          { value: OTHER_LANGUAGE, label: 'Other (type your own)' },
+        ]}
+        placeholder="Choose a language"
+        error={error}
+      />
+      {custom ? (
+        <TextField
+          id="event-language-custom"
+          label="Your own language"
+          value={isListedLanguage(value) ? '' : value}
+          onChange={onChange}
+          max={LANGUAGE_MAX}
+        />
+      ) : null}
     </div>
   );
 }

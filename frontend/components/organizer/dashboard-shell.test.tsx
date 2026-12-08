@@ -43,6 +43,15 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 
+// The two controls that need app-level providers (theme, query client) are
+// stubbed: each has its own tests, and this file's job is the bar rendering.
+vi.mock('@/components/shell/theme-toggle', () => ({
+  ThemeToggle: () => <button type="button" aria-label="Toggle theme" />,
+}));
+vi.mock('@/components/account/account-menu', () => ({
+  AccountMenu: () => <button type="button" aria-label="Account menu" />,
+}));
+
 import { TopBar } from './dashboard-shell';
 
 function renderBar() {
@@ -58,6 +67,18 @@ describe('organizer TopBar', () => {
 
     expect(screen.getByLabelText('Curatix dashboard')).toBeInTheDocument();
     expect(screen.getByLabelText('Notifications')).toBeInTheDocument();
+  });
+
+  it('carries the theme toggle and the customer-style profile panel', () => {
+    // Owner decision, 8 Dec: the toggle moved from the sidebar's bottom-left
+    // to the bar, and the avatar opens the same Profile panel the customer
+    // site uses (not a two-item menu).
+    useAttention.mockReturnValue({ items: [], isPending: false, isError: false });
+
+    renderBar();
+
+    expect(screen.getByLabelText('Toggle theme')).toBeInTheDocument();
+    expect(screen.getByLabelText('Account menu')).toBeInTheDocument();
   });
 
   it('carries the brand and NOT the controls that moved', () => {

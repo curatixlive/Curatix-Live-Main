@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Globe2,
   Megaphone,
+  UserRound,
   MessageSquare,
   QrCode,
   Receipt,
@@ -168,6 +169,12 @@ export const ORGANIZER_SECTIONS: OrganizerSection[] = [
     label: 'Support',
     icon: MessageSquare,
     hint: 'Questions customers asked about your events',
+  },
+  {
+    href: '/dashboard/profile',
+    label: 'Profile',
+    icon: UserRound,
+    hint: 'Your name, phone, photo and other personal details',
   },
   {
     href: '/dashboard/activity',

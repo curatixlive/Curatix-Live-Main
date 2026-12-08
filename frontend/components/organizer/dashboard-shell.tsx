@@ -4,8 +4,8 @@ import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchCoHostedEvents } from '@/lib/api/event-access-admin';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Loader2, LogOut, Ticket } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { ThemeToggle } from '@/components/shell/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth/auth-provider';
@@ -20,6 +20,7 @@ import { BrandLockup, BrandMark } from '@/components/shell/brand-mark';
 import { SceneWelcome } from '@/components/illustrations/onboarding-scenes';
 import { SpotListing } from '@/components/illustrations/spots';
 import { cn } from '@/lib/utils/cn';
+import { AccountMenu } from '@/components/account/account-menu';
 import { NotificationBell } from './notification-bell';
 import { OrganizerPalette } from './command-palette';
 import { LeaveDashboardGuard } from './leave-dashboard-guard';
@@ -271,10 +272,9 @@ function Sidebar({
           <div
             className={cn(
               'flex items-center gap-1',
-              collapsed ? 'lg:flex-col' : 'justify-between px-1',
+              collapsed ? 'lg:flex-col' : 'justify-end px-1',
             )}
           >
-            <ThemeToggle />
             <Button
               variant="ghost"
               size="icon"
@@ -350,66 +350,19 @@ export function TopBar() {
           and it is stated here rather than discovered: the phone's answer is
           the sections grid on the dashboard landing plus the deck's own search
           field, both of which are reachable from the bottom bar. */}
+      {/* The theme toggle lives in the bar (owner decision, 8 Dec), beside the
+          bell, so it is reachable at every width. It used to sit bottom-left of
+          the sidebar, which a phone does not have. */}
+      <ThemeToggle />
       <NotificationBell />
 
-      <AccountButton />
+      {/* The SAME profile panel the customer site opens: the account, bookings,
+          the Account scope switcher, support and sign-out. This used to be a
+          small menu that only offered "Attendee site" and "Sign out". */}
+      <AccountMenu variant="avatar" />
     </header>
   );
 }
-
-function AccountButton() {
-  const { user, signOut } = useAuth();
-  const router = useRouter();
-  const initials = (user?.full_name || user?.email || '?')
-    .split(/[\s@.]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase();
-
-  return (
-    <div className="group relative shrink-0">
-      {/* A quiet neutral medallion. The brand gradient that used to fill this
-          made the account button the highest-contrast object in the bar —
-          louder than the one action the bar is actually for. */}
-      <button
-        type="button"
-        aria-label="Account"
-        className="inline-flex h-control w-control items-center justify-center rounded-full bg-secondary text-caption font-semibold text-secondary-foreground transition-colors duration-fast hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:h-control-sm lg:w-control-sm"
-      >
-        {initials}
-      </button>
-      <div className="invisible absolute right-0 top-full z-dropdown mt-2 w-56 rounded-xl border border-border bg-elevated p-2 opacity-0 shadow-lg transition-opacity duration-fast group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
-        <div className="border-b border-border px-2.5 pb-2 pt-1">
-          <p className="truncate text-body-sm font-medium">{user?.full_name || 'Your account'}</p>
-          <p className="truncate text-caption text-muted-foreground">{user?.email}</p>
-        </div>
-        <Link href="/" className={cn(menuRowClass, 'mt-1')}>
-          <Ticket className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          Attendee site
-        </Link>
-        <button
-          type="button"
-          onClick={() => void signOut().then(() => router.push('/'))}
-          className={menuRowClass}
-        >
-          <LogOut className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          Sign out
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// `min-h-control` (44px) rather than padding alone — the same row shape the
-// attendee site's account menu uses, so the one control an organizer touches on
-// both products behaves identically.
-const menuRowClass = cn(
-  'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-body-sm',
-  'min-h-control transition-colors duration-fast hover:bg-muted',
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-);
 
 function SignedOut() {
   return (

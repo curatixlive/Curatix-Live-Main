@@ -59,8 +59,11 @@ export const PHASES: readonly Phase[] = [
     label: 'Event Basics',
     short: 'Basics',
     title: 'Event basics',
-    hint: 'What the event is called, what it is, and how it appears in search.',
-    members: ['basics', 'seo'],
+    // 'seo' is deliberately not a member (owner decision, 8 Dec): the Search
+    // appearance form is hidden. The step id, its caps and the draft/patch
+    // fields stay, so saved search copy round-trips instead of being blanked.
+    hint: 'What the event is called and what it is.',
+    members: ['basics'],
   },
   {
     id: 'audience',
