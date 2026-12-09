@@ -57,6 +57,8 @@ export function DayPicker({
   yearRange,
   placeholder = 'Pick a date',
   id,
+  invalid,
+  describedBy,
   className,
 }: {
   value: string | null;
@@ -66,6 +68,8 @@ export function DayPicker({
   yearRange?: { from: number; to: number };
   placeholder?: string;
   id?: string;
+  invalid?: boolean;
+  describedBy?: string;
   className?: string;
 }) {
   const today = istToday();
@@ -142,10 +146,13 @@ export function DayPicker({
         <button
           id={id}
           type="button"
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
           className={cn(
             'flex h-12 w-full items-center justify-between gap-2 rounded-xl border border-border bg-background px-4 text-left text-body-sm',
             'transition-colors duration-fast hover:border-border-strong',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            invalid && 'border-destructive bg-destructive/[0.03] focus-visible:ring-destructive',
             className,
           )}
         >

@@ -68,12 +68,13 @@ describe('organizer TopBar', () => {
     expect(screen.getByLabelText('Notifications')).toBeInTheDocument();
   });
 
-  it('carries the title, the search, the bell and the account menu', () => {
+  it('carries the title, the search, the bell and the account menu without header hamburgers', () => {
     useAttention.mockReturnValue({ items: [], isPending: false, isError: false });
 
     renderBar();
 
-    expect(screen.getByLabelText('Toggle sidebar')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Toggle sidebar')).toBeNull();
+    expect(screen.queryByLabelText('Open menu')).toBeNull();
     expect(screen.getAllByLabelText('Search events, bookings and customers').length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Account menu')).toBeInTheDocument();
     // The breadcrumb trail stays gone: the title is the one statement of where

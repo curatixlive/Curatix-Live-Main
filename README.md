@@ -221,7 +221,23 @@ backend/
                      event (recompute under lock, retry + dead-letter)
 frontend/            placeholder, see frontend/README.md
 ```
-#   E V N T _ N _ E X P E R I E N C E -  
- 
-#   C U R A T I X  
- 
+# EVNT_N_EXPERIENCE-
+
+# CURATIX
+---
+## Version 1 — Summary of Changes (Organizer Portal)
+
+### Organizer Dashboard & All Events
+- Streamlined the Organizer Dashboard home view and fixed sidebar active-item highlighting on refresh ([dashboard-home.tsx](frontend/components/organizer/dashboard-home.tsx), [dashboard-shell.tsx](frontend/components/organizer/dashboard-shell.tsx)).
+- Updated the All Events table and card views with expandable/collapsible event cards, sticky headers and sticky `Event` / `Status` / `Date` columns, checkbox spacing fixes, Select All + accessible bulk actions, and responsive table height sizing ([events-table.tsx](frontend/components/organizer/events-table.tsx), [data-table.tsx](frontend/components/organizer/data-table.tsx), [events-filter-bar.tsx](frontend/components/organizer/events-filter-bar.tsx), [manage-events.tsx](frontend/components/organizer/manage-events.tsx)).
+
+### Create Event Flow & Wizard
+- **Basics & Navigation:** Removed the `"More specifically"` category sub-section (`EventTypeField`) and custom `"Your own category"` option; blocked invalid step progression with error highlighting and top-positioned mobile validation feedback; scrolled/focused to the first input on step change; prevented non-requested drafts from loading during new event creation ([steps.tsx](frontend/components/organizer/wizard/steps.tsx), [event-wizard.tsx](frontend/components/organizer/wizard/event-wizard.tsx), [use-wizard.ts](frontend/lib/organizer/wizard/use-wizard.ts)).
+- **Details — Language Combobox:** Replaced plain text input with a searchable dropdown covering 28 Indian languages plus English ([language-combobox.tsx](frontend/components/ui/language-combobox.tsx), [details-step.tsx](frontend/components/organizer/wizard/details-step.tsx)).
+- **Schedule & Sessions:** Implemented full **One day** vs **Several days** (`Every day`, `Weekdays`, `Weekends`, `Select specific dates`) and **Single session** vs **Multiple sessions** workflows with repeat/customise modes, conflict confirmation, independent per-date schedule cards, and a click-to-open Calendar Popup (`#schedule-date-trigger`) ([schedule-calendar.tsx](frontend/components/organizer/wizard/schedule-calendar.tsx), [schedule-sessions.tsx](frontend/components/organizer/wizard/schedule-sessions.tsx), [schedule-panel.tsx](frontend/components/organizer/wizard/schedule-panel.tsx), [schedule.ts](frontend/lib/organizer/wizard/schedule.ts), [backend/apps/events](backend/apps/events/models.py)).
+- **Venue — City-First Flow:** Reordered Venue selection so **City** comes first, **Venue** search stays disabled until a city is selected and filters suggestions by city, venue picks auto-populate address/state/PIN code, and changing City clears prior venue/address values ([steps.tsx](frontend/components/organizer/wizard/steps.tsx), [venue-autocomplete.tsx](frontend/components/maps/venue-autocomplete.tsx), [maps.ts](frontend/lib/api/maps.ts), [backend/apps/maps/api.py](backend/apps/maps/api.py)).
+- **Tickets Creation & Access:** Opened ticket configuration directly without the empty `"No tickets yet"` gate, removed the `"Original design"` badge, implemented conditional **Ticket Access** rendering (auto-associated `Select date` for One-day + Single-session events vs `All event dates` / `Selected dates` / `Selected sessions`), dynamic **Buyer Access Summary**, multi-option **Group Pass** capacity and gross potential logic, sale date windows, min/max per-order limits, and shared inventory/checkout validation ([ticket-builder.tsx](frontend/components/organizer/wizard/ticket-builder.tsx), [tickets.ts](frontend/lib/organizer/wizard/tickets.ts), [backend/apps/ticketing](backend/apps/ticketing/services.py), [backend/apps/booking](backend/apps/booking/services.py)).
+- **Coupons, Placeholders & Preview:** Restored the `bg-surface` card surface layer in [coupons-step.tsx](frontend/components/organizer/wizard/coupons-step.tsx), applied subtle placeholder contrast across `[data-wizard-root]` inputs/textareas in [globals.css](frontend/styles/globals.css) without dimming entered text, and fixed Event Preview ([preview-event.ts](frontend/lib/organizer/wizard/preview-event.ts), [preview/page.tsx](frontend/app/(organizer)/dashboard/events/preview/page.tsx)).
+
+### Mobile Responsiveness
+- Audited and fixed horizontal overflow, stacked form grids, sticky bottom action bar spacing (`safe-area-inset-bottom`), modals/drawers/popovers, and mobile navigation across organizer screens from `320px` to desktop viewports ([action-bar.tsx](frontend/components/organizer/wizard/action-bar.tsx), [mobile-menu.tsx](frontend/components/organizer/mobile-menu.tsx), [globals.css](frontend/styles/globals.css)).

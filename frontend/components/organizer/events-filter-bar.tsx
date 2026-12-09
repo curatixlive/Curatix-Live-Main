@@ -94,12 +94,12 @@ export function EventsFilterBar({
           // In the page flow on a phone: pinned there, the glass bar slid over
           // the first card and hid its title and status. From `lg` there is
           // room for it to pin under the header without covering a card.
-          'glass relative z-[999] border-b lg:sticky lg:top-[4.5rem] lg:rounded-t-xl',
+          'glass relative z-[999] min-w-0 max-w-full overflow-hidden rounded-2xl border lg:sticky lg:top-[4.5rem] lg:overflow-visible lg:rounded-b-none lg:rounded-t-xl lg:border-x-0 lg:border-t-0 lg:border-b',
         )}
       >
         <div
           className={cn(
-            'flex touch-manipulation items-center gap-2 overflow-x-auto px-0 py-2.5 lg:px-card',
+            'flex touch-manipulation items-center gap-2 overflow-x-auto px-3 py-2.5 lg:px-card',
             '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
           )}
         >
@@ -150,7 +150,7 @@ export function EventsFilterBar({
           ))}
 
           {trailing ? (
-            <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">{trailing}</div>
+            <div className="ml-auto hidden shrink-0 items-center gap-2 pl-2 lg:flex">{trailing}</div>
           ) : null}
         </div>
       </div>

@@ -115,6 +115,7 @@ export const fetchMapsConfig = () => api.get<MapsConfig>('/maps/config', { auth:
  */
 export const fetchVenueSuggestions = (params: {
   q: string;
+  city?: string;
   session_token?: string;
   country?: string;
 }) => api.get<{ data: PlaceSuggestion[] }>(`/maps/venues/autocomplete${query(params)}`);

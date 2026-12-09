@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   BarChart3,
   CalendarDays,
+  ChevronDown,
   CopyPlus,
   MapPin,
   Pencil,
@@ -85,9 +86,9 @@ export function EventDeck({
         {hasMore ? ' loaded so far' : ''}
       </p>
 
-      <ul className="grid gap-stack xl:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-stack xl:grid-cols-2 xl:items-start">
         {rows.map((row) => (
-          <li key={row.id}>
+          <li key={row.id} className="min-w-0">
             <DeckCard
               row={row}
               chosen={isSelected(row.id)}
@@ -114,6 +115,8 @@ function DeckCard({
   onToggle: () => void;
   onOpen: () => void;
 }) {
+  const [expanded, setExpanded] = React.useState(false);
+  const detailsId = React.useId();
   const sellThrough = row.capacity > 0 ? row.sold / row.capacity : null;
   const remaining = Math.max(0, row.capacity - row.sold);
   const soldOut = sellThrough !== null && row.sold >= row.capacity;
@@ -121,12 +124,24 @@ function DeckCard({
   return (
     <article
       className={cn(
-        'glass-card flex h-full flex-col gap-stack rounded-2xl border p-card shadow-sm',
+        'glass-card flex min-w-0 flex-col gap-stack rounded-2xl border p-3 shadow-sm sm:p-card',
         'transition-shadow duration-fast motion-reduce:transition-none',
         chosen && 'ring-2 ring-nav-active',
       )}
     >
       <div className="flex items-start gap-stack">
+        {/* Desktop only — kept beside the poster rather than overlaid so artwork
+            and "No cover" stay unobstructed. */}
+        <label className="hidden cursor-pointer items-center self-center rounded-md p-1 lg:inline-flex">
+          <input
+            type="checkbox"
+            checked={chosen}
+            onChange={onToggle}
+            aria-label={`Select ${row.title}`}
+            className="size-4 cursor-pointer accent-primary"
+          />
+        </label>
+
         <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-muted">
           <Poster
             url={row.poster_url}
@@ -137,24 +152,13 @@ function DeckCard({
               </span>
             }
           />
-
-          {/* Desktop only — see the note on the module. */}
-          <label className="glass-media absolute left-1 top-1 hidden cursor-pointer items-center rounded-md border p-1 lg:inline-flex">
-            <input
-              type="checkbox"
-              checked={chosen}
-              onChange={onToggle}
-              aria-label={`Select ${row.title}`}
-              className="size-4 cursor-pointer accent-primary"
-            />
-          </label>
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <button
             type="button"
             onClick={onOpen}
-            className="rounded-sm text-left text-body-sm font-semibold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-w-0 rounded-sm text-left text-body-sm font-semibold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="line-clamp-2">{row.title}</span>
           </button>
@@ -178,6 +182,25 @@ function DeckCard({
             control would either refuse or orphan real money. */}
         <div className="flex shrink-0 items-center gap-0.5">
           <IconLink icon={Pencil} label="Edit" href={`/dashboard/events/${row.id}/edit`} />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setExpanded((current) => !current)}
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            aria-label={expanded ? `Collapse ${row.title}` : `Expand ${row.title}`}
+            title={expanded ? 'Collapse' : 'Expand'}
+            className="size-8 rounded-full"
+          >
+            <ChevronDown
+              className={cn(
+                'size-4 transition-transform duration-fast motion-reduce:transition-none',
+                expanded && 'rotate-180',
+              )}
+              aria-hidden
+            />
+          </Button>
         </div>
       </div>
 
@@ -203,32 +226,36 @@ function DeckCard({
         </span>
       </p>
 
-      {/* The meter drops a step on the surface ladder rather than drawing a
-          second border: a card inside a card with the same treatment reads as
-          a rendering fault. */}
-      {sellThrough === null ? (
-        <p className="rounded-xl bg-sunken p-stack text-caption text-muted-foreground">
-          No ticket types yet — add one and sales appear here.
-        </p>
-      ) : (
-        <div className="flex flex-col gap-2 rounded-xl bg-sunken p-stack">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="inline-flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
-              <Ticket className="size-3.5 shrink-0" aria-hidden />
-              <span className="truncate tabular-nums">
-                {row.sold} / {row.capacity}
-                {soldOut ? ' · Sold out' : ` · ${remaining} left`}
-              </span>
-            </span>
-            <span className="shrink-0 text-body font-semibold tabular-nums text-foreground">
-              {formatMoney(row.revenue_minor)}
-            </span>
-          </div>
-          <ProgressBar value={sellThrough} aria-label={`${row.sold} of ${row.capacity} sold`} />
-        </div>
-      )}
+      {expanded ? (
+        <div id={detailsId} className="flex flex-col gap-stack">
+          {/* The meter drops a step on the surface ladder rather than drawing a
+              second border: a card inside a card with the same treatment reads as
+              a rendering fault. */}
+          {sellThrough === null ? (
+            <p className="rounded-xl bg-sunken p-stack text-caption text-muted-foreground">
+              No ticket types yet — add one and sales appear here.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2 rounded-xl bg-sunken p-stack">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
+                  <Ticket className="size-3.5 shrink-0" aria-hidden />
+                  <span className="truncate tabular-nums">
+                    {row.sold} / {row.capacity}
+                    {soldOut ? ' · Sold out' : ` · ${remaining} left`}
+                  </span>
+                </span>
+                <span className="shrink-0 text-body font-semibold tabular-nums text-foreground">
+                  {formatMoney(row.revenue_minor)}
+                </span>
+              </div>
+              <ProgressBar value={sellThrough} aria-label={`${row.sold} of ${row.capacity} sold`} />
+            </div>
+          )}
 
-      <ActionRow row={row} />
+          <ActionRow row={row} />
+        </div>
+      ) : null}
     </article>
   );
 }

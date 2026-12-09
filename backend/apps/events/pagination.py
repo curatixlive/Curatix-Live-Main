@@ -15,5 +15,5 @@ class EventCursorPagination(CursorPagination):
 
 
 class OrganizerEventCursorPagination(CursorPagination):
-    # Organizer dashboard: newest-created first, matching (organization, created_at).
-    ordering = "-created_at"
+    # Organizer dashboard: newest-created first, matching EventRepository.list_by_owner.
+    ordering = ("-created_at", "id")

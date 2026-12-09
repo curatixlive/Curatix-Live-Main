@@ -138,12 +138,14 @@ export function MediaStep({
   onPoster,
   posterFile,
   save,
+  missingPosterError,
 }: {
   draft: Draft;
   onPoster: (file: File | null) => void;
   posterFile: File | null;
   /** The save engine's health, for the gallery panel's honest closing line. */
   save?: DraftSave;
+  missingPosterError?: string;
 }) {
   const eventId = draft.eventId;
   const client = useQueryClient();
@@ -418,13 +420,15 @@ export function MediaStep({
           nine photos still has no card image. */}
       <Section
         title="Cover image"
-        /* "Required" rather than "Not set". The publish gate refuses without
-           one (`publish_checks._require_poster`), and a section summary that
-           reads like a preference is how somebody skips it and meets the
-           refusal eight steps later. */
         count={draft.posterUrl ? 'Set' : 'Required'}
+        invalid={Boolean(missingPosterError)}
       >
-        <CoverUploader draft={draft} onPoster={onPoster} posterFile={posterFile} />
+        <CoverUploader
+          draft={draft}
+          onPoster={onPoster}
+          posterFile={posterFile}
+          missingPosterError={missingPosterError}
+        />
       </Section>
 
       {/* ── ONE ZONE PER SLOT, INSTEAD OF ONE DROPZONE AND A DROPDOWN ─────
@@ -842,10 +846,12 @@ function CoverUploader({
   draft,
   onPoster,
   posterFile,
+  missingPosterError,
 }: {
   draft: Draft;
   onPoster: (file: File | null) => void;
   posterFile: File | null;
+  missingPosterError?: string;
 }) {
   const [over, setOver] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
@@ -869,6 +875,7 @@ function CoverUploader({
   return (
     <div className="flex flex-col gap-stack">
       <div
+        data-invalid={!draft.posterUrl && missingPosterError ? 'true' : undefined}
         onDragOver={(event) => {
           event.preventDefault();
           setOver(true);
@@ -882,7 +889,11 @@ function CoverUploader({
         className={cn(
           'flex flex-col items-center gap-stack rounded-xl border-2 border-dashed p-card-lg text-center',
           'transition-colors duration-fast motion-reduce:transition-none',
-          over ? 'border-primary bg-primary/5' : 'border-border bg-sunken',
+          !draft.posterUrl && missingPosterError
+            ? 'border-destructive bg-destructive/[0.03]'
+            : over
+              ? 'border-primary bg-primary/5'
+              : 'border-border bg-sunken',
         )}
       >
         {draft.posterUrl ? (
@@ -955,9 +966,9 @@ function CoverUploader({
         />
       </div>
 
-      {problem ? (
-        <p role="alert" className="text-caption text-muted-foreground">
-          {problem}
+      {problem || missingPosterError ? (
+        <p role="alert" className="text-caption font-medium text-destructive">
+          {problem ?? missingPosterError}
         </p>
       ) : null}
     </div>

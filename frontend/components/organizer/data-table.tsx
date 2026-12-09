@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowDown,
   ArrowUp,
@@ -437,29 +438,48 @@ export function ExportButton<Row>({
 export function BulkBar({
   count,
   onClear,
+  allSelected = false,
+  onToggleAll,
   children,
 }: {
   count: number;
   onClear: () => void;
+  allSelected?: boolean;
+  onToggleAll?: () => void;
   children: React.ReactNode;
 }) {
-  if (count === 0) return null;
-  return (
+  if (count === 0 || typeof document === 'undefined') return null;
+  return createPortal(
     <div
       role="region"
       aria-label={`${count} selected`}
       className={cn(
+        // Portaled to document.body so ancestor backdrop-filter / transforms
+        // cannot trap `position: fixed` at the bottom of a long table card.
         // NOT a bare `bottom-4`: below `lg` the organizer's bottom
         // navigation occupies exactly that corner.
-        'fixed inset-x-0 z-sticky mx-auto flex w-[calc(100%-2rem)] max-w-2xl items-center gap-3',
+        'fixed inset-x-0 z-sticky mx-auto flex w-[calc(100%-2rem)] max-w-3xl flex-wrap items-center gap-3',
         ORGANIZER_NAV_OFFSET,
         'rounded-xl border border-border bg-elevated px-card py-2 shadow-lg',
         'animate-in fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none',
       )}
     >
-      <span aria-live="polite" className="text-body-sm font-medium tabular-nums">
-        {count} selected
-      </span>
+      <div className="flex items-center gap-2">
+        <span aria-live="polite" className="text-body-sm font-medium tabular-nums">
+          {count} selected
+        </span>
+        {onToggleAll ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onToggleAll}
+            className="h-auto px-2 py-1 text-caption font-medium text-primary hover:bg-muted"
+          >
+            {allSelected ? 'Deselect all' : 'Select all'}
+          </Button>
+        ) : null}
+      </div>
       <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
       <Button
         variant="ghost"
@@ -470,15 +490,24 @@ export function BulkBar({
       >
         <X className="size-4" aria-hidden />
       </Button>
-    </div>
+    </div>,
+    document.body,
   );
 }
+
+const CHECKBOX_COL_WIDTH = 44;
+const MIN_STICKY_TABLE_HEIGHT = 240;
+const BASE_BOTTOM_RESERVE = 24;
+const BULK_BAR_RESERVE = 64;
+const FOOTER_RESERVE = 56;
 
 export function DataGrid<Row>({
   table,
   caption,
   onOpen,
   selectable = true,
+  stickyHeader = false,
+  hasFooter = false,
   loading,
   className,
 }: {
@@ -487,10 +516,52 @@ export function DataGrid<Row>({
   caption: string;
   onOpen?: (row: Row, index: number) => void;
   selectable?: boolean;
+  /** Pin the header row to the top of a bounded vertical scroll container. */
+  stickyHeader?: boolean;
+  /** Reserve space below the table when a pagination footer is mounted. */
+  hasFooter?: boolean;
   loading?: boolean;
   className?: string;
 }) {
   const bodyRef = React.useRef<HTMLTableSectionElement>(null);
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+  const [maxHeight, setMaxHeight] = React.useState<number | null>(null);
+  const hasSelection = selectable && table.selected.size > 0;
+
+  // Measure the table's vertical offset and reserve space for active UI below
+  // (selection BulkBar, Load-more footer, page padding) so the table fills the
+  // available viewport cleanly across every state (banners, chips, selection).
+  React.useLayoutEffect(() => {
+    if (!stickyHeader) {
+      setMaxHeight(null);
+      return;
+    }
+    const update = () => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      // When the table sits above the fold (`rect.top >= 0`), use its live
+      // viewport position; if the page has scrolled slightly, anchor to its
+      // document top so `maxHeight` doesn't jump wildly.
+      const top = Math.max(72, rect.top + window.scrollY);
+      const reserve =
+        BASE_BOTTOM_RESERVE +
+        (hasSelection ? BULK_BAR_RESERVE : 0) +
+        (hasFooter ? FOOTER_RESERVE : 0);
+      const next = Math.max(MIN_STICKY_TABLE_HEIGHT, Math.floor(window.innerHeight - top - reserve));
+      setMaxHeight((prev) => (prev === next ? prev : next));
+    };
+
+    update();
+    window.addEventListener('resize', update);
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    if (observer && document.body) observer.observe(document.body);
+    return () => {
+      window.removeEventListener('resize', update);
+      observer?.disconnect();
+    };
+  }, [stickyHeader, hasSelection, hasFooter, table.rows.length]);
 
   const move = (delta: number) => {
     const next = Math.max(0, Math.min(table.rows.length - 1, table.cursor + delta));
@@ -500,6 +571,20 @@ export function DataGrid<Row>({
   };
 
   const cellClass = table.density === 'compact' ? 'py-1.5' : 'py-2.5';
+
+  // Compute cumulative left offsets for pinned columns (including the leading
+  // selection checkbox when pinned columns are present) so horizontal sticky
+  // cells stay aligned as columns are pinned or resized.
+  const hasPinned = table.columns.some((column) => table.isPinned(column.key));
+  let cursorLeft = selectable && hasPinned ? CHECKBOX_COL_WIDTH : 0;
+  const pinnedLeft = new Map<string, number>();
+  let lastPinnedKey: string | null = null;
+  for (const column of table.columns) {
+    if (!table.isPinned(column.key)) continue;
+    pinnedLeft.set(column.key, cursorLeft);
+    cursorLeft += table.widthFor(column);
+    lastPinnedKey = column.key;
+  }
 
   return (
     // Only the TABLE scrolls sideways. The page never does — a body that
@@ -611,7 +696,17 @@ export function DataGrid<Row>({
         ) : null}
       </ul>
 
-      <div className={cn('hidden w-full overflow-x-auto rounded-b-xl sm:block', className)}>
+      <div
+        ref={scrollRef}
+        style={stickyHeader && maxHeight !== null ? { maxHeight: `${maxHeight}px` } : undefined}
+        className={cn(
+          'hidden w-full rounded-b-xl sm:block',
+          stickyHeader
+            ? cn('overflow-auto', maxHeight === null && 'max-h-[calc(100dvh-13rem)]')
+            : 'overflow-x-auto',
+          className,
+        )}
+      >
         {/* `border-separate border-spacing-0`, NOT `border-collapse`.
 
           The third and last reason the sticky header never worked: Chrome
@@ -633,7 +728,7 @@ export function DataGrid<Row>({
             {table.sort ? '. Sorted within the rows loaded so far, not across the whole list.' : ''}
           </caption>
           <colgroup>
-            {selectable ? <col style={{ width: '2.75rem' }} /> : null}
+            {selectable ? <col style={{ width: `${CHECKBOX_COL_WIDTH}px` }} /> : null}
             {table.columns.map((column) => (
               <col key={column.key} style={{ width: `${table.widthFor(column)}px` }} />
             ))}
@@ -642,7 +737,16 @@ export function DataGrid<Row>({
           <thead>
             <tr>
               {selectable ? (
-                <th scope="col" className={headCellClass}>
+                <th
+                  scope="col"
+                  style={hasPinned ? { left: 0 } : undefined}
+                  className={cn(
+                    headCellClass,
+                    stickyHeader || hasPinned ? 'sticky' : 'relative',
+                    stickyHeader && 'top-0',
+                    stickyHeader && hasPinned ? 'z-30' : stickyHeader || hasPinned ? 'z-20' : null,
+                  )}
+                >
                   <input
                     type="checkbox"
                     checked={table.allSelected}
@@ -659,7 +763,14 @@ export function DataGrid<Row>({
               ) : null}
 
               {table.columns.map((column) => (
-                <HeadCell key={column.key} column={column} table={table} />
+                <HeadCell
+                  key={column.key}
+                  column={column}
+                  table={table}
+                  stickyHeader={stickyHeader}
+                  leftOffset={pinnedLeft.get(column.key)}
+                  isLastPinned={column.key === lastPinnedKey}
+                />
               ))}
             </tr>
           </thead>
@@ -705,7 +816,7 @@ export function DataGrid<Row>({
                   }}
                   onClick={() => onOpen?.(row, index)}
                   className={cn(
-                    'transition-colors duration-fast motion-reduce:transition-none',
+                    'group/row transition-colors duration-fast motion-reduce:transition-none',
                     // A selected row wears the warm `--nav-active` pill colour —
                     // the same token the sidebar's current page uses. Selection
                     // and "you are here" are the same idea, and butter is the one
@@ -716,7 +827,20 @@ export function DataGrid<Row>({
                   )}
                 >
                   {selectable ? (
-                    <td className={cn('border-t border-border px-3 align-middle', cellClass)}>
+                    <td
+                      style={hasPinned ? { left: 0 } : undefined}
+                      className={cn(
+                        'border-t border-border px-3 align-middle',
+                        cellClass,
+                        hasPinned &&
+                          cn(
+                            'sticky z-10',
+                            chosen
+                              ? 'bg-nav-active group-hover/row:bg-nav-active-hover'
+                              : 'bg-background group-hover/row:bg-muted',
+                          ),
+                      )}
+                    >
                       <input
                         type="checkbox"
                         checked={chosen}
@@ -730,19 +854,31 @@ export function DataGrid<Row>({
                     </td>
                   ) : null}
 
-                  {table.columns.map((column) => (
-                    <td
-                      key={column.key}
-                      className={cn(
-                        'truncate border-t border-border px-3 align-middle',
-                        cellClass,
-                        column.numeric && 'text-right tabular-nums',
-                        table.isPinned(column.key) && 'border-l border-l-border',
-                      )}
-                    >
-                      {column.render(row)}
-                    </td>
-                  ))}
+                  {table.columns.map((column) => {
+                    const leftOffset = pinnedLeft.get(column.key);
+                    const pinned = leftOffset !== undefined;
+                    return (
+                      <td
+                        key={column.key}
+                        style={pinned ? { left: `${leftOffset}px` } : undefined}
+                        className={cn(
+                          'truncate border-t border-border px-3 align-middle',
+                          cellClass,
+                          column.numeric && 'text-right tabular-nums',
+                          pinned &&
+                            cn(
+                              'sticky z-10 border-l border-l-border',
+                              chosen
+                                ? 'bg-nav-active group-hover/row:bg-nav-active-hover'
+                                : 'bg-background group-hover/row:bg-muted',
+                            ),
+                          column.key === lastPinnedKey && 'border-r border-r-border-strong',
+                        )}
+                      >
+                        {column.render(row)}
+                      </td>
+                    );
+                  })}
                 </tr>
               );
             })}
@@ -797,35 +933,40 @@ export function DataGrid<Row>({
 const headCellClass =
   'border-b border-border bg-sunken px-3 py-2 text-left text-caption font-medium uppercase tracking-wide text-muted-foreground';
 
-function HeadCell<Row>({ column, table }: { column: ColumnDef<Row>; table: DataTable<Row> }) {
+function HeadCell<Row>({
+  column,
+  table,
+  stickyHeader,
+  leftOffset,
+  isLastPinned,
+}: {
+  column: ColumnDef<Row>;
+  table: DataTable<Row>;
+  stickyHeader: boolean;
+  leftOffset?: number;
+  isLastPinned: boolean;
+}) {
   const rule = table.sortFor(column.key);
   const rank = table.sortRank(column.key);
   const sortable = Boolean(column.sortValue);
-  const pinned = table.isPinned(column.key);
+  const pinned = leftOffset !== undefined;
 
   return (
     <th
       scope="col"
       aria-sort={rule ? (rule.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
+      style={pinned ? { left: `${leftOffset}px` } : undefined}
       className={cn(
         headCellClass,
-        // NO `relative` HERE, and that is the whole fix for the sticky header.
-        //
-        // `cn` is tailwind-merge: `relative` and the `sticky` in
-        // `headCellClass` are both `position` utilities, so the last one wins
-        // — and this one was last. The header has never actually stuck, in
-        // either shell, since the resize grip was added. It looked like a
-        // z-index or offset problem and was neither.
-        //
-        // `relative` was only ever here to anchor the absolutely-positioned
-        // pin and resize controls below, and `position: sticky` establishes a
-        // containing block for them exactly as `relative` does. It was
-        // redundant as well as harmful.
+        stickyHeader || pinned ? 'sticky' : 'relative',
+        stickyHeader && 'top-0',
+        stickyHeader && pinned ? 'z-30' : stickyHeader || pinned ? 'z-20' : null,
         'group/head',
         column.numeric && 'text-right',
         // A pinned column keeps a left rule so the boundary is visible even
         // when the table is scrolled sideways past it.
         pinned && 'border-l border-l-border',
+        isLastPinned && 'border-r border-r-border-strong',
       )}
     >
       {sortable ? (

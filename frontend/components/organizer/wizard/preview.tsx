@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Eye } from 'lucide-react';
 import { EventPageBody } from '@/components/event/event-page-body';
+import type { EventContent } from '@/lib/api/event-content';
 import { draftToPreview } from '@/lib/organizer/wizard/preview-event';
 import type { Draft } from '@/lib/organizer/wizard/model';
 
@@ -49,9 +50,11 @@ const PREVIEW_WIDTH = 1180;
 export function LivePreview({
   draft,
   organizationName,
+  content: extraContent,
 }: {
   draft: Draft;
   organizationName: string;
+  content?: Partial<EventContent>;
 }) {
   /**
    * `now` is pinned per render pass rather than read on every call inside the
@@ -60,8 +63,8 @@ export function LivePreview({
    * preview, and never mid-paint.
    */
   const { event, tiers, content } = React.useMemo(
-    () => draftToPreview(draft, organizationName),
-    [draft, organizationName],
+    () => draftToPreview(draft, organizationName, Date.now(), extraContent),
+    [draft, organizationName, extraContent],
   );
 
   const frame = React.useRef<HTMLDivElement>(null);

@@ -7,7 +7,16 @@ import { addFaq, fetchEventContent, removeFaq, type EventFaq } from '@/lib/api/e
 import type { PendingFaq } from '@/lib/organizer/wizard/model';
 import { ApiError } from '@/lib/api/errors';
 import { EmptyState, ErrorState, Skeleton } from '@/components/organizer/primitives';
-import { Button, Input, Textarea } from '@/components/ui';
+import {
+  Button,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
+} from '@/components/ui';
 
 /**
  * The FAQ builder.
@@ -79,9 +88,11 @@ export function FaqBuilder({
 }) {
   const client = useQueryClient();
   const [question, setQuestion] = React.useState('');
+  const [customQuestion, setCustomQuestion] = React.useState(false);
   const [answer, setAnswer] = React.useState('');
   const [failure, setFailure] = React.useState<string | null>(null);
   const questionRef = React.useRef<HTMLInputElement>(null);
+  const answerRef = React.useRef<HTMLTextAreaElement>(null);
 
   const content = useQuery({
     queryKey: ['event-content', eventId],
@@ -96,6 +107,7 @@ export function FaqBuilder({
     mutationFn: (input: Omit<EventFaq, 'id'>) => addFaq(eventId as string, input),
     onSuccess: () => {
       setQuestion('');
+      setCustomQuestion(false);
       setAnswer('');
       setFailure(null);
       void invalidate();
@@ -132,6 +144,7 @@ export function FaqBuilder({
         },
       ]);
       setQuestion('');
+      setCustomQuestion(false);
       setAnswer('');
       setFailure(null);
       questionRef.current?.focus();
@@ -199,38 +212,49 @@ export function FaqBuilder({
 
       <div className="flex flex-col gap-stack rounded-xl border border-border bg-sunken p-card">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="faq-question" className="text-body-sm font-medium">
+          <label htmlFor="faq-question-select" className="text-body-sm font-medium">
             Question
           </label>
-          <Input
-            id="faq-question"
-            ref={questionRef}
-            value={question}
-            maxLength={QUESTION_MAX}
-            onChange={(event) => setQuestion(event.target.value)}
-            placeholder="Is there parking at the venue?"
-          />
+          <Select
+            value={customQuestion ? '__custom__' : question || undefined}
+            onValueChange={(next) => {
+              if (next === '__custom__') {
+                setCustomQuestion(true);
+                if (SUGGESTED_QUESTIONS.includes(question)) setQuestion('');
+                window.requestAnimationFrame(() => questionRef.current?.focus());
+                return;
+              }
+              setCustomQuestion(false);
+              setQuestion(next);
+              window.requestAnimationFrame(() => answerRef.current?.focus());
+            }}
+          >
+            <SelectTrigger id="faq-question-select">
+              <SelectValue placeholder="Choose a common question or write your own" />
+            </SelectTrigger>
+            <SelectContent>
+              {SUGGESTED_QUESTIONS.filter(
+                (candidate) => !faqs.some((faq) => faq.question === candidate),
+              ).map((candidate) => (
+                <SelectItem key={candidate} value={candidate}>
+                  {candidate}
+                </SelectItem>
+              ))}
+              <SelectItem value="__custom__">+ Write your own question</SelectItem>
+            </SelectContent>
+          </Select>
+          {customQuestion ? (
+            <Input
+              id="faq-question"
+              aria-label="Custom FAQ question"
+              ref={questionRef}
+              value={question}
+              maxLength={QUESTION_MAX}
+              onChange={(event) => setQuestion(event.target.value)}
+              placeholder="Is there parking at the venue?"
+            />
+          ) : null}
         </div>
-
-        <ul className="flex flex-wrap gap-1.5">
-          {SUGGESTED_QUESTIONS.filter(
-            (candidate) => !faqs.some((faq) => faq.question === candidate),
-          ).map((candidate) => (
-            <li key={candidate}>
-              <button
-                type="button"
-                onClick={() => {
-                  setQuestion(candidate);
-                  questionRef.current?.focus();
-                }}
-                className="inline-flex h-control-sm items-center rounded-full border border-border bg-surface px-3 text-caption text-muted-foreground transition-colors duration-fast hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              >
-                <Plus className="mr-1 size-3" aria-hidden />
-                {candidate}
-              </button>
-            </li>
-          ))}
-        </ul>
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="faq-answer" className="text-body-sm font-medium">
@@ -238,6 +262,7 @@ export function FaqBuilder({
           </label>
           <Textarea
             id="faq-answer"
+            ref={answerRef}
             rows={3}
             value={answer}
             onChange={(event) => setAnswer(event.target.value)}

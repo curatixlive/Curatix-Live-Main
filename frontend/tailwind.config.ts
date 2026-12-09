@@ -189,6 +189,8 @@ const config: Config = {
         'gradient-brand': 'var(--gradient-brand)',
         'gradient-royal': 'var(--gradient-royal)',
         'gradient-sunset': 'var(--gradient-sunset)',
+        'organizer-chrome': 'var(--organizer-chrome-gradient)',
+        'organizer-backdrop': 'var(--organizer-backdrop-gradient)',
       },
       // Retuned down one rung — see the radius note in tokens.css. Cards
       // (`rounded-xl`) are now 16px and panels/modals (`rounded-2xl`) 20px,

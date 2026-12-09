@@ -40,10 +40,41 @@ import { cn } from '@/lib/utils/cn';
 export type VenueSelection = {
   venue: string;
   city: string;
+  address?: string;
+  state?: string;
+  postal_code?: string;
   place_id: string;
   latitude: number | null;
   longitude: number | null;
 };
+
+/** Extract state from Google formatted_address when available (e.g. "..., Bengaluru, Karnataka 560001, India"). */
+function extractStateFromAddress(
+  formattedAddress: string,
+  city: string,
+  postalCode: string,
+): string {
+  if (!formattedAddress) return '';
+  const parts = formattedAddress
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length < 2) return '';
+  const withoutCountry =
+    parts[parts.length - 1]?.toLowerCase() === 'india' ? parts.slice(0, -1) : parts;
+  const cityLower = city.trim().toLowerCase();
+  for (let i = withoutCountry.length - 1; i >= 0; i -= 1) {
+    let segment = withoutCountry[i];
+    if (postalCode) {
+      segment = segment.replace(postalCode, '').trim();
+    }
+    segment = segment.replace(/\b\d{5,6}\b/g, '').trim();
+    if (!segment) continue;
+    if (cityLower && segment.toLowerCase() === cityLower) continue;
+    return segment;
+  }
+  return '';
+}
 
 type Props = {
   value: string;
@@ -117,16 +148,20 @@ export function VenueAutocomplete({
     return () => window.clearTimeout(timer);
   }, [query]);
 
+  const cityTrimmed = city.trim();
+  const isDisabled = Boolean(disabled) || !cityTrimmed;
+
   const suggestions = useQuery({
-    queryKey: ['maps', 'autocomplete', debounced, country],
+    queryKey: ['maps', 'autocomplete', debounced, cityTrimmed, country],
     queryFn: () =>
       fetchVenueSuggestions({
         q: debounced,
+        city: cityTrimmed,
         session_token: sessionToken.current,
         country,
       }),
     // Below two characters Google returns noise and still bills for it.
-    enabled: mapsAvailable && open && debounced.trim().length >= 2,
+    enabled: mapsAvailable && open && !isDisabled && debounced.trim().length >= 2,
     staleTime: 60_000,
   });
 
@@ -158,11 +193,20 @@ export function VenueAutocomplete({
     setError(null);
     try {
       const place = await fetchPlaceDetail(suggestion.place_id, sessionToken.current);
+      const resolvedCity = place.city || city;
+      const derivedState = extractStateFromAddress(
+        place.formatted_address,
+        resolvedCity,
+        place.postal_code,
+      );
       setQuery(place.name || suggestion.main_text);
       setPinned(true);
       onChange({
         venue: place.name || suggestion.main_text,
-        city: place.city || city,
+        city: resolvedCity,
+        address: place.formatted_address || suggestion.secondary_text || '',
+        state: derivedState,
+        postal_code: place.postal_code || '',
         place_id: place.place_id,
         latitude: place.latitude,
         longitude: place.longitude,
@@ -186,7 +230,17 @@ export function VenueAutocomplete({
     }
   };
 
-  const rows = suggestions.data?.data ?? [];
+  const rawRows = suggestions.data?.data ?? [];
+  const rows = React.useMemo(() => {
+    if (!cityTrimmed) return [];
+    const target = cityTrimmed.toLowerCase();
+    const matched = rawRows.filter(
+      (s) =>
+        s.description.toLowerCase().includes(target) ||
+        s.secondary_text.toLowerCase().includes(target),
+    );
+    return matched.length > 0 ? matched : rawRows;
+  }, [rawRows, cityTrimmed]);
   // The map service can take a few seconds to answer. A spinner in the field and a
   // line under it say it is working — without them the box looks dead and people
   // retype or give up.
@@ -220,8 +274,8 @@ export function VenueAutocomplete({
               setOpen(true);
             }
           }}
-          placeholder={placeholder}
-          disabled={disabled}
+          placeholder={cityTrimmed ? placeholder : 'Select a city first to search venues'}
+          disabled={isDisabled}
           autoComplete="off"
           role="combobox"
           aria-expanded={open && rows.length > 0}
@@ -231,7 +285,7 @@ export function VenueAutocomplete({
           aria-invalid={invalid || undefined}
           // The same `aria-[invalid=true]` selector the shared `Input` uses, so
           // marking the field invalid and colouring its border are one act.
-          className="h-11 w-full rounded-lg border border-border bg-background pl-9 pr-9 text-body-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
+          className="h-11 w-full rounded-lg border border-border bg-background pl-9 pr-9 text-body-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
         />
         {query ? (
           <button
@@ -297,7 +351,11 @@ export function VenueAutocomplete({
           type the address; the second is a blip worth retrying, and telling
           somebody a working feature is "unavailable" trains them to stop
           trying it. `config.isError` separates them. */}
-      {config.isError ? (
+      {!cityTrimmed ? (
+        <p className="text-caption text-muted-foreground">
+          Select a city above to enable venue search.
+        </p>
+      ) : config.isError ? (
         <p className="text-caption text-muted-foreground">
           Could not reach venue search.{' '}
           <button

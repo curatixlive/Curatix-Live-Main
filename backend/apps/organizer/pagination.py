@@ -15,15 +15,17 @@ from core.pagination import CursorPagination
 
 
 class OrganizerEventRowPagination(CursorPagination):
-    ordering = "-created_at"
+    #: `-id` tiebreak keeps rows created inside one transaction from swapping
+    #: across the cursor page boundary.
+    ordering = ("-created_at", "-id")
 
 
 class OrganizerBookingPagination(CursorPagination):
-    ordering = "-created_at"
+    ordering = ("-created_at", "-id")
 
 
 class OrganizerRefundPagination(CursorPagination):
-    ordering = "-created_at"
+    ordering = ("-created_at", "-id")
 
 
 class OrganizerCustomerPagination(CursorPagination):

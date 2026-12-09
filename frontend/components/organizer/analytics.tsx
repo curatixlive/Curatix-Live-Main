@@ -136,7 +136,7 @@ export function Analytics() {
             for no reason. Two native date inputs — the platform's own picker
             is keyboard-accessible, localised and understood, and a bespoke
             calendar here would be a second, worse one to maintain. */}
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor="analytics-from">
             From
           </label>
@@ -231,13 +231,13 @@ export function Analytics() {
         </ul>
       )}
 
-      <div className="grid gap-stack-lg xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-stack-lg xl:grid-cols-3">
         {METRICS.map((metric) => (
           <Trend key={metric.id} metric={metric} days={effectiveDays} end={effectiveEnd} />
         ))}
       </div>
 
-      <div className="grid gap-stack-lg lg:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-stack-lg lg:grid-cols-2 xl:grid-cols-3">
         <Breakdown
           by="revenue_by_event"
           title="Revenue by event"

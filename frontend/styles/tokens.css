@@ -415,6 +415,14 @@
   --gradient-brand: linear-gradient(135deg, rgb(var(--violet-600)), rgb(var(--violet-800)));
   --gradient-royal: linear-gradient(135deg, rgb(var(--violet-700)), rgb(var(--indigo-600)));
   --gradient-sunset: linear-gradient(135deg, rgb(var(--pink-600)), rgb(var(--error-600)));
+  --organizer-chrome-gradient: linear-gradient(180deg, rgb(28 18 64) 0%, rgb(18 10 43) 55%, rgb(13 7 32) 100%);
+  --organizer-backdrop-gradient: linear-gradient(
+    180deg,
+    rgb(var(--violet-100)) 0%,
+    rgb(var(--violet-50)) 45%,
+    rgb(var(--butter-50)) 78%,
+    rgb(var(--violet-200) / 0.72) 100%
+  );
 
   /* --------------------------------------------------------------------- */
   /* 3. NON-COLOUR TOKENS -- theme-independent (shadows/glass change below). */
@@ -822,6 +830,13 @@
   --glass-strong-surface: 0.7;
   --glass-strong-hairline: 0.2;
   --glass-strong-sheen: 0.22;
+
+  --organizer-backdrop-gradient: linear-gradient(
+    180deg,
+    rgb(28 18 64 / 0.78) 0%,
+    rgb(var(--dark-bg)) 52%,
+    rgb(22 14 48 / 0.92) 100%
+  );
 
   color-scheme: dark;
 }

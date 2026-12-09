@@ -21,6 +21,8 @@ submitted whole and replaced whole (see the service).
 
 from __future__ import annotations
 
+import uuid
+
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -139,10 +141,52 @@ class GenderPricesField(serializers.DictField):
         return {key: int(price) for key, price in value.items()}
 
 
+TICKET_KIND_CHOICES = (
+    "early_bird",
+    "general",
+    "vip",
+    "group_pass",
+    "free_entry",
+    "custom",
+)
+ACCESS_SCOPE_CHOICES = ("all_dates", "selected_dates", "selected_sessions")
+
+
+class GroupOptionWriteSerializer(serializers.Serializer):
+    """One Group Pass option: people per group, price per group booking, available bookings."""
+
+    id = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+    people = serializers.IntegerField(min_value=1)
+    price_minor = serializers.IntegerField(min_value=0)
+    quantity = serializers.IntegerField(min_value=1)
+
+    def to_internal_value(self, data):
+        val = super().to_internal_value(data)
+        opt_id = (val.get("id") or "").strip() or f"grp-{uuid.uuid4().hex[:12]}"
+        return {
+            "id": opt_id,
+            "people": int(val["people"]),
+            "price_minor": int(val["price_minor"]),
+            "quantity": int(val["quantity"]),
+        }
+
+
+class BuyerInfoConfigSerializer(serializers.Serializer):
+    per_person = serializers.BooleanField(required=False, default=False)
+    require_name = serializers.BooleanField(required=False, default=False)
+    require_phone = serializers.BooleanField(required=False, default=False)
+
+
 class CreateTicketTypeRequestSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=100)
+    ticket_kind = serializers.ChoiceField(
+        choices=TICKET_KIND_CHOICES, required=False, default="general"
+    )
     description = serializers.CharField(
         max_length=280, required=False, allow_blank=True, default=""
+    )
+    extended_description = serializers.CharField(
+        max_length=2000, required=False, allow_blank=True, default=""
     )
     perks = PerkListField(required=False)
     position = serializers.IntegerField(required=False, min_value=0, default=0)
@@ -157,7 +201,19 @@ class CreateTicketTypeRequestSerializer(serializers.Serializer):
     #: organiser; must come before `sale_start`.
     presale_starts_at = serializers.DateTimeField(required=False, allow_null=True)
     sale_end = serializers.DateTimeField(required=False, allow_null=True)
+    min_per_order = serializers.IntegerField(min_value=1, required=False, default=1)
     max_per_order = serializers.IntegerField(min_value=1, default=10)
+    access_scope = serializers.ChoiceField(
+        choices=ACCESS_SCOPE_CHOICES, required=False, default="all_dates"
+    )
+    selected_dates = serializers.ListField(
+        child=serializers.DateField(), required=False, default=list
+    )
+    selected_slot_ids = serializers.ListField(
+        child=serializers.UUIDField(), required=False, default=list
+    )
+    group_options = GroupOptionWriteSerializer(many=True, required=False)
+    buyer_info_config = BuyerInfoConfigSerializer(required=False)
     phases = SalePhaseWriteSerializer(many=True, required=False)
     group_bands = GroupBandWriteSerializer(many=True, required=False)
     gender_prices = GenderPricesField(required=False)
@@ -166,6 +222,12 @@ class CreateTicketTypeRequestSerializer(serializers.Serializer):
         start, end = attrs.get("sale_start"), attrs.get("sale_end")
         if start is not None and end is not None and end <= start:
             raise serializers.ValidationError("sale_end must be after sale_start.")
+        if attrs.get("min_per_order", 1) > attrs.get("max_per_order", 10):
+            raise serializers.ValidationError("min_per_order cannot exceed max_per_order.")
+        if attrs.get("ticket_kind") == "free_entry" and attrs.get("price", 0) != 0:
+            raise serializers.ValidationError("Free Entry tickets must have a price of 0.")
+        attrs["selected_dates"] = [d.isoformat() for d in attrs.get("selected_dates") or []]
+        attrs["selected_slot_ids"] = [str(s) for s in attrs.get("selected_slot_ids") or []]
         _reject_phase_above_price(attrs)
         return attrs
 
@@ -174,7 +236,11 @@ class UpdateTicketTypeRequestSerializer(serializers.Serializer):
     # Optimistic-lock version the client last read; 409 if the tier changed since.
     version = serializers.IntegerField(min_value=1)
     name = serializers.CharField(max_length=100, required=False)
+    ticket_kind = serializers.ChoiceField(choices=TICKET_KIND_CHOICES, required=False)
     description = serializers.CharField(max_length=280, required=False, allow_blank=True)
+    extended_description = serializers.CharField(
+        max_length=2000, required=False, allow_blank=True
+    )
     #: Replaced wholesale; an empty list CLEARS them.
     perks = PerkListField(required=False)
     position = serializers.IntegerField(required=False, min_value=0)
@@ -183,7 +249,17 @@ class UpdateTicketTypeRequestSerializer(serializers.Serializer):
     sale_start = serializers.DateTimeField(required=False, allow_null=True)
     presale_starts_at = serializers.DateTimeField(required=False, allow_null=True)
     sale_end = serializers.DateTimeField(required=False, allow_null=True)
+    min_per_order = serializers.IntegerField(min_value=1, required=False)
     max_per_order = serializers.IntegerField(min_value=1, required=False)
+    access_scope = serializers.ChoiceField(choices=ACCESS_SCOPE_CHOICES, required=False)
+    selected_dates = serializers.ListField(
+        child=serializers.DateField(), required=False
+    )
+    selected_slot_ids = serializers.ListField(
+        child=serializers.UUIDField(), required=False
+    )
+    group_options = GroupOptionWriteSerializer(many=True, required=False)
+    buyer_info_config = BuyerInfoConfigSerializer(required=False)
     # The whole schedule, replaced wholesale; an empty list CLEARS it.
     phases = SalePhaseWriteSerializer(many=True, required=False)
     #: Same contract: replaced wholesale, an empty list CLEARS the group
@@ -195,7 +271,9 @@ class UpdateTicketTypeRequestSerializer(serializers.Serializer):
 
     _EDITABLE = {
         "name",
+        "ticket_kind",
         "description",
+        "extended_description",
         "perks",
         "position",
         "price",
@@ -203,7 +281,13 @@ class UpdateTicketTypeRequestSerializer(serializers.Serializer):
         "sale_start",
         "presale_starts_at",
         "sale_end",
+        "min_per_order",
         "max_per_order",
+        "access_scope",
+        "selected_dates",
+        "selected_slot_ids",
+        "group_options",
+        "buyer_info_config",
         "phases",
         "group_bands",
         "gender_prices",
@@ -215,6 +299,16 @@ class UpdateTicketTypeRequestSerializer(serializers.Serializer):
         start, end = attrs.get("sale_start"), attrs.get("sale_end")
         if start is not None and end is not None and end <= start:
             raise serializers.ValidationError("sale_end must be after sale_start.")
+        if (
+            "min_per_order" in attrs
+            and "max_per_order" in attrs
+            and attrs["min_per_order"] > attrs["max_per_order"]
+        ):
+            raise serializers.ValidationError("min_per_order cannot exceed max_per_order.")
+        if "selected_dates" in attrs:
+            attrs["selected_dates"] = [d.isoformat() for d in attrs["selected_dates"]]
+        if "selected_slot_ids" in attrs:
+            attrs["selected_slot_ids"] = [str(s) for s in attrs["selected_slot_ids"]]
         _reject_phase_above_price(attrs)
         return attrs
 
@@ -248,8 +342,10 @@ class TicketTypeSerializer(serializers.ModelSerializer):
             "id",
             "event_id",
             "slot_id",
+            "ticket_kind",
             "name",
             "description",
+            "extended_description",
             "perks",
             "position",
             "price",
@@ -257,27 +353,20 @@ class TicketTypeSerializer(serializers.ModelSerializer):
             "current_phase",
             "next_price",
             "phases",
-            # The group prices, as DATA rather than as a resolved number.
-            #
-            # `effective_price` above cannot express these: it is a single
-            # figure and a group price depends on the order size, which the
-            # server does not know at read time. So the bands travel to the
-            # client, which resolves the per-person price for whatever
-            # quantity is on screen — the same arrangement the platform fee
-            # already has, and mirrored by one small tested function rather
-            # than reimplemented.
-            #
-            # The CHARGED price is still decided under the row lock and
-            # nowhere else. This is display.
             "group_bands",
-            # Display only, like the bands: the charge is decided under the lock.
+            "group_options",
             "gender_prices",
+            "access_scope",
+            "selected_dates",
+            "selected_slot_ids",
+            "buyer_info_config",
             "quantity",
             "sold",
             "available",
             "sale_start",
             "presale_starts_at",
             "sale_end",
+            "min_per_order",
             "max_per_order",
             "is_on_sale",
             "version",

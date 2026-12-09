@@ -31,7 +31,7 @@ import { useAttention } from '@/lib/organizer/attention';
  * than zero: "0" is a claim that nothing needs you, and this component must
  * never make that claim on the strength of a failed request.
  */
-export function NotificationBell() {
+export function NotificationBell({ buttonClassName }: { buttonClassName?: string } = {}) {
   const { items, isPending, isError } = useAttention();
   const [open, setOpen] = React.useState(false);
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -76,7 +76,7 @@ export function NotificationBell() {
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={count ? `Notifications, ${count} needing attention` : 'Notifications'}
-        className="shrink-0 lg:size-control-sm"
+        className={cn('shrink-0 lg:size-control-sm', buttonClassName)}
       >
         <Bell className="size-4" aria-hidden />
         {count > 0 ? (

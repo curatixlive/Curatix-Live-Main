@@ -6,7 +6,7 @@ import { Receipt } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatMoney } from '@/lib/discovery/format';
 import type { BookingStatus, OrganizerBooking } from '@/lib/api/organizer';
-import { useOrganizerBookings, useEventRows } from '@/lib/organizer/queries';
+import { uniquePageRows, useEventRows, useOrganizerBookings } from '@/lib/organizer/queries';
 import { useDataTable, type ColumnDef } from '@/lib/organizer/table';
 import { EmptyState, ErrorState } from './primitives';
 import {
@@ -110,10 +110,7 @@ export function BookingsTable() {
     created_before: range.to || undefined,
   });
 
-  const rows = React.useMemo(
-    () => query.data?.pages.flatMap((page) => page.data) ?? [],
-    [query.data],
-  );
+  const rows = React.useMemo(() => uniquePageRows(query.data?.pages), [query.data]);
 
   const table = useDataTable<OrganizerBooking>({
     id: 'bookings',

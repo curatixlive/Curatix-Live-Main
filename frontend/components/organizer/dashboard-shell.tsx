@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchCoHostedEvents } from '@/lib/api/event-access-admin';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronsLeft, ChevronsRight, Loader2, Menu, Search } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, Loader2, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/shell/theme-toggle';
 import { useAuth } from '@/lib/auth/auth-provider';
@@ -14,6 +14,7 @@ import { useScope } from '@/lib/identity/scope';
 import { organizerPageTitle } from '@/lib/organizer/nav';
 import { useSidebar } from '@/lib/organizer/use-sidebar';
 import {
+  isOrganizerWizardRoute,
   OrganizerFooterNav,
   ORGANIZER_NAV_CLEARANCE,
 } from '@/components/organizer/organizer-footer-nav';
@@ -24,7 +25,6 @@ import { cn } from '@/lib/utils/cn';
 import { NotificationBell } from './notification-bell';
 import { OrganizerPalette } from './command-palette';
 import { LeaveDashboardGuard } from './leave-dashboard-guard';
-import { MobileMenu } from './mobile-menu';
 import { SidebarNav } from './sidebar-nav';
 
 /**
@@ -106,8 +106,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     (status === 'authenticated' && (!scopeReady || (!isOrganizer && !coHostResolved)))
   ) {
     return (
-      <div className="flex min-h-dvh items-center justify-center">
-        <p className="inline-flex items-center gap-2 text-body-sm text-muted-foreground">
+      <div className="relative flex min-h-dvh items-center justify-center bg-organizer-backdrop">
+        <OrganizerBackdrop />
+        <p className="relative z-[1] inline-flex items-center gap-2 text-body-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin" aria-hidden />
           Checking your access…
         </p>
@@ -137,15 +138,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   // rather than inlined so the next one is a line here instead of a condition
   // grown inside the JSX.
   const bleed = FULL_BLEED_ROUTES.has(pathname);
+  const wizardRoute = isOrganizerWizardRoute(pathname);
 
   return (
-    <div className="flex min-h-dvh bg-background">
+    <div className="flex min-h-dvh overflow-x-clip bg-organizer-backdrop">
       <Sidebar collapsed={collapsed} ready={ready} pathname={pathname} onToggle={toggle} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col">
         {/* No props: the bar is the brand, the bell and the account menu. The
             palette is still opened by ⌘K, which the shell listens for above. */}
-        <TopBar onOpenSearch={() => setPaletteOpen(true)} onToggleSidebar={toggle} />
+        <TopBar onOpenSearch={() => setPaletteOpen(true)} />
         {/* Capped at 1600px and centred — a table stretched across an
             ultrawide is unreadable, not impressive.
 
@@ -156,16 +158,19 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             inset by 24px inside a 1600px column inside the viewport, and every
             rail below it is gutter-on-gutter. Those routes get a bare `main`
             and lay themselves out. */}
-        <main
-          id="organizer-main"
-          className={cn(
-            'min-w-0 flex-1',
-            bleed ? null : 'p-card lg:p-card-lg',
-            ORGANIZER_NAV_CLEARANCE,
-          )}
-        >
-          {bleed ? children : <div className="mx-auto w-full max-w-dashboard">{children}</div>}
-        </main>
+        <div className="relative flex flex-1 flex-col">
+          <OrganizerBackdrop />
+          <main
+            id="organizer-main"
+            className={cn(
+              'organizer-glass relative z-[1] min-w-0 flex-1',
+              bleed ? null : 'px-3 py-4 sm:p-card lg:p-card-lg',
+              wizardRoute ? 'pb-6 lg:pb-card-lg' : ORGANIZER_NAV_CLEARANCE,
+            )}
+          >
+            {bleed ? children : <div className="mx-auto w-full max-w-dashboard">{children}</div>}
+          </main>
+        </div>
       </div>
 
       <OrganizerFooterNav />
@@ -200,9 +205,8 @@ function Sidebar({
       className={cn(
         // Below `lg` the same navigation lives in the slide-in drawer
         // (`MobileMenu`); this fixed rail is the desktop presentation of it.
-        'hidden border-r border-white/10 text-white',
-        'bg-[linear-gradient(180deg,#1c1240_0%,#120a2b_55%,#0d0720_100%)]',
-        'lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col',
+        'hidden border-r border-white/10 bg-organizer-chrome text-white',
+        'lg:sticky lg:top-0 lg:z-20 lg:flex lg:h-dvh lg:flex-col',
         ready && 'transition-[width] duration-base ease-out motion-reduce:transition-none',
         collapsed && 'lg:w-[4.75rem]',
       )}
@@ -258,10 +262,8 @@ function Sidebar({
 // reached production looking like a healthy deploy.
 export function TopBar({
   onOpenSearch,
-  onToggleSidebar,
 }: {
   onOpenSearch?: () => void;
-  onToggleSidebar?: () => void;
 } = {}) {
   const pathname = usePathname() ?? '/dashboard';
   const { user } = useAuth();
@@ -273,8 +275,8 @@ export function TopBar({
       ? `Welcome back, ${name}`
       : organizerPageTitle(pathname);
   return (
-    <header className="sticky top-0 z-sticky flex h-[4.5rem] shrink-0 items-center gap-2 border-b border-border bg-white px-4 text-neutral-900 sm:gap-3 lg:px-6 dark:bg-surface dark:text-foreground">
-      <h1 className="min-w-0 shrink truncate font-display text-lg font-semibold sm:text-xl">
+    <header className="sticky top-0 z-sticky flex h-[4.5rem] shrink-0 items-center gap-1.5 border-b border-white/10 bg-organizer-chrome px-3 text-white sm:gap-3 sm:px-4 lg:px-6">
+      <h1 className="min-w-0 shrink truncate font-display text-base font-semibold sm:text-xl">
         {title}
       </h1>
 
@@ -284,48 +286,48 @@ export function TopBar({
         type="button"
         onClick={onOpenSearch}
         aria-label="Search events, bookings and customers"
-        className="hidden h-10 w-full max-w-md items-center gap-2 rounded-full border border-border bg-neutral-50 px-4 text-left text-body-sm text-muted-foreground transition-colors duration-fast hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex dark:bg-muted dark:hover:bg-muted/80"
+        className="hidden h-10 w-full max-w-md items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 text-left text-body-sm text-white/80 transition-colors duration-fast hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 sm:flex"
       >
         <Search className="size-4 shrink-0" aria-hidden />
         <span className="flex-1 truncate">Search events, bookings, customers</span>
-        <kbd className="hidden rounded border border-border px-1.5 text-caption md:inline">⌘K</kbd>
+        <kbd className="hidden rounded border border-white/20 px-1.5 text-caption text-white/75 md:inline">⌘K</kbd>
       </button>
       <button
         type="button"
         onClick={onOpenSearch}
         aria-label="Search events, bookings and customers"
-        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border text-current transition-colors duration-fast hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white transition-colors duration-fast hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 sm:hidden"
       >
         <Search className="size-4" aria-hidden />
       </button>
 
-      <ThemeToggle />
+      <ThemeToggle className="text-white hover:bg-white/10 focus-visible:ring-violet-400" />
 
-      <NotificationBell />
+      <NotificationBell buttonClassName="border-white/15 bg-white/10 text-white hover:bg-white/15 hover:text-white focus-visible:ring-violet-400" />
 
       {/* The SAME Profile drawer the customer site opens — one account
           experience for customer, organiser and operator. */}
       <AccountMenu variant="avatar" />
-
-      {/* One hamburger, two jobs: it opens the drawer on a phone or tablet and
-          collapses the rail on a desktop. */}
-      <MobileMenu />
-      <button
-        type="button"
-        aria-label="Toggle sidebar"
-        onClick={onToggleSidebar}
-        className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-current transition-colors duration-fast hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex dark:hover:bg-white/10"
-      >
-        <Menu className="size-5" aria-hidden />
-      </button>
     </header>
+  );
+}
+
+/** Ambient blurred colour fields behind the organizer workspace (fixed so it spans the full scroll height). */
+function OrganizerBackdrop() {
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+      <div className="aurora-field aurora-field--one" />
+      <div className="aurora-field aurora-field--two" />
+      <div className="aurora-field aurora-field--three" />
+    </div>
   );
 }
 
 function SignedOut() {
   return (
-    <div className="flex min-h-dvh items-center justify-center p-card-lg">
-      <div className="flex max-w-md flex-col items-center gap-stack-lg text-center">
+    <div className="relative flex min-h-dvh items-center justify-center bg-organizer-backdrop p-card-lg">
+      <OrganizerBackdrop />
+      <div className="glass-card relative z-[1] flex max-w-md flex-col items-center gap-stack-lg rounded-2xl border p-card-lg text-center shadow-sm backdrop-blur-md">
         {/* A full viewport holding one heading and one button is the clearest
             place in the product for a drawing: nothing is competing with it,
             and it is the first thing an organizer sees. */}
@@ -349,8 +351,9 @@ function SignedOut() {
  */
 function AwaitingApproval({ hasOrganization }: { hasOrganization: boolean }) {
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-card-lg">
-      <div className="flex max-w-md flex-col items-center gap-stack-lg text-center">
+    <div className="relative flex min-h-dvh items-center justify-center bg-organizer-backdrop px-card-lg">
+      <OrganizerBackdrop />
+      <div className="glass-card relative z-[1] flex max-w-md flex-col items-center gap-stack-lg rounded-2xl border p-card-lg text-center shadow-sm backdrop-blur-md">
         {/* The spinner medallion that used to sit here implied something was
             LOADING. Nothing is: a human reviews this, over hours or days, and
             an animation that suggests otherwise makes people refresh. The

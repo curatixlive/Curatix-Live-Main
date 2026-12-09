@@ -20,8 +20,9 @@ export const PopoverContent = React.forwardRef<
         ref={ref}
         align={align}
         sideOffset={sideOffset}
+        collisionPadding={8}
         className={cn(
-          'z-popover rounded-xl border border-border bg-elevated p-2 text-foreground shadow-lg outline-none',
+          'z-popover max-w-[calc(100vw-1rem)] rounded-xl border border-border bg-elevated p-2 text-foreground shadow-lg outline-none',
           'data-[state=open]:animate-scale-in',
           className,
         )}

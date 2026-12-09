@@ -172,7 +172,7 @@ describe('useWizard save engine', () => {
     expect(result.current.error).toBe('That start time has passed.');
   });
 
-  it('does not schedule anything for a restored draft that already exists on the server', async () => {
+  it('does not load an event that already exists on the server into create mode', async () => {
     window.localStorage.setItem(
       draftStorageKey('user-1'),
       JSON.stringify({ ...COMPLETE_DRAFT, eventId: 'evt-9', version: 3 }),
@@ -183,8 +183,10 @@ describe('useWizard save engine', () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
 
-    // Saved is saved — no create, no patch, no busywork on open.
+    // Existing server events (draft, archived, published) live in Events; Create New Event starts blank.
     expect(mockCreate).not.toHaveBeenCalled();
-    expect(result.current.state).toBe('saved');
+    expect(result.current.draft.eventId).toBeNull();
+    expect(result.current.draft.title).toBe('');
+    expect(result.current.state).toBe('local');
   });
 });

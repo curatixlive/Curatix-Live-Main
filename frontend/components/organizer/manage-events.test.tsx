@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { EventRow } from '@/lib/api/organizer';
 import { LIFECYCLE_FILTERS, STATUS_FILTERS } from '@/lib/organizer/event-status';
 
@@ -51,9 +51,38 @@ const deck = (rows: EventRow[], hasMore = false) =>
     />,
   );
 
+const expandAll = (rows: EventRow[]) => {
+  for (const r of rows) {
+    fireEvent.click(screen.getByRole('button', { name: `Expand ${r.title}` }));
+  }
+};
+
+describe('expand and collapse', () => {
+  it('collapses by default, showing only title, details and Edit while hiding options and booking bar', () => {
+    deck([row()]);
+
+    expect(screen.getByText('Midnight Comedy')).toBeTruthy();
+    expect(screen.getByText(/Phoenix Marketcity/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Edit' })).toBeTruthy();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Scan desk' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Clone' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Midnight Comedy' }));
+    expect(screen.getByRole('progressbar', { name: '128 of 500 sold' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Scan desk' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Midnight Comedy' }));
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Scan desk' })).toBeNull();
+  });
+});
+
 describe('the action row', () => {
   it('offers Clone, which opens the create form pre-filled from THIS event', () => {
-    deck([row()]);
+    const rows = [row()];
+    deck(rows);
+    expandAll(rows);
 
     expect(screen.getByRole('link', { name: 'Clone' }).getAttribute('href')).toBe(
       '/dashboard/events/new?from=evt-1',
@@ -63,7 +92,9 @@ describe('the action row', () => {
   it('carries the event id into every place it sends you', () => {
     // The whole difference between this row and four decorations. A link that
     // loses the id still navigates, to a screen about a different event.
-    deck([row()]);
+    const rows = [row()];
+    deck(rows);
+    expandAll(rows);
 
     expect(screen.getByRole('link', { name: 'Scan desk' }).getAttribute('href')).toBe(
       '/dashboard/check-in?event=evt-1',
@@ -83,7 +114,9 @@ describe('the action row', () => {
     // One settlement per event, and no event filter on the endpoint. Scoping
     // it here would mean searching the loaded page in the browser and
     // reporting "nothing" for an event whose row is on the next one.
-    deck([row()]);
+    const rows = [row()];
+    deck(rows);
+    expandAll(rows);
     expect(screen.getByRole('link', { name: 'Payouts' }).getAttribute('href')).toBe(
       '/dashboard/payouts',
     );
@@ -92,7 +125,9 @@ describe('the action row', () => {
   it('offers the GATE LIST once the event is past its sale window', () => {
     // After the night, "who came" is the question and the desk has nothing
     // left to scan — the same tile position, the other half of the job.
-    deck([row({ status: 'finished' })]);
+    const rows = [row({ status: 'finished' })];
+    deck(rows);
+    expandAll(rows);
     expect(screen.getByRole('link', { name: 'Attendees' }).getAttribute('href')).toBe(
       '/dashboard/events/evt-1/attendees',
     );
@@ -103,7 +138,9 @@ describe('the action row', () => {
     // `event_id` is what the backend authorizes and wrong-event-checks
     // against. A gate stationed at an event it cannot scan denies a whole
     // queue of valid tickets — so this is not a link at all.
-    deck([row({ status: 'draft' })]);
+    const rows = [row({ status: 'draft' })];
+    deck(rows);
+    expandAll(rows);
 
     expect(screen.queryByRole('link', { name: 'Scan desk' })).toBeNull();
     expect(screen.getByText(/scan desk opens once the event is published/i)).toBeTruthy();
@@ -150,13 +187,17 @@ describe('the numbers', () => {
 
   it('says there are no tiers rather than drawing an empty meter', () => {
     // A 0/0 meter reads as "nothing has sold"; the truth is that nothing can.
-    deck([row({ capacity: 0, sold: 0, ticket_type_count: 0 })]);
+    const rows = [row({ capacity: 0, sold: 0, ticket_type_count: 0 })];
+    deck(rows);
+    expandAll(rows);
     expect(screen.getByText(/No ticket types yet/)).toBeTruthy();
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
 
   it('measures sell-through against capacity', () => {
-    deck([row({ capacity: 500, sold: 128 })]);
+    const rows = [row({ capacity: 500, sold: 128 })];
+    deck(rows);
+    expandAll(rows);
     const meter = screen.getByRole('progressbar', { name: '128 of 500 sold' });
     expect(meter.getAttribute('aria-valuenow')).toBe('26');
   });

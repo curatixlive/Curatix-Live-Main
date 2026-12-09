@@ -63,7 +63,7 @@ export function Panel({
   return (
     <section
       id={id}
-      className={cn('rounded-xl border border-border bg-surface shadow-sm', className)}
+      className={cn('min-w-0 rounded-xl border border-border bg-surface shadow-sm', className)}
     >
       {title ? (
         <header className="flex items-center gap-stack border-b border-border px-card py-stack">

@@ -131,6 +131,37 @@ class SoldOutError(ConflictError):
         )
 
 
+class InvalidGroupOptionsError(InvalidInputError):
+    """Group Pass options failed validation."""
+
+    code = "invalid_group_options"
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+
+
+class InvalidTicketAccessError(InvalidInputError):
+    """Ticket access dates or sessions are invalid for this event schedule."""
+
+    code = "invalid_ticket_access"
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+
+
+class BelowMinPerOrderError(InvalidInputError):
+    """The requested quantity is below the tier's minimum per-order limit."""
+
+    code = "below_min_per_order"
+
+    def __init__(self, min_per_order: int) -> None:
+        self.min_per_order = min_per_order
+        super().__init__(
+            f"You must order at least {min_per_order} of this ticket type per order.",
+            min_per_order=min_per_order,
+        )
+
+
 class ExceedsMaxPerOrderError(InvalidInputError):
     """The requested quantity exceeds the tier's per-order limit."""
 

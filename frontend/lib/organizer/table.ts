@@ -104,11 +104,12 @@ const EMPTY_PREFS: Prefs = {
 // cheaper and safer than migrating a layout preference nobody will miss.
 const PREFS_VERSION = 'v2';
 
-function readPrefs(id: string): Prefs {
-  if (typeof window === 'undefined') return EMPTY_PREFS;
+function readPrefs(id: string, fallbackPinned: ColumnKey[]): Prefs {
+  const defaults: Prefs = { ...EMPTY_PREFS, pinned: fallbackPinned };
+  if (typeof window === 'undefined') return defaults;
   try {
     const raw = window.localStorage.getItem(`ee-table-${PREFS_VERSION}-${id}`);
-    if (!raw) return EMPTY_PREFS;
+    if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<Prefs>;
     // Each field is validated independently rather than trusting the blob: a
     // half-corrupt entry should cost the one preference it broke, not the
@@ -116,13 +117,13 @@ function readPrefs(id: string): Prefs {
     return {
       hidden: Array.isArray(parsed.hidden) ? parsed.hidden : [],
       widths: parsed.widths && typeof parsed.widths === 'object' ? parsed.widths : {},
-      pinned: Array.isArray(parsed.pinned) ? parsed.pinned : [],
+      pinned: Array.isArray(parsed.pinned) ? parsed.pinned : fallbackPinned,
       density: parsed.density === 'compact' ? 'compact' : 'comfortable',
       views: Array.isArray(parsed.views) ? parsed.views : [],
     };
   } catch {
     // Corrupt or blocked storage. Defaults are a fine table.
-    return EMPTY_PREFS;
+    return defaults;
   }
 }
 
@@ -131,16 +132,20 @@ export function useDataTable<Row>({
   columns,
   rows,
   rowId,
+  defaultPinned = [],
 }: {
   /** Namespaces the stored preferences. Stable per surface. */
   id: string;
   columns: ColumnDef<Row>[];
   rows: Row[];
   rowId: (row: Row) => string;
+  /** Column keys pinned to the left edge by default until customised. */
+  defaultPinned?: ColumnKey[];
 }) {
   const [prefs, setPrefs] = React.useState<Prefs>(() => ({
     ...EMPTY_PREFS,
     hidden: columns.filter((column) => column.defaultHidden).map((column) => column.key),
+    pinned: defaultPinned,
   }));
   const [hydrated, setHydrated] = React.useState(false);
   const [sort, setSort] = React.useState<SortState>([]);
@@ -150,8 +155,10 @@ export function useDataTable<Row>({
   // Read stored preferences AFTER mount. Reading them during render would make
   // the server and client markup disagree and blow up hydration.
   React.useEffect(() => {
-    setPrefs(readPrefs(id));
+    setPrefs(readPrefs(id, defaultPinned));
     setHydrated(true);
+    // `defaultPinned` is read as an initial default per table id.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   React.useEffect(() => {
@@ -302,7 +309,12 @@ export function useDataTable<Row>({
     },
     /** Resets LAYOUT, not saved views. A reset is about columns; silently
      *  deleting somebody's presets would be a nasty surprise. */
-    resetColumns: () => setPrefs((current) => ({ ...EMPTY_PREFS, views: current.views })),
+    resetColumns: () =>
+      setPrefs((current) => ({
+        ...EMPTY_PREFS,
+        pinned: defaultPinned,
+        views: current.views,
+      })),
     widthFor: (column: ColumnDef<Row>) => prefs.widths[column.key] ?? column.width,
     setWidth: (key: ColumnKey, width: number) =>
       setPrefs((current) => ({ ...current, widths: { ...current.widths, [key]: width } })),

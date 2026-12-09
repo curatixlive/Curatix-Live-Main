@@ -34,6 +34,12 @@ describe('MobileMenu', () => {
       'page',
     );
   });
+
+  it('does not auto-focus the Event group button when opened', () => {
+    render(<MobileMenu />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    expect(document.activeElement).not.toBe(screen.getByRole('button', { name: 'Event' }));
+  });
 });
 
 describe('BackButton', () => {

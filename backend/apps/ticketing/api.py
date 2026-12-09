@@ -61,10 +61,11 @@ def _to_service_changes(validated: dict) -> dict:
     if "phases" in changes:
         changes["phases"] = _to_service_phases(changes["phases"])
     if "group_bands" in changes:
-        # Plain dicts into the JSON column, for the reason stated at the
-        # create call site. `[]` is meaningful and must survive: it CLEARS the
-        # group prices, so it cannot be treated as "not supplied".
         changes["group_bands"] = [dict(band) for band in changes["group_bands"]]
+    if "group_options" in changes:
+        changes["group_options"] = [dict(opt) for opt in changes["group_options"]]
+    if "buyer_info_config" in changes:
+        changes["buyer_info_config"] = dict(changes["buyer_info_config"] or {})
     return changes
 
 
@@ -125,15 +126,23 @@ class TicketTypeListCreateView(APIView):
             event_id=event_id,
             actor_id=cast(User, request.user).id,
             name=data["name"],
+            ticket_kind=data.get("ticket_kind", "general"),
             price_minor=data["price"],
             quantity=data["quantity"],
             sale_start=data.get("sale_start"),
             presale_starts_at=data.get("presale_starts_at"),
             sale_end=data.get("sale_end"),
+            min_per_order=data.get("min_per_order", 1),
             max_per_order=data["max_per_order"],
+            access_scope=data.get("access_scope", "all_dates"),
+            selected_dates=list(data.get("selected_dates") or []),
+            selected_slot_ids=list(data.get("selected_slot_ids") or []),
+            group_options=[dict(opt) for opt in data.get("group_options") or []],
+            buyer_info_config=dict(data.get("buyer_info_config") or {}),
             phases=_to_service_phases(data.get("phases")),
             slot_id=data.get("slot_id"),
             description=data.get("description", ""),
+            extended_description=data.get("extended_description", ""),
             perks=data.get("perks"),
             position=data.get("position", 0),
             # `[dict(band) for ...]` rather than the OrderedDicts DRF hands

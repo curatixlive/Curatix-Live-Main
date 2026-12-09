@@ -69,6 +69,7 @@ export type EventDetail = EventCard & {
   /** Only on the organiser's own read — never on the public event. */
   access_code?: string;
   ends_at: string | null;
+  schedule_config?: ScheduleConfig;
   status: string;
   version: number;
   created_at: string;
@@ -116,6 +117,19 @@ export type EventDetail = EventCard & {
   tags: string[];
   seo_title: string;
   seo_description: string;
+};
+
+export type ScheduleDurationType = 'one_day' | 'several_days';
+export type ScheduleRecurrenceMode = 'every_day' | 'weekdays' | 'weekends' | 'specific';
+export type ScheduleSessionMode = 'single' | 'multiple';
+export type ScheduleArrangementMode = 'repeat' | 'custom';
+
+export type ScheduleConfig = {
+  duration_type: ScheduleDurationType;
+  recurrence_mode: ScheduleRecurrenceMode;
+  session_mode: ScheduleSessionMode;
+  arrangement_mode: ScheduleArrangementMode;
+  selected_dates: string[];
 };
 
 export type EventPolicy = { title: string; body: string };
@@ -168,6 +182,31 @@ export type CurrentPhase = {
  * bills the next price — which errs the safe way, because the funnel shows the
  * BOOKING's own recorded price before anyone pays.
  */
+export type TicketKind =
+  | 'early_bird'
+  | 'general'
+  | 'vip'
+  | 'group_pass'
+  | 'free_entry'
+  | 'custom';
+
+export type TicketAccessScope = 'all_dates' | 'selected_dates' | 'selected_sessions';
+
+export type GroupPassOption = {
+  id: string;
+  people: number;
+  price_minor: number;
+  quantity: number;
+  sold?: number;
+  reserved?: number;
+};
+
+export type BuyerInfoConfig = {
+  per_person: boolean;
+  require_name: boolean;
+  require_phone: boolean;
+};
+
 export type TicketTier = {
   id: string;
   event_id: string;
@@ -244,7 +283,15 @@ export type TicketTier = {
    *  "Family") — display only, optional, and absent on every band written
    *  before the field existed. */
   group_bands?: { min_quantity: number; price_minor: number; description?: string }[];
+  ticket_kind?: TicketKind;
+  extended_description?: string;
+  min_per_order?: number;
   max_per_order: number;
+  access_scope?: TicketAccessScope;
+  selected_dates?: string[];
+  selected_slot_ids?: string[];
+  group_options?: GroupPassOption[];
+  buyer_info_config?: BuyerInfoConfig;
   is_on_sale: boolean;
   version: number;
   created_at: string;

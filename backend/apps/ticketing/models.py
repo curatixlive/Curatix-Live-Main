@@ -135,6 +135,10 @@ class TicketType(models.Model):
     #: the one thing a price sort cannot express. Ties fall back to price, so
     #: an organiser who never touches this sees exactly the old behaviour.
     position = models.PositiveIntegerField(default=0)
+    #: Ticket category selected on creation ("early_bird", "general", "vip", "group_pass", "free_entry", "custom").
+    ticket_kind = models.CharField(max_length=24, blank=True, default="general")
+    #: Longer optional description stored under Additional ticket settings.
+    extended_description = models.TextField(blank=True, default="")
     price_minor = models.PositiveIntegerField()
     quantity = models.PositiveIntegerField()
     sold = models.PositiveIntegerField(default=0)
@@ -145,7 +149,18 @@ class TicketType(models.Model):
     #: organiser). Null means no pre-sale. Must precede `sale_start`.
     presale_starts_at = models.DateTimeField(null=True, blank=True)
     sale_end = models.DateTimeField(null=True, blank=True)
+    min_per_order = models.PositiveIntegerField(default=1)
     max_per_order = models.PositiveIntegerField(default=10)
+    #: Ticket access entitlement ("all_dates", "selected_dates", "selected_sessions").
+    access_scope = models.CharField(max_length=24, blank=True, default="all_dates")
+    #: Selected YYYY-MM-DD dates when `access_scope == "selected_dates"` (also preserves prior choices).
+    selected_dates = models.JSONField(default=list, blank=True)
+    #: Selected EventSlot UUIDs when `access_scope == "selected_sessions"` (also preserves prior choices).
+    selected_slot_ids = models.JSONField(default=list, blank=True)
+    #: Group Pass options: list of {id, people, price_minor, quantity, sold, reserved}.
+    group_options = models.JSONField(default=list, blank=True)
+    #: Attendee checkout info config: {per_person, require_name, require_phone}.
+    buyer_info_config = models.JSONField(default=dict, blank=True)
     version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -163,6 +178,10 @@ class TicketType(models.Model):
                 & Q(reserved__gte=0)
                 & Q(quantity__gte=F("sold") + F("reserved")),
                 name=NO_OVERSELL_CONSTRAINT,
+            ),
+            models.CheckConstraint(
+                check=Q(min_per_order__gte=1) & Q(max_per_order__gte=F("min_per_order")),
+                name="ticket_type_order_bounds_valid",
             ),
         ]
         indexes = [

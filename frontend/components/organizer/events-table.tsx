@@ -19,7 +19,7 @@ import { formatMoney } from '@/lib/discovery/format';
 import type { EventRow } from '@/lib/api/organizer';
 import { STATUS_FILTERS } from '@/lib/organizer/event-status';
 import { canSubmit, submitBlockers } from '@/lib/organizer/submit-gate';
-import { useEventRows, useInvalidateOrganizer } from '@/lib/organizer/queries';
+import { uniquePageRows, useEventRows, useInvalidateOrganizer } from '@/lib/organizer/queries';
 import { archiveEvent, publishEvent } from '@/lib/api/organizer-writes';
 import { CLONE_HINT, useCloneEvent } from '@/lib/organizer/clone';
 import { ApiError } from '@/lib/api/errors';
@@ -122,20 +122,15 @@ export function EventsTable() {
     starts_before: range.to || undefined,
   });
 
-  const rows = React.useMemo(
-    () => query.data?.pages.flatMap((page) => page.data) ?? [],
-    [query.data],
-  );
+  const rows = React.useMemo(() => uniquePageRows(query.data?.pages), [query.data]);
 
   const table = useDataTable<EventRow>({
-    // `-v2` because the column chooser is gone. Preferences are stored per id,
-    // and a column somebody hid through the chooser would otherwise stay
-    // hidden FOREVER with no control left to bring it back. A new id starts
-    // every organizer from the table's own defaults, once.
-    id: 'events-v2',
+    // `-v4`: pins Event, Status and Date to the left edge without hiding any columns.
+    id: 'events-v4',
     columns: COLUMNS,
     rows,
     rowId: (row) => row.id,
+    defaultPinned: ['title', 'status', 'starts_at'],
   });
 
   const [busy, setBusy] = React.useState(false);
@@ -223,7 +218,7 @@ export function EventsTable() {
       // `bg-surface` is OPAQUE, so a translucent `glass-card` laid on it has
       // nothing to be translucent against and reads as a flat card. The deck
       // sits on the page canvas instead, which is what the frost is for.
-      className="border-transparent bg-transparent shadow-none lg:border-border lg:bg-surface lg:shadow-sm"
+      className="min-w-0 max-w-full border-transparent bg-transparent shadow-none lg:border-border lg:bg-surface lg:shadow-sm"
     >
       {/* ── ONE ROW: SEARCH, FILTERS, AND THE LIFECYCLE ─────────────────
           This was a wrapping toolbar — search, a collapsible cluster of three
@@ -332,6 +327,8 @@ export function EventsTable() {
                 table={table}
                 caption="Your events, with capacity, sales and revenue"
                 onOpen={(row) => openRow(router, search, row.id)}
+                stickyHeader
+                hasFooter={Boolean(query.hasNextPage)}
                 loading={query.isFetchingNextPage}
               />
             </div>
@@ -358,7 +355,12 @@ export function EventsTable() {
         </div>
       ) : null}
 
-      <BulkBar count={table.selected.size} onClear={table.clearSelection}>
+      <BulkBar
+        count={table.selected.size}
+        onClear={table.clearSelection}
+        allSelected={table.allSelected}
+        onToggleAll={table.toggleAll}
+      >
         {/* `title` carries WHY, because a disabled button with no explanation
             is the thing that reads as "the platform is broken". When exactly
             one row is selected we can name its specific blockers; for a mixed

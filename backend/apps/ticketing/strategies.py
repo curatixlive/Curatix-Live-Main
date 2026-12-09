@@ -31,6 +31,7 @@ from datetime import datetime
 from django.utils import timezone
 
 from .exceptions import (
+    BelowMinPerOrderError,
     ExceedsMaxPerOrderError,
     SaleClosedError,
     SaleNotStartedError,
@@ -72,9 +73,8 @@ class ReservationOutcome:
     #: set: the buyer pays the lower of the two prices, and only the winner
     #: is named.
     group_min_quantity: int | None = None
-    #: The gender whose price this line was billed at — `""` when no gender was
-    #: chosen or the tier has no price for it. Recorded on the booking line and
-    #: the ticket, so only a line that ACTUALLY got gender pricing carries one.
+    group_option_id: str = ""
+    attendee_seats: int = 0
     gender: str = ""
 
 
@@ -88,14 +88,25 @@ class ReservationStrategy(ABC):
         now: datetime | None = None,
         gender: str = "",
         presale_access: bool = False,
+        group_option_id: str = "",
     ) -> ReservationOutcome: ...
 
     @abstractmethod
-    def release(self, *, ticket_type_id: uuid.UUID | str, quantity: int) -> ReservationOutcome: ...
+    def release(
+        self,
+        *,
+        ticket_type_id: uuid.UUID | str,
+        quantity: int,
+        group_option_id: str = "",
+    ) -> ReservationOutcome: ...
 
     @abstractmethod
     def confirm_sold(
-        self, *, ticket_type_id: uuid.UUID | str, quantity: int
+        self,
+        *,
+        ticket_type_id: uuid.UUID | str,
+        quantity: int,
+        group_option_id: str = "",
     ) -> ReservationOutcome: ...
 
 
@@ -117,6 +128,7 @@ class RowLockReservationStrategy(ReservationStrategy):
         now: datetime | None = None,
         gender: str = "",
         presale_access: bool = False,
+        group_option_id: str = "",
     ) -> ReservationOutcome:
         now = now or timezone.now()
         tt = self._lock(ticket_type_id)
@@ -132,9 +144,55 @@ class RowLockReservationStrategy(ReservationStrategy):
                 raise SaleNotStartedError()
         if tt.sale_end is not None and now > tt.sale_end:
             raise SaleClosedError()
-        # Per-order cap.
+        # Per-order floor & cap (for Group Pass, enforced on number of group bookings).
+        min_allowed = getattr(tt, "min_per_order", 1) or 1
+        if quantity < min_allowed:
+            raise BelowMinPerOrderError(min_allowed)
         if quantity > tt.max_per_order:
             raise ExceedsMaxPerOrderError(tt.max_per_order)
+
+        # Group Pass: check specific group option capacity & charge per group booking,
+        # consuming `quantity * opt['people']` attendee seats in `tt.reserved`.
+        if getattr(tt, "ticket_kind", "general") == "group_pass" and tt.group_options:
+            options = [dict(opt) for opt in tt.group_options]
+            target_idx = 0
+            if group_option_id:
+                found = next(
+                    (i for i, opt in enumerate(options) if str(opt.get("id")) == group_option_id),
+                    None,
+                )
+                if found is None:
+                    raise SoldOutError(0)
+                target_idx = found
+            opt = options[target_idx]
+            opt_avail = int(opt["quantity"]) - int(opt.get("sold", 0)) - int(opt.get("reserved", 0))
+            if quantity > opt_avail:
+                raise SoldOutError(max(0, opt_avail))
+            people = int(opt["people"])
+            attendee_delta = quantity * people
+            available_attendees = tt.quantity - tt.sold - tt.reserved
+            if attendee_delta > available_attendees:
+                raise SoldOutError(max(0, available_attendees // people))
+            opt["reserved"] = int(opt.get("reserved", 0)) + quantity
+            options[target_idx] = opt
+            tt.group_options = options
+            tt.reserved += attendee_delta
+            self._ticket_types.save_counts(tt)
+            available_after = tt.quantity - tt.sold - tt.reserved
+            return ReservationOutcome(
+                ticket_type_id=tt.id,
+                event_id=tt.event_id,
+                quantity=quantity,
+                available_after=available_after,
+                became_sold_out=available_after == 0,
+                unit_price_minor=int(opt["price_minor"]),
+                phase_name=None,
+                group_min_quantity=None,
+                group_option_id=str(opt["id"]),
+                attendee_seats=attendee_delta,
+                gender="",
+            )
+
         # Availability — decided from the LOCKED row, never a cache.
         available = tt.quantity - tt.sold - tt.reserved
         if quantity > available:
@@ -184,8 +242,41 @@ class RowLockReservationStrategy(ReservationStrategy):
             gender=applied_gender,
         )
 
-    def release(self, *, ticket_type_id: uuid.UUID | str, quantity: int) -> ReservationOutcome:
+    def release(
+        self,
+        *,
+        ticket_type_id: uuid.UUID | str,
+        quantity: int,
+        group_option_id: str = "",
+    ) -> ReservationOutcome:
         tt = self._lock(ticket_type_id)
+
+        if getattr(tt, "ticket_kind", "general") == "group_pass" and tt.group_options:
+            options = [dict(opt) for opt in tt.group_options]
+            target_idx = next(
+                (i for i, opt in enumerate(options) if str(opt.get("id")) == group_option_id),
+                0,
+            )
+            opt = options[target_idx]
+            opt_reserved = int(opt.get("reserved", 0))
+            people = int(opt.get("people") or 1)
+            bookings_released = min(quantity, opt_reserved) if group_option_id else min(quantity // people or quantity, opt_reserved)
+            attendees_released = min(bookings_released * people, tt.reserved)
+            opt["reserved"] = max(0, opt_reserved - bookings_released)
+            options[target_idx] = opt
+            tt.group_options = options
+            tt.reserved -= attendees_released
+            self._ticket_types.save_counts(tt)
+            available_after = tt.quantity - tt.sold - tt.reserved
+            return ReservationOutcome(
+                ticket_type_id=tt.id,
+                event_id=tt.event_id,
+                quantity=bookings_released,
+                available_after=available_after,
+                became_sold_out=False,
+                group_option_id=str(opt.get("id") or ""),
+                attendee_seats=attendees_released,
+            )
 
         # Clamp to what's actually reserved so a duplicate release (a retry, or
         # booking releasing an already-expired hold) is a safe no-op rather than
@@ -203,8 +294,43 @@ class RowLockReservationStrategy(ReservationStrategy):
             became_sold_out=False,  # releasing only frees capacity
         )
 
-    def confirm_sold(self, *, ticket_type_id: uuid.UUID | str, quantity: int) -> ReservationOutcome:
+    def confirm_sold(
+        self,
+        *,
+        ticket_type_id: uuid.UUID | str,
+        quantity: int,
+        group_option_id: str = "",
+    ) -> ReservationOutcome:
         tt = self._lock(ticket_type_id)
+
+        if getattr(tt, "ticket_kind", "general") == "group_pass" and tt.group_options:
+            options = [dict(opt) for opt in tt.group_options]
+            target_idx = next(
+                (i for i, opt in enumerate(options) if str(opt.get("id")) == group_option_id),
+                0,
+            )
+            opt = options[target_idx]
+            opt_reserved = int(opt.get("reserved", 0))
+            people = int(opt.get("people") or 1)
+            bookings_moved = min(quantity, opt_reserved) if group_option_id else min(quantity // people or quantity, opt_reserved)
+            attendees_moved = min(bookings_moved * people, tt.reserved)
+            opt["reserved"] = max(0, opt_reserved - bookings_moved)
+            opt["sold"] = int(opt.get("sold", 0)) + bookings_moved
+            options[target_idx] = opt
+            tt.group_options = options
+            tt.reserved -= attendees_moved
+            tt.sold += attendees_moved
+            self._ticket_types.save_counts(tt)
+            available_after = tt.quantity - tt.sold - tt.reserved
+            return ReservationOutcome(
+                ticket_type_id=tt.id,
+                event_id=tt.event_id,
+                quantity=bookings_moved,
+                available_after=available_after,
+                became_sold_out=False,
+                group_option_id=str(opt.get("id") or ""),
+                attendee_seats=attendees_moved,
+            )
 
         # Move reserved -> sold. Clamp to reserved so a retried confirm can't
         # double-count sold (availability is unchanged by this move).

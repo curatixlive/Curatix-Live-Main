@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils/cn';
 export function MobileMenu({ variant = 'icon' }: { variant?: 'icon' | 'tab' }) {
   const pathname = usePathname() ?? '';
   const [open, setOpen] = React.useState(false);
+  const contentRef = React.useRef<HTMLDivElement>(null);
 
   // A drawer left open over the page you just asked for is the most common
   // mobile-dashboard annoyance: close on any navigation.
@@ -58,11 +59,20 @@ export function MobileMenu({ variant = 'icon' }: { variant?: 'icon' | 'tab' }) {
         )}
       </DrawerTrigger>
       <DrawerContent
+        ref={contentRef}
         side="left"
         bare
         hideClose
         aria-describedby={undefined}
-        className="w-[68%] max-w-[15rem] border-white/10 sm:max-w-[16rem] bg-[linear-gradient(180deg,#1c1240_0%,#120a2b_55%,#0d0720_100%)] text-white"
+        onOpenAutoFocus={(event) => {
+          // Radix FocusScope strips <a> links and auto-focuses the first <button>
+          // ("Event"), drawing a focus border around it on open. Focus the drawer
+          // container instead so keyboard navigation starts inside without
+          // highlighting "Event".
+          event.preventDefault();
+          contentRef.current?.focus({ preventScroll: true });
+        }}
+        className="w-[68%] max-w-[15rem] border-white/10 bg-organizer-chrome text-white focus:outline-none sm:max-w-[16rem]"
       >
         <DrawerTitle className="border-b border-white/10 px-5 py-4 text-white">
           Organizer menu

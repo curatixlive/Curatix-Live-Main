@@ -323,7 +323,7 @@ class OrganizerRepository:
                 # to its organization — no extra query.
                 "organization__verified_level",
             )
-            .order_by("-created_at")
+            .order_by("-created_at", "-id")
         )
         if status:
             queryset = queryset.filter(status=status)
@@ -470,7 +470,7 @@ class OrganizerRepository:
                     .values("id")[:1]
                 )
             )
-            .order_by("-created_at")
+            .order_by("-created_at", "-id")
         )
         if event_id:
             queryset = queryset.filter(event_id=event_id)
@@ -1408,7 +1408,7 @@ class OrganizerRepository:
                 "payment__booking__event__id",
                 "payment__booking__event__title",
             )
-            .order_by("-created_at")
+            .order_by("-created_at", "-id")
         )
         if event_id:
             queryset = queryset.filter(payment__booking__event_id=event_id)

@@ -16,7 +16,7 @@ const drawerVariants = cva(
     variants: {
       side: {
         bottom:
-          'inset-x-0 bottom-0 max-h-[90vh] rounded-t-2xl border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
+          'inset-x-0 bottom-0 max-h-[90dvh] rounded-t-2xl border-t pb-[env(safe-area-inset-bottom)] data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
         right:
           'inset-y-0 right-0 h-full w-full max-w-md border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right',
         left: 'inset-y-0 left-0 h-full w-full max-w-md border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left',
@@ -27,7 +27,7 @@ const drawerVariants = cva(
          * bottom variant sets, or the panel would enter diagonally at `lg`.
          */
         responsive:
-          'inset-x-0 bottom-0 max-h-[90vh] rounded-t-2xl border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom lg:inset-y-0 lg:right-auto lg:h-full lg:max-h-none lg:w-full lg:max-w-md lg:rounded-t-none lg:border-r lg:border-t-0 lg:data-[state=closed]:slide-out-to-left lg:data-[state=closed]:slide-out-to-top-0 lg:data-[state=open]:slide-in-from-left lg:data-[state=open]:slide-in-from-top-0',
+          'inset-x-0 bottom-0 max-h-[90dvh] rounded-t-2xl border-t pb-[env(safe-area-inset-bottom)] data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom lg:inset-y-0 lg:right-auto lg:h-full lg:max-h-none lg:w-full lg:max-w-md lg:rounded-t-none lg:border-r lg:border-t-0 lg:pb-0 lg:data-[state=closed]:slide-out-to-left lg:data-[state=closed]:slide-out-to-top-0 lg:data-[state=open]:slide-in-from-left lg:data-[state=open]:slide-in-from-top-0',
       },
     },
     defaultVariants: { side: 'bottom' },
