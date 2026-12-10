@@ -103,7 +103,7 @@ export function AttendeeDetails({
         );
       })}
       {showErrors ? (
-        <p role="alert" className="text-body-sm text-destructive">
+        <p role="alert" className="text-body-sm font-medium text-foreground">
           Fill in the details above to continue.
         </p>
       ) : null}
