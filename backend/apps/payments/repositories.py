@@ -47,14 +47,20 @@ class PaymentRepository(BaseRepository[Payment]):
         where money went — which is the one thing a financial record may never
         be, however correct the arithmetic underneath it happens to be.
         """
-        captured = Payment.objects.filter(
+        captured_qs = Payment.objects.filter(
             booking__event_id=event_id,
             status__in=(PaymentStatus.PAID, PaymentStatus.REFUNDED),
-        ).aggregate(
+        )
+        captured = captured_qs.aggregate(
             gross=Sum("amount_minor"),
-            platform_fee=Sum("booking__platform_fee_minor"),
             donations=Sum("booking__donation_amount_minor"),
         )
+        # The fee is charged ON TOP of the ticket price, so a full refund hands
+        # it back to the customer along with everything else. Counting it again
+        # here would take it out of the organizer's pocket a second time.
+        captured["platform_fee"] = captured_qs.filter(status=PaymentStatus.PAID).aggregate(
+            fee=Sum("booking__platform_fee_minor")
+        )["fee"]
         refunds = Refund.objects.filter(payment__booking__event_id=event_id).aggregate(
             total=Sum("amount_minor")
         )

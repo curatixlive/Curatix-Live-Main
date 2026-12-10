@@ -47,7 +47,13 @@ def handle_payment_refunded(payload: dict) -> None:
     if payment is None:
         logger.warning("settlements.refunded.payment_missing", extra=payload)
         return
+    amount = int(payload.get("amount_minor") or payment.amount_minor)
+    booking = payment.booking
+    # A refund of everything refundable (total less any retained donation) also
+    # returns the platform fee; a smaller one leaves the fee where it was.
+    full = amount >= booking.total_amount_minor - booking.donation_amount_minor
     build_settlement_service().apply_refund(
-        event=payment.booking.event,
-        amount=int(payload.get("amount_minor") or payment.amount_minor),
+        event=booking.event,
+        amount=amount,
+        fee_returned=booking.platform_fee_minor if full else 0,
     )

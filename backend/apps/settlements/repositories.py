@@ -12,6 +12,7 @@ import uuid
 from datetime import datetime
 
 from django.db.models import F, QuerySet
+from django.db.models.functions import Greatest
 from django.utils import timezone
 
 from core.base_repository import BaseRepository
@@ -74,11 +75,19 @@ class SettlementRepository(BaseRepository[Settlement]):
             updated_at=timezone.now(),
         )
 
-    def add_refund(self, event_id: uuid.UUID | str, *, amount: int) -> None:
-        """refunds += amount, net -= amount — atomically."""
+    def add_refund(self, event_id: uuid.UUID | str, *, amount: int, fee_returned: int = 0) -> None:
+        """refunds += amount, platform_fee -= fee_returned, net recomputed —
+        atomically. `fee_returned` is the platform fee the refund handed back to
+        the customer, which the platform no longer keeps."""
         Settlement.objects.filter(event_id=event_id).update(
             refunds=F("refunds") + amount,
-            net=F("gross") - F("platform_fee") - F("donations") - (F("refunds") + amount),
+            # Clamped: a refund can reach a settlement before its capture did
+            # (event ordering is not guaranteed), and the column is non-negative.
+            platform_fee=Greatest(F("platform_fee") - fee_returned, 0),
+            net=F("gross")
+            - Greatest(F("platform_fee") - fee_returned, 0)
+            - F("donations")
+            - (F("refunds") + amount),
             updated_at=timezone.now(),
         )
 

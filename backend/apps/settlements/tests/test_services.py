@@ -52,10 +52,12 @@ def test_running_totals_reconcile_gross_fee_refunds_net(
     # What the organizer is owed is unchanged in meaning and is the number that
     # matters: two tickets' worth of money, 100000.
     assert s.gross == 151500
-    assert s.platform_fee == 1500
+    # The refunded booking's fee went back to the customer with the refund, so
+    # only the two remaining bookings' fees (1000) are the platform's.
+    assert s.platform_fee == 1000
     assert s.donations == 0
     assert s.refunds == 50500
-    assert s.net == s.gross - s.platform_fee - s.donations - s.refunds == 99500
+    assert s.net == s.gross - s.platform_fee - s.donations - s.refunds == 100000
 
 
 @pytest.mark.django_db
@@ -132,10 +134,10 @@ def test_refund_before_payout_reduces_net_and_the_payout(
     settlement_service.release_payout(s.id)
 
     s.refresh_from_db()
-    # gross 151500, fee 1500, refunds 50500 -> net 99500, and that's what's paid:
+    # gross 151500, fee 1000, refunds 50500 -> net 100000, and that's what's paid:
     # two tickets' worth, the third having been refunded in full.
-    assert s.net == 99500
-    assert list(payout_adapter.payouts_by_key.values())[0]["amount_minor"] == 99500
+    assert s.net == 100000
+    assert list(payout_adapter.payouts_by_key.values())[0]["amount_minor"] == 100000
 
 
 @pytest.mark.django_db

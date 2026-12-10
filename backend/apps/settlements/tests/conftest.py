@@ -251,7 +251,11 @@ def refund(service, *, event, payment: Payment) -> None:
         amount_minor=payment.amount_minor,
         reason="test",
     )
-    service.apply_refund(event=event, amount=payment.amount_minor)
+    service.apply_refund(
+        event=event,
+        amount=payment.amount_minor,
+        fee_returned=payment.booking.platform_fee_minor,
+    )
 
 
 def approve(settlement, gateway: str = "fake") -> None:

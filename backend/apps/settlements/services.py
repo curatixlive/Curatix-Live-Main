@@ -92,7 +92,7 @@ class SettlementService:
         self._settlements.ensure_for_event(event.id, releasable_at=self._releasable_at(event))
         self._settlements.add_confirmed(event.id, amount=amount, fee=fee, donation=donation)
 
-    def apply_refund(self, *, event, amount: int) -> None:
+    def apply_refund(self, *, event, amount: int, fee_returned: int = 0) -> None:
         """PaymentRefunded → refunds += amount, net -= amount. If the settlement
         was ALREADY paid, this is the exceptional refund-after-payout case: it is
         NOT silently applied — it's flagged as an adjustment for manual
@@ -100,7 +100,7 @@ class SettlementService:
         settlement = self._settlements.get_by_event(event.id)
         if settlement is None:
             self._settlements.ensure_for_event(event.id, releasable_at=self._releasable_at(event))
-            self._settlements.add_refund(event.id, amount=amount)
+            self._settlements.add_refund(event.id, amount=amount, fee_returned=fee_returned)
             return
         if settlement.status == SettlementStatus.PAID:
             logger.warning(
@@ -114,7 +114,7 @@ class SettlementService:
                 error="refund after payout — manual reconciliation required",
             )
             return
-        self._settlements.add_refund(event.id, amount=amount)
+        self._settlements.add_refund(event.id, amount=amount, fee_returned=fee_returned)
 
     # --- ReleasePayout (scheduled, idempotent, locked, reliable) -----------
 
