@@ -210,7 +210,7 @@ export function SelectFilter({
   const id = React.useId();
   const active = Boolean(value);
   return (
-    <div className="relative">
+    <div className="relative min-w-0 max-w-full">
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
@@ -219,7 +219,7 @@ export function SelectFilter({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className={cn(
-          'h-control appearance-none rounded-full border pl-4 pr-9 text-label outline-none transition-colors',
+          'h-control w-full max-w-full appearance-none truncate rounded-full border pl-4 pr-9 text-label outline-none transition-colors',
           'focus-visible:ring-2 focus-visible:ring-ring',
           TOOLBAR_CONTROL,
           filterStateClass(active),

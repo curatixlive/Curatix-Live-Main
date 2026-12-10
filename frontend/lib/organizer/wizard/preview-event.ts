@@ -1,6 +1,7 @@
-import type { EventContent } from '@/lib/api/event-content';
+import type { EventContent, EventSlot } from '@/lib/api/event-content';
 import type { EventDetail, SalePhase, TicketTier } from '@/lib/api/types';
 import type { Draft, DraftPhase, DraftTier } from './model';
+import { groupAttendeeCapacity } from './tickets';
 
 /**
  * The draft, shaped as the API would return it — so the Studio's preview can
@@ -69,26 +70,56 @@ function activePhase(phases: SalePhase[], now: number): SalePhase | null {
   );
 }
 
-export function draftTierToTicketTier(tier: DraftTier, eventId: string, now: number): TicketTier {
-  const price = toMinor(tier.price);
-  const quantity = Number(tier.quantity) || 0;
-  const phases = tier.phases.map(toPhase);
+export function draftTierToTicketTier(
+  tier: DraftTier,
+  eventId: string,
+  now: number,
+  position = 0,
+): TicketTier {
+  const kind = tier.ticketKind ?? 'general';
+  const groupOpts = tier.groupOptions ?? [];
+  const resolvedGroupOptions =
+    kind === 'group_pass' && groupOpts.length > 0
+      ? groupOpts.map((opt) => ({
+          id: opt.id,
+          people: Number(opt.people) || 1,
+          price_minor: toMinor(opt.price),
+          quantity: Number(opt.quantity) || 1,
+          sold: 0,
+          reserved: 0,
+        }))
+      : undefined;
+  const price =
+    kind === 'free_entry'
+      ? 0
+      : resolvedGroupOptions
+        ? Math.min(...resolvedGroupOptions.map((opt) => opt.price_minor))
+        : toMinor(tier.price);
+  const quantity = resolvedGroupOptions
+    ? groupAttendeeCapacity(groupOpts)
+    : Number(tier.quantity) || 0;
+  const phases = kind === 'free_entry' ? [] : tier.phases.map(toPhase);
   const current = activePhase(phases, now);
-  const startsOk = !tier.saleStart || new Date(tier.saleStart).getTime() <= now;
-  const endsOk = !tier.saleEnd || new Date(tier.saleEnd).getTime() > now;
+  const immediate =
+    tier.saleAvailability === 'immediate' ||
+    (!tier.saleAvailability && !tier.saleStart && !tier.saleEnd);
+  const saleStart = immediate ? '' : tier.saleStart;
+  const saleEnd = immediate ? '' : tier.saleEnd;
+  const startsOk = !saleStart || new Date(saleStart).getTime() <= now;
+  const endsOk = !saleEnd || new Date(saleEnd).getTime() > now;
 
   return {
     id: tier.serverId ?? tier.key,
     event_id: eventId,
-    // The wizard's tier form has no session field yet (sessions are a
-    // step of their own and only exist once the draft is saved), so a
-    // previewed tier belongs to no session — which is the honest shape
-    // for a draft and renders the panel exactly as a single-show event.
-    slot_id: null,
+    slot_id: tier.slotId || null,
     name: tier.name.trim() || 'Ticket',
+    ticket_kind: kind,
     description: tier.description.trim(),
+    ...(tier.extendedDescription?.trim()
+      ? { extended_description: tier.extendedDescription.trim() }
+      : {}),
     perks: tier.perks.map((perk) => perk.trim()).filter(Boolean),
-    position: 0,
+    position,
     price,
     effective_price: current ? current.price : price,
     current_phase: current
@@ -106,9 +137,15 @@ export function draftTierToTicketTier(tier: DraftTier, eventId: string, now: num
     quantity,
     sold: 0,
     available: quantity,
-    sale_start: toIso(tier.saleStart),
-    sale_end: toIso(tier.saleEnd),
+    sale_start: toIso(saleStart),
+    sale_end: toIso(saleEnd),
+    min_per_order: Number(tier.minPerOrder) || 1,
     max_per_order: Number(tier.maxPerOrder) || 10,
+    ...(tier.accessScope ? { access_scope: tier.accessScope } : {}),
+    ...(tier.selectedDates ? { selected_dates: tier.selectedDates } : {}),
+    ...(tier.selectedSlotIds ? { selected_slot_ids: tier.selectedSlotIds } : {}),
+    ...(tier.buyerInfo ? { buyer_info_config: tier.buyerInfo } : {}),
+    ...(resolvedGroupOptions ? { group_options: resolvedGroupOptions } : {}),
     is_on_sale: startsOk && endsOk && quantity > 0,
     version: tier.version ?? 1,
     created_at: new Date(now).toISOString(),
@@ -121,10 +158,38 @@ export function draftToPreview(
   /** Injected so a render is deterministic and testable — and so the preview
    *  and the phase badge it draws agree on "now". */
   now: number = Date.now(),
+  extraContent?: Partial<EventContent>,
 ): { event: EventDetail; tiers: TicketTier[]; content: EventContent } {
   const eventId = draft.eventId ?? 'preview';
-  const tiers = draft.tiers.map((tier) => draftTierToTicketTier(tier, eventId, now));
+  const tiers = draft.tiers.map((tier, index) => draftTierToTicketTier(tier, eventId, now, index));
   const sellable = tiers.filter((tier) => tier.is_on_sale);
+
+  const pendingSlotRows: EventSlot[] = draft.pendingSlots
+    .map((slot, index): EventSlot | null => {
+      const startsIso = toIso(slot.startsAt);
+      if (!startsIso) return null;
+      return {
+        id: slot.tempId,
+        label: slot.label.trim(),
+        starts_at: startsIso,
+        ends_at: toIso(slot.endsAt),
+        position: index,
+        is_active: true,
+        event_date: slot.eventDate || slot.startsAt.slice(0, 10),
+        template_id: slot.templateId || '',
+      };
+    })
+    .filter((slot): slot is EventSlot => slot !== null);
+
+  const existingSlots = extraContent?.slots ?? [];
+  const slots: EventSlot[] = [...existingSlots, ...pendingSlotRows].sort(
+    (a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at),
+  );
+  const derivedStart =
+    toIso(draft.startsAt) ??
+    slots[0]?.starts_at ??
+    (draft.schedule.selectedDates[0] ? toIso(`${draft.schedule.selectedDates[0]}T18:00`) : null) ??
+    new Date(now).toISOString();
 
   const event: EventDetail = {
     id: eventId,
@@ -155,7 +220,7 @@ export function draftToPreview(
     // The page needs an instant to format. An unset date previews as now,
     // which is the least misleading placeholder — the Review step is what
     // refuses to publish without a real future start.
-    starts_at: toIso(draft.startsAt) ?? new Date(now).toISOString(),
+    starts_at: derivedStart,
     poster_url: draft.posterUrl,
     // Derived exactly as `ticketing` derives the denormalised columns it
     // writes back after a save: cheapest sellable price, total remaining.
@@ -194,12 +259,12 @@ export function draftToPreview(
    * The cover image still previews, because it rides `poster_url` on the draft.
    */
   const content: EventContent = {
-    media: [],
-    faqs: [],
-    timeline: [],
-    slots: [],
-    crew: [],
-    questions: [],
+    media: extraContent?.media ?? [],
+    faqs: extraContent?.faqs ?? [],
+    timeline: extraContent?.timeline ?? [],
+    slots,
+    crew: extraContent?.crew ?? [],
+    questions: extraContent?.questions ?? [],
   };
 
   return { event, tiers, content };

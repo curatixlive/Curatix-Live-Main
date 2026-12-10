@@ -94,7 +94,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             </ToastPrimitive.Root>
           );
         })}
-        <ToastPrimitive.Viewport className="fixed bottom-0 right-0 z-toast flex w-full max-w-[24rem] flex-col gap-2 p-4 outline-none" />
+        <ToastPrimitive.Viewport className="fixed inset-x-0 top-16 z-toast mx-auto flex w-full max-w-[24rem] flex-col gap-2 px-4 outline-none sm:inset-x-auto sm:bottom-0 sm:right-0 sm:top-auto sm:mx-0 sm:p-4" />
       </ToastPrimitive.Provider>
     </ToastContext.Provider>
   );

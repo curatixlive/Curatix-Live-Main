@@ -9,6 +9,11 @@ from rest_framework import serializers
 from .models import Booking, BookingItem, Ticket
 
 
+class AttendeeDetailInputSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    phone = serializers.CharField(max_length=32, required=False, allow_blank=True, default="")
+
+
 class BookingItemRequestSerializer(serializers.Serializer):
     ticket_type_id = serializers.UUIDField()
     quantity = serializers.IntegerField(min_value=1)
@@ -16,6 +21,11 @@ class BookingItemRequestSerializer(serializers.Serializer):
     gender = serializers.ChoiceField(
         choices=["male", "female"], required=False, allow_blank=True, default=""
     )
+    #: Selected Group Pass option id when booking a Group Pass tier.
+    group_option_id = serializers.CharField(
+        required=False, allow_blank=True, default="", max_length=64
+    )
+    attendee_details = AttendeeDetailInputSerializer(many=True, required=False, default=list)
 
 
 class CreateBookingRequestSerializer(serializers.Serializer):

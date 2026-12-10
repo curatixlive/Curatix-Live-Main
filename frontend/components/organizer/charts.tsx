@@ -329,9 +329,9 @@ export function BarList({
   const max = Math.max(...items.map((item) => item.value), 1);
 
   return (
-    <ul className={cn('flex flex-col gap-stack', className)}>
+    <ul className={cn('flex min-w-0 flex-col gap-stack', className)}>
       {items.map((item) => (
-        <li key={item.label} className="flex flex-col gap-1">
+        <li key={item.label} className="flex min-w-0 flex-col gap-1">
           <div className="flex items-baseline justify-between gap-3">
             <span
               className={cn(

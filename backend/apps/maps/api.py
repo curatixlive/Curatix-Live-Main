@@ -218,13 +218,47 @@ class VenueAutocompleteView(_AutocompleteResponseMixin, APIView):
     @extend_schema(
         parameters=[
             OpenApiParameter("q", str, required=True),
+            OpenApiParameter("city", str, description="Optional city to filter/bias venue results"),
             OpenApiParameter("session_token", str, description="Groups keystrokes for billing"),
             OpenApiParameter("country", str, description="ISO 3166-1 alpha-2, e.g. `in`"),
         ],
         responses={200: None},
     )
     def get(self, request: Request) -> Response:
-        return self._suggestions(request, types=_VENUE_TYPES)
+        raw_q = request.query_params.get("q", "").strip()
+        city = request.query_params.get("city", "").strip()
+        biased_q = f"{raw_q}, {city}" if city and city.lower() not in raw_q.lower() else raw_q
+        suggestions = _guard(
+            _service().autocomplete,
+            biased_q,
+            session_token=request.query_params.get("session_token", ""),
+            country=request.query_params.get("country", ""),
+            origin=_coordinates(request),
+            types=_VENUE_TYPES,
+        )
+        if city:
+            city_lower = city.lower()
+            city_matched = [
+                s
+                for s in suggestions
+                if city_lower in s.description.lower() or city_lower in s.secondary_text.lower()
+            ]
+            if city_matched:
+                suggestions = city_matched
+        return Response(
+            {
+                "data": [
+                    {
+                        "place_id": s.place_id,
+                        "description": s.description,
+                        "main_text": s.main_text,
+                        "secondary_text": s.secondary_text,
+                        "types": s.types,
+                    }
+                    for s in suggestions
+                ]
+            }
+        )
 
 
 class CityAutocompleteView(_AutocompleteResponseMixin, APIView):

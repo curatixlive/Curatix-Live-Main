@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging
 import re
 import uuid
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Protocol
 
 from django.conf import settings
@@ -83,6 +83,7 @@ from .repositories import (
     CrewMemberRepository,
     EventCoHostRepository,
     EventCrewRepository,
+    EventDateRepository,
     EventRepository,
     EventSlotRepository,
     EventWaitlistRepository,
@@ -93,6 +94,26 @@ from .selectors import invalidate_event_caches
 from .slugs import event_slug
 
 logger = logging.getLogger(__name__)
+
+
+def _sync_schedule_dates(event_id, schedule_config: dict | None) -> None:
+    """Keep EventDate rows aligned with `Event.schedule_config.selected_dates`."""
+    if not isinstance(schedule_config, dict):
+        return
+    raw_dates = schedule_config.get("selected_dates")
+    if not isinstance(raw_dates, list):
+        return
+    parsed: list[date] = []
+    for item in raw_dates:
+        if isinstance(item, date):
+            parsed.append(item)
+        elif isinstance(item, str) and item:
+            try:
+                parsed.append(date.fromisoformat(item[:10]))
+            except ValueError:
+                continue
+    if parsed or raw_dates == []:
+        EventDateRepository().sync_for_event(event_id=event_id, dates=parsed)
 
 
 def _validate_schedule_against_stored(event: Event, changes: dict) -> None:
@@ -183,6 +204,7 @@ _EDITABLE_FIELDS = (
     "longitude",
     "starts_at",
     "ends_at",
+    "schedule_config",
     # Content fields — same PATCH, same optimistic lock, same cache
     # invalidation. They are editable rather than read-only because the
     # alternative is a column the event page renders that nobody can ever
@@ -482,6 +504,7 @@ class EventService:
         longitude=None,
         category: str = "",
         custom_category=None,
+        schedule_config: dict | None = None,
     ) -> Event:
         org = self._organizations.get_active_by_id(organization_id)
         if org is None:
@@ -506,6 +529,7 @@ class EventService:
                 organization_id=org.id,
                 category=category,
                 custom_category_id=custom_category_id,
+                schedule_config=schedule_config,
                 title=title,
                 venue=venue,
                 city=city,
@@ -525,6 +549,8 @@ class EventService:
             # We already hold the loaded org — attach it so serializing the
             # response doesn't lazy-load organization.name (an N+1).
             event.organization = org
+            if schedule_config:
+                _sync_schedule_dates(event.id, schedule_config)
 
             uow.publish(
                 EVENT_CREATED,
@@ -630,6 +656,10 @@ class EventService:
             if not applied:
                 # The row moved on (a concurrent edit) since the client's read.
                 raise StaleEventVersionError()
+            if "schedule_config" in applied_changes and isinstance(
+                applied_changes["schedule_config"], dict
+            ):
+                _sync_schedule_dates(event.id, applied_changes["schedule_config"])
 
             if material:
                 uow.publish(
@@ -1359,7 +1389,7 @@ _EDITABLE_TIMELINE_FIELDS = ("label", "description", "starts_at", "position")
 #: not a chooser.
 MAX_SLOTS_PER_EVENT = 60
 
-_EDITABLE_SLOT_FIELDS = ("label", "starts_at", "ends_at", "position", "is_active")
+_EDITABLE_SLOT_FIELDS = ("label", "starts_at", "ends_at", "position", "is_active", "template_id")
 
 
 def _applied(changes: dict, editable: tuple[str, ...]) -> dict:
@@ -1395,6 +1425,7 @@ class EventContentService:
         content,
         storage: StoragePort,
         slots: EventSlotRepository | None = None,
+        dates: EventDateRepository | None = None,
         crew: CrewMemberRepository | None = None,
         lineups: EventCrewRepository | None = None,
     ) -> None:
@@ -1402,6 +1433,7 @@ class EventContentService:
         self._content = content
         self._storage = storage
         self._slots = slots or EventSlotRepository()
+        self._dates = dates or EventDateRepository()
         self._crew = crew or CrewMemberRepository()
         self._lineups = lineups or EventCrewRepository()
 
@@ -2015,6 +2047,8 @@ class EventContentService:
         label: str = "",
         ends_at=None,
         position: int = 0,
+        event_date: date | None = None,
+        template_id: str = "",
     ) -> EventSlot:
         event = self._owned(event_id=event_id, actor_id=actor_id)
         if self._slots.list_for_event(event.id, active_only=False).count() >= MAX_SLOTS_PER_EVENT:
@@ -2023,7 +2057,15 @@ class EventContentService:
                 "Run a longer season as separate events."
             )
 
+        resolved_day = event_date or (starts_at.date() if isinstance(starts_at, datetime) else None)
+        clean_template = (template_id or "").strip()[:64]
+
         with UnitOfWork():
+            event_date_row = (
+                self._dates.get_or_create_for_date(event_id=event.id, event_date=resolved_day)
+                if resolved_day is not None
+                else None
+            )
             try:
                 # Its own savepoint: a unique-constraint violation aborts the
                 # transaction it happens in, so catching it without one would
@@ -2035,9 +2077,13 @@ class EventContentService:
                         starts_at=starts_at,
                         ends_at=ends_at,
                         position=position,
+                        event_date_id=event_date_row.id if event_date_row is not None else None,
+                        template_id=clean_template,
                     )
             except IntegrityError as exc:
                 raise DuplicateSlotError() from exc
+            if event_date_row is not None:
+                slot.event_date = event_date_row
             self._sync_event_window(event)
             transaction.on_commit(lambda: invalidate_event_caches(event.id))
         return slot
@@ -2055,7 +2101,8 @@ class EventContentService:
         if slot is None:
             raise EventNotFoundError(str(slot_id))
         applied = _applied(changes, _EDITABLE_SLOT_FIELDS)
-        if not applied:
+        requested_day = changes.get("event_date")
+        if not applied and "event_date" not in changes:
             raise InvalidInputError("Provide at least one field to update.")
 
         # Checked against the MERGED row, not the payload: moving only the start
@@ -2069,6 +2116,22 @@ class EventContentService:
             raise InvalidInputError("This slot ends before it starts — check the times.")
 
         with UnitOfWork():
+            if requested_day is not None:
+                event_date_row = self._dates.get_or_create_for_date(
+                    event_id=event.id, event_date=requested_day
+                )
+                applied["event_date_id"] = event_date_row.id
+                slot.event_date = event_date_row
+            elif (
+                "starts_at" in applied
+                and isinstance(merged_start, datetime)
+                and slot.event_date_id is None
+            ):
+                event_date_row = self._dates.get_or_create_for_date(
+                    event_id=event.id, event_date=merged_start.date()
+                )
+                applied["event_date_id"] = event_date_row.id
+                slot.event_date = event_date_row
             try:
                 with transaction.atomic():
                     self._slots.update_fields(slot, **applied)

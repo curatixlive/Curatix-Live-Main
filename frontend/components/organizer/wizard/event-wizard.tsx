@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, CopyPlus, Eye, Redo2, RefreshCw, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { fetchOwnerSlots } from '@/lib/api/event-content';
@@ -14,8 +14,10 @@ import { useInvalidateOrganizer } from '@/lib/organizer/queries';
 import { describePublishFailure } from '@/lib/organizer/publish-error';
 import { FlatFormContext } from './fields';
 import {
+  POSTER_BLOCKER,
   completion,
   createGaps,
+  draftStorageKey,
   priceSummary,
   stepStatus,
   validate,
@@ -30,6 +32,7 @@ import {
   phaseAt,
   phaseIndex,
   phaseOf,
+  type PhaseId,
   type PhaseMember,
 } from '@/lib/organizer/wizard/phases';
 import { CouponsStep, usePendingCouponFlush } from './coupons-step';
@@ -327,12 +330,18 @@ export function EventWizard({
    * The SAME query key the sessions editor writes through, so adding a session
    * on the Schedule step is visible in the tier form without a reload.
    */
+  const queryClient = useQueryClient();
   const slotsQuery = useQuery({
     queryKey: ['event-slots', draft.eventId],
     queryFn: () => fetchOwnerSlots(draft.eventId as string),
     enabled: Boolean(draft.eventId),
   });
   const sessions = React.useMemo(() => slotsQuery.data ?? [], [slotsQuery.data]);
+
+  React.useEffect(() => {
+    if (!draft.eventId || wizard.savedAt == null) return;
+    void queryClient.invalidateQueries({ queryKey: ['event-slots', draft.eventId] });
+  }, [draft.eventId, wizard.savedAt, queryClient]);
 
   const [step, setStep] = React.useState<StepId>('basics');
   const [previewOpen, setPreviewOpen] = React.useState(false);
@@ -344,32 +353,41 @@ export function EventWizard({
   // length of the visit keeps focus, and anchors, clear of it. WCAG 2.4.11.
   React.useEffect(() => {
     const root = document.documentElement;
-    root.style.scrollPaddingBottom = 'calc(var(--bottom-nav-height) + 6rem)';
+    root.style.scrollPaddingBottom = '7.5rem';
     return () => {
       root.style.scrollPaddingBottom = '';
     };
   }, []);
 
+  const livePreviewContent = React.useMemo(() => ({ slots: sessions }), [sessions]);
+
   /**
-   * PREVIEW OPENS A TAB, not an embedded pane.
+   * PREVIEW OPENS A TAB, with an inline drawer fallback if popups are blocked.
    *
-   * It can, because the draft is in `localStorage` and a second tab on the
-   * same origin reads the same store — so this needs no save, no event id and
-   * no endpoint. `?eventId=` only picks WHICH draft key, mirroring the
-   * wizard's own two-keys rule for a new event versus an edit.
-   *
-   * The draft is flushed to storage first. Autosave is debounced, so pressing
-   * Preview seconds after typing would otherwise open a tab showing the draft
-   * as it was before the last few keystrokes — the one moment that is
-   * guaranteed to look like a bug.
+   * Flushes the current draft synchronously to `localStorage` before opening
+   * so unsaved keystrokes appear immediately. Uses `existing?.event.id ??
+   * draft.eventId` so an auto-saved or newly saved draft resolves via its event
+   * id (and falls back to backend loading on `/dashboard/events/preview`).
    */
   const openPreview = () => {
-    // The wizard stores its local draft under the EXISTING event's id (an edit)
-    // or none (a new event) — not under `draft.eventId`, which is also set once
-    // a brand-new draft has been saved. Using that here sent Preview looking
-    // for a key nothing had written: "No draft found" right after "Saved".
-    const query = existing ? `?eventId=${encodeURIComponent(existing.event.id)}` : '';
-    window.open(`/dashboard/events/preview${query}`, '_blank', 'noopener,noreferrer');
+    const targetEventId = existing?.event.id ?? (draft.eventId || null);
+    if (user) {
+      try {
+        window.localStorage.setItem(draftStorageKey(user.id, targetEventId), JSON.stringify(draft));
+      } catch {
+        // Blocked or full storage — `/dashboard/events/preview?eventId=...`
+        // still falls back to loading saved events from the API.
+      }
+    }
+    const query = targetEventId ? `?eventId=${encodeURIComponent(targetEventId)}` : '';
+    const opened = window.open(`/dashboard/events/preview${query}`, '_blank');
+    if (opened) {
+      opened.opener = null;
+    } else {
+      // Mobile browsers and strict popup blockers return null; show the
+      // built-in preview sheet instead of doing nothing.
+      setPreviewOpen(true);
+    }
   };
 
   const [posterFile, setPosterFile] = React.useState<File | null>(null);
@@ -383,23 +401,56 @@ export function EventWizard({
   // destination, and a pre-flattened string has already discarded both.
   const [publishError, setPublishError] = React.useState<unknown>(null);
 
-  const issues = React.useMemo(() => validate(draft), [draft]);
-  // Holding back "this is empty" until the organiser has engaged. A blank form
-  // used to open as a column of red borders and "A title is required" under every
-  // field — errors about work nobody had been asked to do yet.
-  const [attempted, setAttempted] = React.useState(false);
+  const serverSlotsForValidation = draft.eventId && slotsQuery.isSuccess ? sessions : undefined;
+  const issues = React.useMemo(
+    () => validate(draft, new Date(), serverSlotsForValidation),
+    [draft, serverSlotsForValidation],
+  );
+  const [attemptedAll, setAttemptedAll] = React.useState(false);
+  const [attemptedPhases, setAttemptedPhases] = React.useState<Set<PhaseId>>(() => new Set());
+  const markAttempted = React.useCallback((targetPhase?: PhaseId) => {
+    if (!targetPhase) {
+      setAttemptedAll(true);
+      return;
+    }
+    setAttemptedPhases((prev) => {
+      if (prev.has(targetPhase)) return prev;
+      const next = new Set(prev);
+      next.add(targetPhase);
+      return next;
+    });
+  }, []);
   const shownIssues = React.useMemo(
     () =>
-      attempted || draft.eventId ? issues : issues.filter((issue) => issue.kind !== 'required'),
-    [attempted, draft.eventId, issues],
+      issues.filter(
+        (issue) =>
+          issue.kind !== 'required' ||
+          attemptedAll ||
+          Boolean(draft.eventId) ||
+          attemptedPhases.has(phaseOf(issue.step)),
+      ),
+    [attemptedAll, attemptedPhases, draft.eventId, issues],
   );
   const checklist = React.useMemo(
     () => checklistItems(draft, issues, missingForSave(draft), orgs),
     [draft, issues, orgs],
   );
+  const missingTiersError =
+    !coHostEditing && draft.tiers.length === 0 && (attemptedAll || attemptedPhases.has('tickets'))
+      ? 'Add at least one ticket type before continuing.'
+      : undefined;
+  const missingPosterError =
+    !coHostEditing && !draft.posterUrl && (attemptedAll || attemptedPhases.has('media'))
+      ? POSTER_BLOCKER
+      : undefined;
   // The marks follow what the organiser can SEE: a required field they have not
   // reached yet is "to do", not a red alert on a form nobody has touched.
-  const status = React.useMemo(() => stepStatus(draft, shownIssues), [draft, shownIssues]);
+  const status = React.useMemo(() => {
+    const base = stepStatus(draft, shownIssues);
+    if (missingTiersError) base.tickets = 'error';
+    if (missingPosterError) base.media = 'error';
+    return base;
+  }, [draft, shownIssues, missingTiersError, missingPosterError]);
   const percent = completion(draft);
 
   const tierIssues = React.useMemo(() => {
@@ -422,45 +473,130 @@ export function EventWizard({
   const previous = PHASES[index - 1];
   const next = PHASES[index + 1];
 
+  const phaseTroubles = React.useCallback(
+    (targetPhaseId: PhaseId) => {
+      const targetPhase = phaseAt(targetPhaseId);
+      const scope = new Set<string>(targetPhase.members);
+      const result = issues
+        .filter((issue) => scope.has(issue.step))
+        .map((issue) => ({ field: issue.field, message: issue.message, step: issue.step }));
+      if (
+        targetPhaseId === 'where' &&
+        draft.schedule.selectedDates.length === 0 &&
+        !result.some((item) => item.field === 'selectedDates')
+      ) {
+        result.push({
+          step: 'schedule',
+          field: 'selectedDates',
+          message: 'Select at least one event date and configure its session.',
+        });
+      }
+      if (targetPhaseId === 'tickets' && !coHostEditing && draft.tiers.length === 0) {
+        result.push({
+          step: 'tickets',
+          field: 'tiers',
+          message: 'Add at least one ticket type.',
+        });
+      }
+      if (targetPhaseId === 'media' && !coHostEditing && !draft.posterUrl) {
+        result.push({
+          step: 'media',
+          field: 'poster',
+          message: POSTER_BLOCKER,
+        });
+      }
+      return result;
+    },
+    [
+      issues,
+      coHostEditing,
+      draft.tiers.length,
+      draft.posterUrl,
+      draft.schedule.selectedDates.length,
+    ],
+  );
+
+  const phaseBodyRef = React.useRef<HTMLDivElement>(null);
+  const skipTopScrollRef = React.useRef(false);
+  const prevPhaseRef = React.useRef<PhaseId | null>(null);
+  const moveToStep = React.useCallback(
+    (target: StepId) => {
+      skipTopScrollRef.current = false;
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      setStep(target);
+    },
+    [setStep],
+  );
+
+  const focusFirstInvalid = React.useCallback(() => {
+    window.requestAnimationFrame(() => {
+      const firstInvalid = document.querySelector<HTMLElement>(
+        '[aria-invalid="true"], [data-invalid="true"]',
+      );
+      if (!firstInvalid) return;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      firstInvalid.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+      if (typeof firstInvalid.focus === 'function') firstInvalid.focus({ preventScroll: true });
+    });
+  }, []);
+
   /**
-   * FORWARD, AND WHAT IS WRONG WITH THIS STEP IF ANYTHING IS.
-   *
-   * ── WHY IT STILL MOVES ───────────────────────────────────────────────
-   *
-   * The brief asked for validation on Continue as a toast instead of inline
-   * red text. It does NOT block the navigation, and that is deliberate: the
-   * wizard is local-first and every step autosaves, so somebody who wants to
-   * fill in tickets before the venue is doing something reasonable. Refusing
-   * to move would turn a form you can fill in any order into a queue.
-   *
-   * So the toast REPORTS rather than refuses. Publish is still the gate —
-   * `publishBlockers` is what actually stops a half-finished event going out,
-   * and Review lists every one of them.
-   *
-   * One toast, not one per problem: four stacked toasts for four empty fields
-   * is a wall that has to be dismissed four times.
+   * Block forward navigation when the current step has validation failures,
+   * reveal required field errors, highlight them, and focus the first invalid
+   * field.
    */
   const goForward = React.useCallback(
     (target: StepId) => {
-      // EVERY member of the phase being left, not just the one `step` happens
-      // to name. A phase renders five forms at once; reporting only the
-      // problems of whichever one was last jumped to would stay silent about
-      // four of them and then surface all four on Review.
-      const scope = new Set<string>(current.members);
-      const trouble = issues.filter((issue) => scope.has(issue.step));
-      if (trouble.length) {
+      const trouble = phaseTroubles(phase);
+      if (trouble.length > 0) {
+        markAttempted(phase);
         toast({
           variant: 'warning',
-          title: `${current.label} needs a little more`,
+          title: `${current.label} needs attention`,
           description: trouble
             .slice(0, 3)
             .map((issue) => issue.message)
             .join(' · '),
         });
+        focusFirstInvalid();
+        return;
       }
-      setStep(target);
+      moveToStep(target);
     },
-    [issues, current, setStep, toast],
+    [phaseTroubles, phase, markAttempted, current.label, toast, focusFirstInvalid, moveToStep],
+  );
+
+  const selectPhase = React.useCallback(
+    (targetPhaseId: PhaseId) => {
+      const targetIdx = phaseIndex(targetPhaseId);
+      if (targetIdx <= index) {
+        moveToStep(firstMemberStep(phaseAt(targetPhaseId)));
+        return;
+      }
+      for (const candidate of PHASES.slice(index, targetIdx)) {
+        const trouble = phaseTroubles(candidate.id);
+        if (trouble.length > 0) {
+          markAttempted(candidate.id);
+          if (candidate.id !== phase) {
+            setStep(firstMemberStep(candidate));
+          }
+          toast({
+            variant: 'warning',
+            title: `${candidate.label} needs attention`,
+            description: trouble
+              .slice(0, 3)
+              .map((issue) => issue.message)
+              .join(' · '),
+          });
+          focusFirstInvalid();
+          return;
+        }
+      }
+      moveToStep(firstMemberStep(phaseAt(targetPhaseId)));
+    },
+    [index, phase, phaseTroubles, markAttempted, setStep, moveToStep, toast, focusFirstInvalid],
   );
 
   /**
@@ -477,13 +613,19 @@ export function EventWizard({
   const renderMember = (member: PhaseMember) => {
     switch (member) {
       case 'basics':
-        return (
-          <BasicsStep draft={draft} update={update} issues={shownIssues} />
-        );
+        return <BasicsStep draft={draft} update={update} issues={shownIssues} />;
       case 'venue':
         return <VenueStep draft={draft} update={update} issues={shownIssues} />;
       case 'media':
-        return <MediaStep draft={draft} onPoster={onPoster} posterFile={posterFile} save={save} />;
+        return (
+          <MediaStep
+            draft={draft}
+            onPoster={onPoster}
+            posterFile={posterFile}
+            save={save}
+            missingPosterError={missingPosterError}
+          />
+        );
       case 'details':
         return <DetailsStep draft={draft} update={update} issues={shownIssues} />;
       case 'coupons':
@@ -497,16 +639,17 @@ export function EventWizard({
               <h2 className="text-h3">Tickets</h2>
             </header>
             {draft.tiers.length > 0 ? <TicketTotals tiers={draft.tiers} /> : null}
-            {/* The ticket types come FIRST: they are what every organiser has to do,
-                and the three panels below are optional extras. Seated events
-                keep the old order, because their sections are priced in the
-                seating panel and the note beneath it refers to it. */}
             {seatedTiers ? null : (
               <TicketBuilder
                 tiers={draft.tiers}
                 onChange={setTiers}
                 issues={tierIssues}
                 sessions={sessions}
+                scheduleDates={draft.schedule.selectedDates}
+                scheduleDuration={draft.schedule.durationType}
+                scheduleSessionMode={draft.schedule.sessionMode}
+                fallbackStartAt={draft.startsAt}
+                missingError={missingTiersError}
               />
             )}
             <SeatingPanel
@@ -567,6 +710,7 @@ export function EventWizard({
    */
   const jumpToStep = React.useCallback(
     (target: StepId) => {
+      skipTopScrollRef.current = true;
       setStep(target);
       window.requestAnimationFrame(() => {
         const node = document.getElementById(memberAnchor(target));
@@ -577,6 +721,35 @@ export function EventWizard({
     },
     [setStep],
   );
+
+  React.useEffect(() => {
+    if (prevPhaseRef.current === null) {
+      prevPhaseRef.current = phase;
+      return;
+    }
+    if (prevPhaseRef.current === phase) return;
+    prevPhaseRef.current = phase;
+    if (skipTopScrollRef.current) {
+      skipTopScrollRef.current = false;
+      return;
+    }
+    const scrollToFirstField = () => {
+      const container = phaseBodyRef.current;
+      if (!container) return;
+      const target =
+        container.querySelector<HTMLElement>(
+          'input:not([type="hidden"]):not(.sr-only):not([disabled]), textarea:not([disabled]), select:not([disabled]), [role="combobox"]:not([disabled])',
+        ) ?? container.querySelector<HTMLElement>('button:not([disabled]), section');
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'instant', block: 'center' });
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
+        target.focus({ preventScroll: true });
+      }
+    };
+    scrollToFirstField();
+    const raf = window.requestAnimationFrame(scrollToFirstField);
+    return () => window.cancelAnimationFrame(raf);
+  }, [phase]);
 
   /**
    * Keyboard shortcuts.
@@ -609,7 +782,7 @@ export function EventWizard({
       }
       if (event.altKey && event.key === 'ArrowLeft' && previous) {
         event.preventDefault();
-        setStep(firstMemberStep(previous));
+        moveToStep(firstMemberStep(previous));
         return;
       }
       if (event.altKey && event.key === 'ArrowRight' && next) {
@@ -619,7 +792,7 @@ export function EventWizard({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [wizard, previous, next, goForward]);
+  }, [wizard, previous, next, goForward, moveToStep]);
 
   /**
    * The close guard.
@@ -651,7 +824,7 @@ export function EventWizard({
   };
 
   const publish = async () => {
-    setAttempted(true);
+    markAttempted();
     // A REF, not the `publishing` state, is what makes this safe to press
     // twice. `setPublishing(true)` only disables the button on the NEXT
     // render, so two fast clicks both get past a state check and fire two
@@ -759,7 +932,7 @@ export function EventWizard({
     const failure = publishError ? describePublishFailure(publishError) : null;
     return (
       <FlatFormContext.Provider value>
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-block-lg">
+        <div data-wizard-root="" className="mx-auto flex w-full max-w-3xl flex-col gap-block-lg">
           <div className="flex flex-wrap items-center gap-stack">
             <Button variant="ghost" size="sm" asChild>
               <Link href="/dashboard/events">
@@ -833,7 +1006,7 @@ export function EventWizard({
                 size="lg"
                 className="border-2 text-body font-semibold sm:flex-1"
                 onClick={() => {
-                  setAttempted(true);
+                  markAttempted();
                   manualSaveRef.current = true;
                   void wizard.saveNow();
                 }}
@@ -866,7 +1039,7 @@ export function EventWizard({
   }
 
   return (
-    <div className="flex flex-col gap-stack-lg">
+    <div data-wizard-root="" className="flex scroll-mt-20 flex-col gap-stack-lg">
       <div className="flex flex-wrap items-center gap-stack">
         <Button variant="ghost" size="sm" asChild>
           <Link href="/dashboard/events">
@@ -903,7 +1076,6 @@ export function EventWizard({
             size="sm"
             onClick={openPreview}
             leftIcon={<Eye className="size-4" aria-hidden />}
-            className="xl:hidden"
           >
             Preview
           </Button>
@@ -924,12 +1096,7 @@ export function EventWizard({
               <p className="text-body-sm text-muted-foreground">{current.hint}</p>
             </header>
 
-            <StepTracker
-              current={phase}
-              status={status}
-              percent={percent}
-              onSelect={(id) => setStep(firstMemberStep(phaseAt(id)))}
-            />
+            <StepTracker current={phase} status={status} percent={percent} onSelect={selectPhase} />
 
             {/* ── THE PHASE, AS A STACK ────────────────────────────────────
                 Every member of the current phase renders at once, in the order
@@ -946,6 +1113,7 @@ export function EventWizard({
                 transition, which is what the fade is attached to. */}
             <div
               key={phase}
+              ref={phaseBodyRef}
               className="flex flex-col gap-block-lg duration-base animate-in fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none"
             >
               <FlatFormContext.Provider value>
@@ -959,7 +1127,7 @@ export function EventWizard({
                     className={cn(
                       'scroll-mt-20',
                       member !== 'review' &&
-                        'rounded-3xl border border-border bg-surface p-card-lg shadow-sm sm:p-6',
+                        'rounded-2xl border border-border bg-surface p-3.5 shadow-sm sm:rounded-3xl sm:p-6',
                     )}
                   >
                     {renderMember(member)}
@@ -977,7 +1145,7 @@ export function EventWizard({
               {previous ? (
                 <Button
                   variant="ghost"
-                  onClick={() => setStep(firstMemberStep(previous))}
+                  onClick={() => moveToStep(firstMemberStep(previous))}
                   leftIcon={<ArrowLeft className="size-4" aria-hidden />}
                 >
                   Back
@@ -1039,6 +1207,7 @@ export function EventWizard({
             <LivePreview
               draft={draft}
               organizationName={orgs.find((org) => org.id === draft.organizationId)?.name ?? ''}
+              content={livePreviewContent}
             />
           </div>
         </aside>
@@ -1050,6 +1219,7 @@ export function EventWizard({
           <LivePreview
             draft={draft}
             organizationName={orgs.find((org) => org.id === draft.organizationId)?.name ?? ''}
+            content={livePreviewContent}
           />
           <Button
             variant="outline"
@@ -1082,7 +1252,7 @@ function TicketTotals({ tiers }: { tiers: Draft['tiers'] }) {
         <dd className="text-body font-semibold tabular-nums">{tiers.length}</dd>
       </div>
       <div className="min-w-0">
-        <dt className="text-caption text-muted-foreground">Total capacity</dt>
+        <dt className="text-caption text-muted-foreground">Capacity</dt>
         <dd className="text-body font-semibold tabular-nums">{summary.capacity}</dd>
       </div>
       <div className="min-w-0">
@@ -1092,7 +1262,7 @@ function TicketTotals({ tiers }: { tiers: Draft['tiers'] }) {
         </dd>
       </div>
       <p className="col-span-3 text-caption text-muted-foreground">
-        If every ticket sells at its listed price. Nothing has sold yet.
+        Gross potential is the maximum ticket revenue before fees, taxes, and discounts.
       </p>
     </dl>
   );

@@ -29,6 +29,7 @@ from .models import (
     CrewMember,
     Event,
     EventCrew,
+    EventDate,
     EventEngagementDay,
     EventFaq,
     EventMedia,
@@ -104,6 +105,7 @@ _DETAIL_FIELDS = (
     "longitude",
     "starts_at",
     "ends_at",
+    "schedule_config",
     "status",
     "poster_url",
     "from_price_minor",
@@ -595,6 +597,7 @@ class EventRepository(BaseRepository[Event]):
         slug: str = "",
         category: str = "",
         custom_category_id=None,
+        schedule_config: dict | None = None,
     ) -> Event:
         return Event.objects.create(
             organization_id=organization_id,
@@ -612,6 +615,7 @@ class EventRepository(BaseRepository[Event]):
             starts_at=starts_at,
             description=description,
             ends_at=ends_at,
+            schedule_config=schedule_config if schedule_config is not None else {},
             poster_url=poster_url,
             # Null unless the organizer picked a real Places suggestion.
             place_id=place_id,
@@ -1636,6 +1640,43 @@ class SavedEventRepository:
         )
 
 
+class EventDateRepository(BaseRepository[EventDate]):
+    """ORM access for an event's configured schedule dates."""
+
+    model = EventDate
+
+    def list_for_event(self, event_id):
+        return self.get_queryset().filter(event_id=event_id).order_by("position", "event_date")
+
+    def get_or_create_for_date(self, *, event_id, event_date, position: int = 0) -> EventDate:
+        row, created = EventDate.objects.get_or_create(
+            event_id=event_id,
+            event_date=event_date,
+            defaults={"position": position},
+        )
+        if not created and row.position != position:
+            row.position = position
+            row.save(update_fields=["position", "updated_at"])
+        return row
+
+    def sync_for_event(self, *, event_id, dates: list) -> list[EventDate]:
+        existing = {row.event_date: row for row in EventDate.objects.filter(event_id=event_id)}
+        keep = set(dates)
+        to_delete = [row.id for day, row in existing.items() if day not in keep]
+        if to_delete:
+            EventDate.objects.filter(pk__in=to_delete, event_id=event_id).delete()
+        synced: list[EventDate] = []
+        for idx, day in enumerate(dates):
+            row = existing.get(day)
+            if row is None:
+                row = EventDate.objects.create(event_id=event_id, event_date=day, position=idx)
+            elif row.position != idx:
+                row.position = idx
+                row.save(update_fields=["position", "updated_at"])
+            synced.append(row)
+        return synced
+
+
 class EventSlotRepository(BaseRepository[EventSlot]):
     """ORM access for an event's sessions."""
 
@@ -1648,7 +1689,7 @@ class EventSlotRepository(BaseRepository[EventSlot]):
         exactly — an organiser may want to lead with the session they are
         pushing, and chronological is only the default rather than the rule.
         """
-        qs = self.get_queryset().filter(event_id=event_id)
+        qs = self.get_queryset().select_related("event_date").filter(event_id=event_id)
         if active_only:
             qs = qs.filter(is_active=True)
         return qs.order_by("position", "starts_at")
@@ -1656,11 +1697,28 @@ class EventSlotRepository(BaseRepository[EventSlot]):
     def get_for_event(self, event_id, slot_id) -> EventSlot | None:
         """Scoped by EVENT as well as id, so a slot id from another event
         cannot be attached to this one's tiers."""
-        return self.get_queryset().filter(pk=slot_id, event_id=event_id).first()
+        return (
+            self.get_queryset()
+            .select_related("event_date")
+            .filter(pk=slot_id, event_id=event_id)
+            .first()
+        )
 
-    def create(self, *, event_id, label: str, starts_at, ends_at=None, position: int = 0):
+    def create(
+        self,
+        *,
+        event_id,
+        label: str,
+        starts_at,
+        ends_at=None,
+        position: int = 0,
+        event_date_id=None,
+        template_id: str = "",
+    ):
         return EventSlot.objects.create(
             event_id=event_id,
+            event_date_id=event_date_id,
+            template_id=template_id,
             label=label,
             starts_at=starts_at,
             ends_at=ends_at,

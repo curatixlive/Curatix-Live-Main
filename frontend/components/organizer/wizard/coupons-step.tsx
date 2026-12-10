@@ -15,7 +15,16 @@ import {
 import { errorMessage } from '@/lib/api/errors';
 import { fetchOwnerEventTiers } from '@/lib/api/organizer';
 import { formatMoney } from '@/lib/discovery/format';
-import { Button, Input, Label } from '@/components/ui';
+import {
+  Button,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils/cn';
 import { createGaps, type Draft, type PendingCoupon } from '@/lib/organizer/wizard/model';
@@ -76,9 +85,19 @@ export function CouponsStep({
   }
 
   return (
-    <AccordionCard title="Coupons">
+    <section
+      aria-label="Coupons"
+      className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-card"
+    >
+      <div className="flex items-center gap-2">
+        <BadgePercent className="size-5 text-primary" aria-hidden />
+        <div>
+          <h3 className="text-h4">Coupons</h3>
+          <p className="text-caption text-muted-foreground">Offer discount codes for this event.</p>
+        </div>
+      </div>
       <CouponManager eventId={draft.eventId} organizationId={draft.organizationId} />
-    </AccordionCard>
+    </section>
   );
 }
 
@@ -454,7 +473,7 @@ function AddCoupon({
   });
 
   return (
-    <div className="flex flex-col gap-stack rounded-xl border border-dashed border-border p-card">
+    <div className="flex flex-col gap-stack rounded-xl border border-dashed border-border bg-sunken/40 p-card">
       <div className="grid gap-stack sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="coupon-code">Code</Label>
@@ -478,32 +497,15 @@ function AddCoupon({
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="coupon-value">{kind === 'percent' ? 'Percent off' : 'Amount off'}</Label>
           <div className="flex gap-2">
-            {/* A two-option switch, not a select: there are exactly two kinds
-                and a dropdown for two things is a press to reveal what could
-                simply be shown. */}
-            <div
-              role="group"
-              aria-label="Discount type"
-              className="flex shrink-0 overflow-hidden rounded-full border border-border"
-            >
-              {(['percent', 'fixed'] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setKind(option)}
-                  aria-pressed={kind === option}
-                  className={cn(
-                    'px-3 text-caption transition-colors duration-fast motion-reduce:transition-none',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                    kind === option
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-surface text-muted-foreground hover:bg-muted',
-                  )}
-                >
-                  {option === 'percent' ? '%' : '₹'}
-                </button>
-              ))}
-            </div>
+            <Select value={kind} onValueChange={(next) => setKind(next as CouponKind)}>
+              <SelectTrigger aria-label="Discount type" className="w-36 shrink-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="percent">Percent (%)</SelectItem>
+                <SelectItem value="fixed">Fixed (₹)</SelectItem>
+              </SelectContent>
+            </Select>
             <Input
               id="coupon-value"
               inputMode="decimal"

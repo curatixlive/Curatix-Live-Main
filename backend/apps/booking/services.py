@@ -573,9 +573,9 @@ class BookingService:
 
     def _validate_items(
         self, items: list[dict], tiers: dict
-    ) -> list[tuple[uuid.UUID | str, int, str]]:
-        seen: set[tuple[str, str]] = set()
-        requested: list[tuple[uuid.UUID | str, int, str]] = []
+    ) -> list[tuple[uuid.UUID | str, int, str, str, list[dict]]]:
+        seen: set[tuple[str, str, str]] = set()
+        requested: list[tuple[uuid.UUID | str, int, str, str, list[dict]]] = []
         for item in items:
             tier_id = item["ticket_type_id"]
             quantity = item["quantity"]
@@ -583,24 +583,70 @@ class BookingService:
                 raise InvalidBookingItemsError("Quantity must be positive.")
             key = str(tier_id)
             gender = self._clean_gender(item.get("gender"))
-            # One line per (ticket type, gender): two people on one tier at two
-            # prices are two lines, and the same pair twice is a client bug.
-            if (key, gender) in seen:
+            group_option_id = str(item.get("group_option_id") or "").strip()
+            # One line per (ticket type, gender, group option).
+            if (key, gender, group_option_id) in seen:
                 raise InvalidBookingItemsError("Each ticket type may appear only once.")
-            seen.add((key, gender))
+            seen.add((key, gender, group_option_id))
             tier = tiers.get(key)
             if tier is None:
                 raise InvalidBookingItemsError(
                     "A requested ticket type doesn't belong to this event."
                 )
-            requested.append((tier_id, quantity, gender))
+
+            attendee_details = [
+                {
+                    "name": str(d.get("name") or "").strip(),
+                    "phone": str(d.get("phone") or "").strip(),
+                }
+                for d in (item.get("attendee_details") or [])
+                if isinstance(d, dict)
+            ]
+
+            people_multiplier = 1
+            if getattr(tier, "ticket_kind", "general") == "group_pass" and getattr(
+                tier, "group_options", None
+            ):
+                opts = list(tier.group_options or [])
+                chosen = (
+                    next((o for o in opts if str(o.get("id")) == group_option_id), None)
+                    if group_option_id
+                    else (opts[0] if opts else None)
+                )
+                if chosen is None:
+                    raise InvalidBookingItemsError("Selected group option was not found.")
+                group_option_id = str(chosen["id"])
+                people_multiplier = int(chosen.get("people") or 1)
+
+            buyer_cfg = getattr(tier, "buyer_info_config", None) or {}
+            per_person = bool(buyer_cfg.get("per_person"))
+            require_name = bool(buyer_cfg.get("require_name"))
+            require_phone = bool(buyer_cfg.get("require_phone"))
+            if require_name or require_phone:
+                expected_count = quantity * people_multiplier if per_person else 1
+                if len(attendee_details) < expected_count:
+                    raise InvalidBookingItemsError(
+                        f"Provide attendee details for {expected_count} "
+                        f"{'person' if expected_count == 1 else 'people'} for {tier.name}."
+                    )
+                for entry in attendee_details[:expected_count]:
+                    if require_name and not entry["name"]:
+                        raise InvalidBookingItemsError(
+                            f"Attendee name is required for {tier.name}."
+                        )
+                    if require_phone and not entry["phone"]:
+                        raise InvalidBookingItemsError(
+                            f"Attendee phone number is required for {tier.name}."
+                        )
+
+            requested.append((tier_id, quantity, gender, group_option_id, attendee_details))
         return requested
 
     def _reserve_and_insert(
         self,
         user_id,
         event_id,
-        requested: list[tuple[uuid.UUID | str, int, str]],
+        requested: list[tuple[uuid.UUID | str, int, str, str, list[dict]]],
         donation_minor: int,
         idempotency_key: str | None,
         answers: dict[str, str] | None = None,
@@ -640,7 +686,19 @@ class BookingService:
                 # disagreed, and the total is what payments' webhook
                 # amount-checks. An invoice that doesn't add up to the amount
                 # charged is not a display bug on the money path.
-                priced: list[tuple[uuid.UUID | str, int, int, str | None, int | None, str]] = []
+                priced: list[
+                    tuple[
+                        uuid.UUID | str,
+                        int,
+                        int,
+                        str | None,
+                        int | None,
+                        str,
+                        str,
+                        int,
+                        list[dict],
+                    ]
+                ] = []
                 if seat_ids:
                     # SEATED: take the seats FIRST, in this same transaction. The
                     # conditional UPDATE inside `hold_for_booking` is the race
@@ -672,13 +730,16 @@ class BookingService:
                         key = (seat.ticket_type_id, gender)
                         tally[key] = tally.get(key, 0) + 1
                     self._seating.record_genders(booking_id=booking_id, seat_genders=effective)
-                    requested = [(tier_id, qty, gender) for (tier_id, gender), qty in tally.items()]
-                for tier_id, quantity, gender in requested:
+                    requested = [
+                        (tier_id, qty, gender, "", []) for (tier_id, gender), qty in tally.items()
+                    ]
+                for tier_id, quantity, gender, group_option_id, attendee_details in requested:
                     outcome = self._ticketing.reserve(
                         ticket_type_id=tier_id,
                         quantity=quantity,
                         gender=gender,
                         presale_access=presale_access,
+                        group_option_id=group_option_id,
                     )
                     # reserve() always decides a price; the Optional on the
                     # outcome is for release/confirm, which decide none.
@@ -691,26 +752,16 @@ class BookingService:
                             outcome.phase_name,
                             outcome.group_min_quantity,
                             outcome.gender,
+                            outcome.group_option_id,
+                            outcome.attendee_seats,
+                            attendee_details,
                         )
                     )
 
                 # ── WHAT THE CUSTOMER PAYS ───────────────────────────────
-                #
-                # subtotal   what the tickets cost, at the prices the LOCK
-                #            decided (see above) — this is the organizer's money
-                # + fee      the platform's percentage, ADDED rather than
-                #            deducted from the organizer's share
-                # + donation optional, retained by the platform
-                # = total    the number the payment order is created for and the
-                #            number the webhook amount-checks against
-                #
-                # The fee is computed INSIDE the transaction, from the same
-                # locked prices as the subtotal. Computing it earlier from the
-                # unlocked read would let a sale phase change between the two
-                # and bill a percentage of a price nobody was charged.
-                subtotal = sum(q * price for _, q, price, _, _, _ in priced)
+                subtotal = sum(q * price for _, q, price, _, _, _, _, _, _ in priced)
                 platform_fee = self._buyer_fee(
-                    event_id, [(price, q) for _, q, price, _, _, _ in priced]
+                    event_id, [(price, q) for _, q, price, _, _, _, _, _, _ in priced]
                 )
                 total_amount = subtotal + platform_fee + donation_minor
 
@@ -735,8 +786,21 @@ class BookingService:
                             phase_name=phase_name,
                             group_min_quantity=group_min,
                             gender=line_gender,
+                            group_option_id=resolved_option_id,
+                            attendee_seats=attendee_seats,
+                            attendee_details=attendee_details,
                         )
-                        for tier_id, quantity, price, phase_name, group_min, line_gender in priced
+                        for (
+                            tier_id,
+                            quantity,
+                            price,
+                            phase_name,
+                            group_min,
+                            line_gender,
+                            resolved_option_id,
+                            attendee_seats,
+                            attendee_details,
+                        ) in priced
                     ]
                 )
                 # The questionnaire, in the SAME transaction as the reserve.
@@ -1476,7 +1540,11 @@ class BookingService:
 
     def _release_items(self, booking_id: uuid.UUID | str) -> None:
         for item in self._bookings.list_items(booking_id):
-            self._ticketing.release(ticket_type_id=item.ticket_type_id, quantity=item.quantity)
+            self._ticketing.release(
+                ticket_type_id=item.ticket_type_id,
+                quantity=item.quantity,
+                group_option_id=getattr(item, "group_option_id", "") or "",
+            )
         # The seats go back beside the inventory, in the same transaction, so a
         # cancelled or lapsed hold can never leave a seat nobody can buy.
         if self._seating is not None:
@@ -1531,7 +1599,9 @@ class BookingService:
             items = self._bookings.list_items(booking_id)
             for item in items:
                 self._ticketing.confirm_sold(
-                    ticket_type_id=item.ticket_type_id, quantity=item.quantity
+                    ticket_type_id=item.ticket_type_id,
+                    quantity=item.quantity,
+                    group_option_id=getattr(item, "group_option_id", "") or "",
                 )
             booking.status = BookingStatus.PAID
             booking.payment_ref = payment_ref
@@ -1777,16 +1847,19 @@ class BookingService:
         for seat in seats or []:
             by_tier.setdefault(seat.ticket_type_id, []).append(seat)
         for item in items:
-            for _ in range(item.quantity):
+            seat_count = getattr(item, "attendee_seats", 0) or item.quantity
+            details = list(getattr(item, "attendee_details", None) or [])
+            for seat_idx in range(seat_count):
                 seat = None
                 pool = by_tier.get(uuid.UUID(str(item.ticket_type_id)))
                 if pool:
-                    # The seat that was PRICED at this line's gender, so a mixed
-                    # order puts each gender on its own seat. Falls back to the
-                    # next seat in the section for a booking taken before seats
-                    # remembered a gender.
                     match = next((i for i, s in enumerate(pool) if s.held_gender == item.gender), 0)
                     seat = pool.pop(match)
+                detail = (
+                    details[seat_idx]
+                    if seat_idx < len(details) and isinstance(details[seat_idx], dict)
+                    else {}
+                )
                 ticket_id = uuid.uuid4()
                 token = sign_ticket(
                     ticket_id=ticket_id, event_id=booking.event_id, secret=self._qr_secret
@@ -1802,6 +1875,8 @@ class BookingService:
                         seat_label=seat.label if seat else "",
                         seat_section=seat.section_name if seat else "",
                         gender=item.gender,
+                        attendee_name=str(detail.get("name") or "").strip(),
+                        attendee_phone=str(detail.get("phone") or "").strip(),
                     )
                 )
         self._tickets.bulk_create(tickets)

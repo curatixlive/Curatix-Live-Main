@@ -18,6 +18,14 @@ import type { EventDetail, TicketTier } from './types';
  * re-reading, not by retrying with the same version.
  */
 
+import type {
+  BuyerInfoConfig,
+  GroupPassOption,
+  ScheduleConfig,
+  TicketAccessScope,
+  TicketKind,
+} from './types';
+
 export type CreateEventInput = {
   organization_id: string;
   title: string;
@@ -27,6 +35,7 @@ export type CreateEventInput = {
   /** ISO 8601. The backend rejects anything not in the future. */
   starts_at: string;
   ends_at?: string | null;
+  schedule_config?: ScheduleConfig;
   /**
    * Which browse tile the event appears under.
    *
@@ -248,6 +257,14 @@ export type CreateTicketTypeInput = {
   sale_start?: string | null;
   sale_end?: string | null;
   max_per_order?: number;
+  min_per_order?: number;
+  ticket_kind?: TicketKind;
+  extended_description?: string;
+  access_scope?: TicketAccessScope;
+  selected_dates?: string[];
+  selected_slot_ids?: string[];
+  group_options?: GroupPassOption[];
+  buyer_info_config?: BuyerInfoConfig;
   phases?: SalePhaseInput[];
   /**
    * Cheaper per-ticket prices once somebody buys this many at once.

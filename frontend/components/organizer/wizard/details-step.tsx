@@ -1,14 +1,13 @@
 'use client';
 
 import * as React from 'react';
+import { LanguageCombobox } from '@/components/ui/language-combobox';
 import {
   AGE_RESTRICTION_MAX,
-  LANGUAGE_MAX,
   SHORT_DESCRIPTION_MAX,
   type Draft,
   type Issue,
 } from '@/lib/organizer/wizard/model';
-import { cn } from '@/lib/utils/cn';
 import { PolicyEditor } from './policy-editor';
 import { BulletListEditor } from './bullet-list-editor';
 import { TagMatrix } from './tag-matrix';
@@ -18,7 +17,7 @@ import { TagMatrix } from './tag-matrix';
 const MAX_HIGHLIGHTS = 8;
 import { FaqBuilder } from './faq-builder';
 import { QuestionBuilder } from './question-builder';
-import { Section, StepHeader, TextArea, TextField } from './fields';
+import { Section, SelectField, StepHeader, TextArea, TextField } from './fields';
 
 /**
  * Duration, language, age policy, access notes and FAQs.
@@ -50,6 +49,63 @@ const errorFor = (issues: Issue[], field: string) =>
   issues.find((issue) => issue.field === field)?.message;
 
 const AGE_PRESETS = ['All ages', 'Under 18s with an adult', '16+', '18+', '21+'];
+const AGE_NONE = '__none__';
+const AGE_CUSTOM = '__custom__';
+
+function AgeRestrictionField({
+  value,
+  onChange,
+  error,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  error?: string;
+}) {
+  const isPreset = AGE_PRESETS.includes(value);
+  const [custom, setCustom] = React.useState(Boolean(value) && !isPreset);
+
+  return (
+    <div className="flex flex-col gap-stack">
+      <SelectField
+        id="event-age"
+        label="Age restriction"
+        placeholder="No restriction specified"
+        value={custom ? AGE_CUSTOM : value}
+        onChange={(next) => {
+          if (next === AGE_NONE) {
+            setCustom(false);
+            onChange('');
+            return;
+          }
+          if (next === AGE_CUSTOM) {
+            setCustom(true);
+            return;
+          }
+          setCustom(false);
+          onChange(next);
+        }}
+        options={[
+          ...(value || custom ? [{ value: AGE_NONE, label: 'No restriction specified' }] : []),
+          ...AGE_PRESETS.map((preset) => ({ value: preset, label: preset })),
+          { value: AGE_CUSTOM, label: '+ Add custom' },
+        ]}
+        error={custom ? undefined : error}
+      />
+
+      {custom ? (
+        <TextField
+          id="event-age-custom"
+          label="Custom age restriction"
+          value={isPreset ? '' : value}
+          onChange={onChange}
+          placeholder="e.g. Families with children over 8"
+          max={AGE_RESTRICTION_MAX}
+          error={error}
+        />
+      ) : null}
+    </div>
+  );
+}
 
 export function DetailsStep({ draft, update, issues }: Props) {
   return (
@@ -74,36 +130,33 @@ export function DetailsStep({ draft, update, issues }: Props) {
           is, so it was a second place to state the same thing and a second
           place for the two to disagree. */}
       <Section title="Language">
-        <TextField
-          id="event-language"
-          label="Language"
-          hideLabel
-          value={draft.language}
-          onChange={(language) => update({ language })}
-          max={LANGUAGE_MAX}
-          error={errorFor(issues, 'language')}
-        />
+        <div className="flex flex-col gap-1.5">
+          <LanguageCombobox
+            id="event-language"
+            value={draft.language}
+            onChange={(language) => update({ language })}
+            invalid={Boolean(errorFor(issues, 'language'))}
+            describedBy={errorFor(issues, 'language') ? 'event-language-error' : undefined}
+          />
+          {errorFor(issues, 'language') ? (
+            <p
+              id="event-language-error"
+              className="text-caption font-medium text-foreground"
+              role="alert"
+            >
+              {errorFor(issues, 'language')}
+            </p>
+          ) : null}
+        </div>
       </Section>
 
       <Section title="Who can come, and how they get in">
         <div className="flex flex-col gap-block">
-          <div className="flex flex-col gap-1.5">
-            <TextField
-              id="event-age"
-              label="Age restriction"
-              value={draft.ageRestriction}
-              onChange={(ageRestriction) => update({ ageRestriction })}
-              placeholder="18+"
-              max={AGE_RESTRICTION_MAX}
-              error={errorFor(issues, 'ageRestriction')}
-            />
-            <Chips
-              label="Common policies"
-              options={AGE_PRESETS.map((value) => ({ key: value, value }))}
-              current={draft.ageRestriction}
-              onPick={(ageRestriction) => update({ ageRestriction })}
-            />
-          </div>
+          <AgeRestrictionField
+            value={draft.ageRestriction}
+            onChange={(ageRestriction) => update({ ageRestriction })}
+            error={errorFor(issues, 'ageRestriction')}
+          />
 
           <TextArea
             id="event-accessibility"
@@ -199,44 +252,6 @@ export function DetailsStep({ draft, update, issues }: Props) {
           onPending={(pendingQuestions) => update({ pendingQuestions })}
         />
       </Section>
-    </div>
-  );
-}
-
-function Chips({
-  label,
-  options,
-  current,
-  onPick,
-}: {
-  label: string;
-  options: Array<{ key: string; value: string }>;
-  current: string;
-  onPick: (value: string) => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="sr-only">{label}</span>
-      {options.map((option) => {
-        const active = current === option.value;
-        return (
-          <button
-            key={option.key}
-            type="button"
-            onClick={() => onPick(active ? '' : option.value)}
-            aria-pressed={active}
-            className={cn(
-              'inline-flex h-control-sm items-center rounded-full border px-3 text-label transition-colors duration-fast',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-              active
-                ? 'border-transparent bg-nav-active text-nav-active-foreground hover:bg-nav-active-hover'
-                : 'border-border bg-surface text-muted-foreground hover:bg-muted hover:text-foreground',
-            )}
-          >
-            {option.key}
-          </button>
-        );
-      })}
     </div>
   );
 }

@@ -13,8 +13,15 @@ import {
 import { errorMessage } from '@/lib/api/errors';
 import type { PendingQuestion } from '@/lib/organizer/wizard/model';
 import { EmptyState, ErrorState, Skeleton } from '@/components/organizer/primitives';
-import { Button, Input } from '@/components/ui';
-import { cn } from '@/lib/utils/cn';
+import {
+  Button,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui';
 
 /**
  * The attendee questionnaire — up to five questions asked at checkout.
@@ -336,25 +343,22 @@ function QuestionComposer({
         aria-label="New question"
       />
 
-      <div className="flex flex-wrap gap-2">
-        {KINDS.map((candidate) => (
-          <button
-            key={candidate.value}
-            type="button"
-            onClick={() => setKind(candidate.value)}
-            aria-pressed={kind === candidate.value}
-            title={candidate.hint}
-            className={cn(
-              'rounded-full border px-3 py-1.5 text-caption transition-colors duration-fast',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              kind === candidate.value
-                ? 'border-foreground bg-foreground text-background'
-                : 'border-border text-muted-foreground hover:border-foreground/40',
-            )}
-          >
-            {candidate.label}
-          </button>
-        ))}
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="question-kind" className="text-caption font-medium text-muted-foreground">
+          Answer type
+        </label>
+        <Select value={kind} onValueChange={setKind}>
+          <SelectTrigger id="question-kind">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {KINDS.map((candidate) => (
+              <SelectItem key={candidate.value} value={candidate.value}>
+                {candidate.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {needsOptions ? (

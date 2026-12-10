@@ -48,8 +48,10 @@ from core.unit_of_work import UnitOfWork
 
 from .exceptions import (
     InvalidGroupBandsError,
+    InvalidGroupOptionsError,
     InvalidPhaseScheduleError,
     InvalidReservationQuantityError,
+    InvalidTicketAccessError,
     NotTicketTypeOwnerError,
     PhasePriceAbovePriceError,
     QuantityBelowCommittedError,
@@ -66,27 +68,27 @@ logger = logging.getLogger(__name__)
 
 _EDITABLE_TIER_FIELDS = (
     "name",
+    "ticket_kind",
     "price_minor",
     "quantity",
     "sale_start",
     "presale_starts_at",
     "sale_end",
+    "min_per_order",
     "max_per_order",
     # Content, not inventory. None of these three can affect what is sold —
     # they are what the panel READS — so they ride the same optimistic-locked
     # UPDATE as everything else here with no extra rule.
     "description",
+    "extended_description",
     "perks",
     "position",
-    # GROUP BANDS. Unlike the three above, this one DOES affect what is sold —
-    # it is a price. It rides the same optimistic-locked UPDATE, and the
-    # validation below is what stands between an organiser's form and an
-    # amount somebody is charged.
-    #
-    # A field absent from this tuple is silently dropped by the `applied`
-    # comprehension in `update_ticket_type`: the organiser saves, sees no
-    # error, and nothing is written. That is the exact failure CLAUDE.md
-    # records under "four organizer controls wrote NOTHING".
+    # Ticket access & Group Pass configuration & Buyer info requirements.
+    "access_scope",
+    "selected_dates",
+    "selected_slot_ids",
+    "group_options",
+    "buyer_info_config",
     "group_bands",
     "gender_prices",
 )
@@ -96,6 +98,113 @@ MAX_PHASES = 5
 #: The same handful `MAX_PHASES` allows, for the same reason: group pricing is
 #: a few named steps ("pairs", "groups of four"), not a curve.
 MAX_GROUP_BANDS = 5
+
+
+def _validate_ticket_creation_rules(
+    *,
+    event_id,
+    ticket_kind: str,
+    price_minor: int,
+    quantity: int,
+    min_per_order: int,
+    max_per_order: int,
+    access_scope: str,
+    selected_dates: list[str],
+    selected_slot_ids: list[str],
+    group_options: list[dict],
+    existing_group_options: list[dict] | None = None,
+) -> tuple[int, int, list[dict]]:
+    """Enforce Group Pass, Free Entry, order limits, and schedule access rules.
+
+    Returns resolved `(price_minor, quantity, normalized_group_options)`.
+    """
+    from core.errors import InvalidInputError
+
+    if min_per_order < 1:
+        raise InvalidInputError("Minimum per order must be at least 1.")
+    if max_per_order < min_per_order:
+        raise InvalidInputError("Maximum per order cannot be less than minimum per order.")
+
+    if ticket_kind == "free_entry" and price_minor != 0:
+        raise InvalidInputError("Free Entry tickets must always have a price of ₹0.")
+
+    resolved_price = price_minor
+    resolved_quantity = quantity
+    normalized_options: list[dict] = []
+
+    if ticket_kind == "group_pass":
+        if not group_options:
+            raise InvalidGroupOptionsError("Group Pass requires at least one group option.")
+        existing_map = {
+            str(opt.get("id")): opt for opt in (existing_group_options or []) if opt.get("id")
+        }
+        for raw_opt in group_options:
+            opt_id = str(raw_opt.get("id") or f"grp-{uuid.uuid4().hex[:12]}")
+            people = int(raw_opt.get("people") or 0)
+            opt_price = int(raw_opt.get("price_minor") or 0)
+            opt_qty = int(raw_opt.get("quantity") or 0)
+            if people < 1:
+                raise InvalidGroupOptionsError("People per group must be at least 1.")
+            if opt_price < 0:
+                raise InvalidGroupOptionsError("Group ticket price cannot be negative.")
+            if opt_qty < 1:
+                raise InvalidGroupOptionsError(
+                    "Group tickets available must be at least 1 for every option."
+                )
+            prev = existing_map.get(opt_id, {})
+            sold = int(prev.get("sold") or 0)
+            reserved = int(prev.get("reserved") or 0)
+            if opt_qty < sold + reserved:
+                raise QuantityBelowCommittedError()
+            normalized_options.append(
+                {
+                    "id": opt_id,
+                    "people": people,
+                    "price_minor": opt_price,
+                    "quantity": opt_qty,
+                    "sold": sold,
+                    "reserved": reserved,
+                }
+            )
+        resolved_quantity = sum(opt["people"] * opt["quantity"] for opt in normalized_options)
+        resolved_price = min(opt["price_minor"] for opt in normalized_options)
+
+    if access_scope == "selected_dates":
+        if not selected_dates:
+            raise InvalidTicketAccessError("Select at least one event date.")
+        from apps.events.repositories import EventDateRepository, EventSlotRepository
+
+        configured_dates = {
+            row.event_date.isoformat() for row in EventDateRepository().list_for_event(event_id)
+        }
+        if not configured_dates:
+            # Fall back to event slots or schedule_config when EventDate rows
+            # were not materialized yet
+            slots = EventSlotRepository().list_for_event(event_id, active_only=False)
+            for s in slots:
+                configured_dates.add(s.starts_at.date().isoformat())
+        if configured_dates:
+            unknown = [d for d in selected_dates if d not in configured_dates]
+            if unknown:
+                raise InvalidTicketAccessError(
+                    f"Selected dates must exist in the saved schedule: {', '.join(unknown)}"
+                )
+
+    elif access_scope == "selected_sessions":
+        if not selected_slot_ids:
+            raise InvalidTicketAccessError("Select at least one session.")
+        from apps.events.repositories import EventSlotRepository
+
+        event_slot_ids = {
+            str(s.id) for s in EventSlotRepository().list_for_event(event_id, active_only=False)
+        }
+        unknown_slots = [sid for sid in selected_slot_ids if str(sid) not in event_slot_ids]
+        if unknown_slots:
+            raise InvalidTicketAccessError(
+                "One or more selected sessions do not belong to this event's saved schedule."
+            )
+
+    return resolved_price, resolved_quantity, normalized_options
 
 
 def _validate_presale(presale_starts_at: datetime | None, sale_start: datetime | None) -> None:
@@ -271,7 +380,15 @@ class TicketingService:
         sale_start: datetime | None = None,
         presale_starts_at: datetime | None = None,
         sale_end: datetime | None = None,
+        min_per_order: int = 1,
         max_per_order: int = 10,
+        ticket_kind: str = "general",
+        extended_description: str = "",
+        access_scope: str = "all_dates",
+        selected_dates: list[str] | None = None,
+        selected_slot_ids: list[str] | None = None,
+        group_options: list[dict] | None = None,
+        buyer_info_config: dict | None = None,
         phases: list[dict] | None = None,
         slot_id: uuid.UUID | str | None = None,
         description: str = "",
@@ -287,11 +404,23 @@ class TicketingService:
             raise NotTicketTypeOwnerError()
         _validate_presale(presale_starts_at, sale_start)
         _validate_gender_prices(gender_prices)
+        resolved_price, resolved_quantity, normalized_options = _validate_ticket_creation_rules(
+            event_id=event.id,
+            ticket_kind=ticket_kind or "general",
+            price_minor=price_minor,
+            quantity=quantity,
+            min_per_order=min_per_order,
+            max_per_order=max_per_order,
+            access_scope=access_scope or "all_dates",
+            selected_dates=list(selected_dates or []),
+            selected_slot_ids=list(selected_slot_ids or []),
+            group_options=list(group_options or []),
+        )
         if phases:
-            _validate_phase_schedule(phases, face_price_minor=price_minor)
+            _validate_phase_schedule(phases, face_price_minor=resolved_price)
         if group_bands:
             _validate_group_bands(
-                group_bands, face_price_minor=price_minor, max_per_order=max_per_order
+                group_bands, face_price_minor=resolved_price, max_per_order=max_per_order
             )
         if slot_id is not None:
             # Scoped by EVENT, not just by id. Without this an organiser could
@@ -306,18 +435,26 @@ class TicketingService:
             tt = self._ticket_types.create(
                 event_id=event_id,
                 name=name,
-                price_minor=price_minor,
-                quantity=quantity,
+                ticket_kind=ticket_kind or "general",
+                price_minor=resolved_price,
+                quantity=resolved_quantity,
                 sale_start=sale_start,
                 presale_starts_at=presale_starts_at,
                 sale_end=sale_end,
+                min_per_order=min_per_order,
                 max_per_order=max_per_order,
                 slot_id=slot_id,
                 description=description.strip(),
+                extended_description=extended_description.strip(),
                 perks=perks or [],
                 position=position,
                 group_bands=group_bands or [],
                 gender_prices=gender_prices or {},
+                access_scope=access_scope or "all_dates",
+                selected_dates=list(selected_dates or []),
+                selected_slot_ids=list(selected_slot_ids or []),
+                group_options=normalized_options,
+                buyer_info_config=dict(buyer_info_config or {}),
             )
             if phases:
                 self._ticket_types.set_phases(ticket_type_id=tt.id, phases=phases)
@@ -396,6 +533,35 @@ class TicketingService:
         # row — cutting the face price below an existing phase's price is the
         # same error as submitting a phase priced above it.
         merged_price = applied.get("price_minor", tt.price_minor)
+        merged_kind = applied.get("ticket_kind", tt.ticket_kind or "general")
+        merged_qty = applied.get("quantity", tt.quantity)
+        merged_min = applied.get("min_per_order", tt.min_per_order)
+        merged_max = applied.get("max_per_order", tt.max_per_order)
+        merged_scope = applied.get("access_scope", tt.access_scope or "all_dates")
+        merged_dates = applied.get("selected_dates", list(tt.selected_dates or []))
+        merged_slots = applied.get("selected_slot_ids", list(tt.selected_slot_ids or []))
+        merged_options = (
+            applied["group_options"] if "group_options" in applied else list(tt.group_options or [])
+        )
+
+        merged_price, merged_qty, normalized_options = _validate_ticket_creation_rules(
+            event_id=tt.event_id,
+            ticket_kind=merged_kind,
+            price_minor=merged_price,
+            quantity=merged_qty,
+            min_per_order=merged_min,
+            max_per_order=merged_max,
+            access_scope=merged_scope,
+            selected_dates=merged_dates,
+            selected_slot_ids=merged_slots,
+            group_options=merged_options,
+            existing_group_options=list(tt.group_options or []),
+        )
+        if merged_kind == "group_pass" and ("group_options" in applied or "ticket_kind" in applied):
+            applied["group_options"] = normalized_options
+            applied["quantity"] = merged_qty
+            applied["price_minor"] = merged_price
+
         _validate_presale(
             applied.get("presale_starts_at", tt.presale_starts_at),
             applied.get("sale_start", tt.sale_start),
@@ -594,9 +760,10 @@ class TicketingService:
         quantity: int,
         gender: str = "",
         presale_access: bool = False,
+        group_option_id: str = "",
     ) -> ReservationOutcome:
         """Hold `quantity` tickets: quantity moves into `reserved`. Raises
-        SaleNotStarted/SaleClosed/ExceedsMaxPerOrder/SoldOut/TicketTypeNotFound.
+        SaleNotStarted/SaleClosed/BelowMinPerOrder/ExceedsMaxPerOrder/SoldOut/TicketTypeNotFound.
         Atomic; decided under the tier's row lock.
 
         The outcome carries `unit_price_minor` (+ `phase_name`) — the price
@@ -615,6 +782,7 @@ class TicketingService:
                 quantity=quantity,
                 gender=gender,
                 presale_access=presale_access,
+                group_option_id=group_option_id,
             )
             if outcome.became_sold_out:
                 uow.publish(
@@ -629,19 +797,35 @@ class TicketingService:
 
         return outcome
 
-    def release(self, *, ticket_type_id: uuid.UUID | str, quantity: int) -> ReservationOutcome:
+    def release(
+        self,
+        *,
+        ticket_type_id: uuid.UUID | str,
+        quantity: int,
+        group_option_id: str = "",
+    ) -> ReservationOutcome:
         """Free a hold: up to `quantity` moves out of `reserved` back to
         available. Safe to retry (clamped to what's reserved)."""
         if quantity < 1:
             raise InvalidReservationQuantityError()
 
         with UnitOfWork():
-            outcome = self._reservation.release(ticket_type_id=ticket_type_id, quantity=quantity)
+            outcome = self._reservation.release(
+                ticket_type_id=ticket_type_id,
+                quantity=quantity,
+                group_option_id=group_option_id,
+            )
             transaction.on_commit(lambda: self._after_availability_change(outcome.event_id))
 
         return outcome
 
-    def confirm_sold(self, *, ticket_type_id: uuid.UUID | str, quantity: int) -> ReservationOutcome:
+    def confirm_sold(
+        self,
+        *,
+        ticket_type_id: uuid.UUID | str,
+        quantity: int,
+        group_option_id: str = "",
+    ) -> ReservationOutcome:
         """Convert a hold to a sale: up to `quantity` moves from `reserved` to
         `sold`. Availability is unchanged, so only the display cache (which
         shows the sold count) is refreshed. Safe to retry."""
@@ -650,7 +834,9 @@ class TicketingService:
 
         with UnitOfWork():
             outcome = self._reservation.confirm_sold(
-                ticket_type_id=ticket_type_id, quantity=quantity
+                ticket_type_id=ticket_type_id,
+                quantity=quantity,
+                group_option_id=group_option_id,
             )
             # Availability didn't change → no event-denormal recompute needed,
             # just refresh the tier display (its sold count moved).

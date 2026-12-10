@@ -39,12 +39,16 @@ export function CityCombobox({
   value,
   onChange,
   placeholder = 'Start typing a city',
+  invalid,
+  describedBy,
   className,
 }: {
   id: string;
   value: string;
   onChange: (next: string) => void;
   placeholder?: string;
+  invalid?: boolean;
+  describedBy?: string;
   className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
@@ -118,6 +122,8 @@ export function CityCombobox({
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={open && matches[active] ? `${id}-opt-${active}` : undefined}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
           autoComplete="off"
           value={value}
           placeholder={placeholder}
@@ -127,7 +133,7 @@ export function CityCombobox({
             setOpen(true);
           }}
           onKeyDown={onKeyDown}
-          className="h-12 w-full rounded-xl border border-border bg-background pl-10 pr-10 text-body-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-12 w-full rounded-xl border border-border bg-background pl-10 pr-10 text-body-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:bg-destructive/[0.03] aria-[invalid=true]:focus-visible:ring-destructive"
         />
         <button
           type="button"

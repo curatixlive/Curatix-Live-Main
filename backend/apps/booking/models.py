@@ -198,6 +198,9 @@ class BookingItem(models.Model):
     #: The self-declared gender this line was priced at (`male`/`female`), blank
     #: when no gender price applied. Copied onto each ticket so the door can check it.
     gender = models.CharField(max_length=8, blank=True, default="")
+    group_option_id = models.CharField(max_length=64, blank=True, default="")
+    attendee_seats = models.PositiveIntegerField(default=0)
+    attendee_details = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -249,6 +252,7 @@ class Ticket(models.Model):
     #: shown at the door beside the seat. Blank means no gender price applied.
     gender = models.CharField(max_length=8, blank=True, default="")
     attendee_name = models.CharField(max_length=120, blank=True, default="")
+    attendee_phone = models.CharField(max_length=32, blank=True, default="")
     attendee_email = models.EmailField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 

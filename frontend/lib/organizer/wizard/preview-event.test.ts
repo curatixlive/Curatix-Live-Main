@@ -174,4 +174,66 @@ describe('draftToPreview', () => {
     expect(Number.isNaN(Date.parse(event.starts_at))).toBe(false);
     expect(event.ends_at).toBeNull();
   });
+
+  it('derives from_price and attendee capacity for Group Pass and Free Entry tiers', () => {
+    const { event, tiers } = draftToPreview(
+      draftWith({
+        tiers: [
+          tierWith({
+            key: 'gp1',
+            name: 'Group Pass',
+            ticketKind: 'group_pass',
+            price: '',
+            quantity: '',
+            groupOptions: [
+              { id: 'o1', people: '2', price: '199', quantity: '50' },
+              { id: 'o2', people: '3', price: '299', quantity: '30' },
+            ],
+          }),
+          tierWith({
+            key: 'fe1',
+            name: 'Free Entry',
+            ticketKind: 'free_entry',
+            price: '500',
+            quantity: '40',
+          }),
+        ],
+      }),
+      'Acme',
+      NOW,
+    );
+
+    expect(tiers[0]!.ticket_kind).toBe('group_pass');
+    expect(tiers[0]!.price).toBe(19_900);
+    expect(tiers[0]!.quantity).toBe(190);
+    expect(tiers[0]!.group_options).toHaveLength(2);
+    expect(tiers[1]!.ticket_kind).toBe('free_entry');
+    expect(tiers[1]!.price).toBe(0);
+    expect(tiers[1]!.effective_price).toBe(0);
+    expect(event.from_price).toBe(0);
+    expect(event.tickets_available).toBe(230);
+  });
+
+  it('maps staged schedule pendingSlots into preview content slots', () => {
+    const { content } = draftToPreview(
+      draftWith({
+        pendingSlots: [
+          {
+            tempId: 'slot-1',
+            eventDate: '2026-12-16',
+            label: 'Workshop',
+            startsAt: '2026-12-16T10:00',
+            endsAt: '2026-12-16T12:00',
+            templateId: '',
+          },
+        ],
+      }),
+      'Acme',
+      NOW,
+    );
+
+    expect(content.slots).toHaveLength(1);
+    expect(content.slots[0]!.label).toBe('Workshop');
+    expect(content.slots[0]!.event_date).toBe('2026-12-16');
+  });
 });

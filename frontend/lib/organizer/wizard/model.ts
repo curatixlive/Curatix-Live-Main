@@ -52,7 +52,32 @@ import type {
   SalePhaseInput,
   UpdateEventInput,
 } from '@/lib/api/organizer-writes';
-import type { EventDetail, TicketTier } from '@/lib/api/types';
+import type { EventSlot } from '@/lib/api/event-content';
+import type {
+  BuyerInfoConfig,
+  EventDetail,
+  TicketAccessScope,
+  TicketKind,
+  TicketTier,
+} from '@/lib/api/types';
+import {
+  draftScheduleToConfig,
+  emptyScheduleState,
+  normalizeScheduleSessions,
+  scheduleConfigToDraft,
+  validateScheduleStep,
+  type DraftSchedule,
+} from './schedule';
+import {
+  defaultBuyerInfoConfig,
+  groupAttendeeCapacity,
+  groupOptionIssues,
+  scheduleDatesWithFallback,
+  tierAttendeeCapacity,
+  tierBookingCapacity,
+  tierGrossPotentialMinor,
+  type DraftGroupOption,
+} from './tickets';
 // A VALUE import, unlike everything else here, and safe: `lib/events/taxonomy`
 // is pure data with no imports of its own (asserted by the backend's
 // `test_taxonomy.py`), so this module stays framework-free.
@@ -133,27 +158,27 @@ export type DraftTier = {
    */
   committed?: number;
   name: string;
+  ticketKind?: TicketKind;
   /**
-   * What this tier IS, in the organiser's words. Blank is the norm — most
-   * tiers are self-describing and the panel omits the line.
+   * What this tier IS, in the organiser's words ("What's included?").
    */
   description: string;
+  /** Longer description under Additional ticket settings. */
+  extendedDescription?: string;
   /** What is INCLUDED. Blank entries are dropped at the boundary, not here:
    *  an organiser mid-typing must not have a row vanish under them. */
   perks: string[];
   /**
    * The session this tier sells, or `''` for an event that runs once.
-   *
-   * Only offered once the event HAS sessions, and only settable before the
-   * tier is created — see `CreateTicketTypeInput.slot_id` for why moving a
-   * live tier between showtimes is not an operation this platform performs.
    */
   slotId?: string;
   /** MAJOR units (rupees) while editing — converted at the boundary. Editing
    *  in paise means an organizer types 49900 and means ₹499. */
   price: string;
   quantity: string;
+  minPerOrder?: string;
   maxPerOrder: string;
+  saleAvailability?: 'immediate' | 'scheduled';
   saleStart: string;
   saleEnd: string;
   /**
@@ -161,6 +186,14 @@ export type DraftTier = {
    * the event's access code, followers and past attendees. `''` means none.
    */
   presaleStart: string;
+  /** Access entitlement: all event dates, selected dates, or selected sessions. */
+  accessScope?: TicketAccessScope;
+  selectedDates?: string[];
+  selectedSlotIds?: string[];
+  /** Group Pass options (people, price per group booking, bookings available). */
+  groupOptions?: DraftGroupOption[];
+  /** Additional attendee collection flags at checkout. */
+  buyerInfo?: BuyerInfoConfig;
   /**
    * SELF-DECLARED GENDER PRICES, MAJOR units while editing. `''` means no price
    * for that gender (the buyer who picks it pays the normal price).
@@ -284,6 +317,7 @@ export type Draft = {
   /** `datetime-local` strings, i.e. local wall time with no zone. */
   startsAt: string;
   endsAt: string;
+  schedule: DraftSchedule;
   posterUrl: string;
   /* Content fields — all optional, all blank-able. */
   shortDescription: string;
@@ -418,6 +452,8 @@ export type PendingSlot = {
   startsAt: string;
   endsAt: string;
   label: string;
+  eventDate?: string;
+  templateId?: string;
 };
 
 export type PendingTimelineEntry = {
@@ -489,6 +525,7 @@ export function emptyDraft(organizationId = ''): Draft {
     longitude: null,
     startsAt: '',
     endsAt: '',
+    schedule: emptyScheduleState(),
     posterUrl: '',
     shortDescription: '',
     durationMinutes: '',
@@ -646,6 +683,15 @@ export function restoreDraft(
     // state: the picture is genuinely gone, and the Media step then asks for
     // it again instead of pretending it is already there.
     posterUrl: stored.posterUrl?.startsWith('blob:') ? '' : (stored.posterUrl ?? ''),
+    schedule: stored.schedule
+      ? {
+          ...emptyScheduleState(),
+          ...stored.schedule,
+          selectedDates: Array.isArray(stored.schedule.selectedDates)
+            ? stored.schedule.selectedDates.filter((d): d is string => typeof d === 'string')
+            : [],
+        }
+      : emptyScheduleState(),
     // Each tier is normalised for the same reason the draft itself is merged
     // onto a fresh one: a tier written before phases existed has no `phases`
     // array, and `tier.phases.map(...)` on an `undefined` is a white screen
@@ -654,24 +700,19 @@ export function restoreDraft(
     pendingCoupons: Array.isArray(stored.pendingCoupons) ? stored.pendingCoupons : [],
     tiers: Array.isArray(stored.tiers)
       ? stored.tiers.map((tier) => ({
+          ...newTier(0),
           ...tier,
           presaleStart: typeof tier.presaleStart === 'string' ? tier.presaleStart : '',
           genderMale: typeof tier.genderMale === 'string' ? tier.genderMale : '',
           genderFemale: typeof tier.genderFemale === 'string' ? tier.genderFemale : '',
           phases: Array.isArray(tier.phases) ? tier.phases : [],
-          // A draft written before group bands existed has no array here, and
-          // `tier.groupBands.map(...)` on `undefined` is a white screen over
-          // somebody's half-written event — the same reason `phases` is
-          // normalised beside it.
-          //
-          // EVERY ROW IS NORMALISED TOO, not just the array. That distinction
-          // is the whole bug: when the band gained `totalPrice` and
-          // `description`, this line still returned the stored rows untouched,
-          // so a draft saved by the previous build arrived as
-          // `{key, minQuantity, price}` and the first `band.description.trim()`
-          // threw into the error boundary — "This screen didn't load", on the
-          // Create event page, for anybody with a draft in progress.
           groupBands: Array.isArray(tier.groupBands) ? tier.groupBands.map(normaliseBand) : [],
+          groupOptions: Array.isArray(tier.groupOptions) ? tier.groupOptions : [],
+          selectedDates: Array.isArray(tier.selectedDates) ? tier.selectedDates : [],
+          selectedSlotIds: Array.isArray(tier.selectedSlotIds) ? tier.selectedSlotIds : [],
+          buyerInfo: tier.buyerInfo
+            ? { ...defaultBuyerInfoConfig(), ...tier.buyerInfo }
+            : defaultBuyerInfoConfig(),
         }))
       : [],
     // Same reason as `tiers`, and it is NOT covered by the spread above: an
@@ -749,16 +790,25 @@ export function newTier(index: number): DraftTier {
   return {
     key: `tier-${index}-${Math.random().toString(36).slice(2, 8)}`,
     name: '',
+    ticketKind: 'general',
     description: '',
+    extendedDescription: '',
     perks: [],
     price: '',
     quantity: '',
+    minPerOrder: '1',
     maxPerOrder: '10',
+    saleAvailability: 'immediate',
     saleStart: '',
     saleEnd: '',
     presaleStart: '',
     genderMale: '',
     genderFemale: '',
+    accessScope: 'all_dates',
+    selectedDates: [],
+    selectedSlotIds: [],
+    groupOptions: [],
+    buyerInfo: defaultBuyerInfoConfig(),
     phases: [],
     groupBands: [],
   };
@@ -1068,14 +1118,33 @@ export function phaseIssues(tier: DraftTier): string[] {
  * statement of the rules; this is the one place that turns them into a verdict.
  */
 export function tierIsSavable(tier: DraftTier): boolean {
+  const isGroup = tier.ticketKind === 'group_pass';
+  const minOrd = Number(tier.minPerOrder || '1');
+  const maxOrd = Number(tier.maxPerOrder || '10');
+  const selDates = tier.selectedDates ?? [];
+  const selSlots = tier.selectedSlotIds ?? [];
+  const opts = tier.groupOptions ?? [];
+  if (!tier.name.trim()) return false;
+  if (!Number.isInteger(minOrd) || minOrd < 1 || !Number.isInteger(maxOrd) || minOrd > maxOrd) {
+    return false;
+  }
+  if (tier.accessScope === 'selected_dates' && selDates.length === 0) return false;
+  if (tier.accessScope === 'selected_sessions' && selSlots.length === 0) return false;
+  if (tier.saleStart && tier.saleEnd && new Date(tier.saleEnd) <= new Date(tier.saleStart)) {
+    return false;
+  }
+  if (isGroup) {
+    return groupOptionIssues(tier.name, opts).length === 0;
+  }
+  const priceNum = Number(tier.price);
+  if (tier.ticketKind === 'free_entry' && priceNum !== 0) return false;
   return Boolean(
-    tier.name.trim() &&
-      tier.price !== '' &&
+    tier.price !== '' &&
+      Number.isFinite(priceNum) &&
+      priceNum >= 0 &&
+      Number.isInteger(Number(tier.quantity)) &&
       Number(tier.quantity) >= 1 &&
       phaseIssues(tier).length === 0 &&
-      // Same reason as the phases: a half-typed band is a payload the
-      // serializer refuses, and sending it would make every autosave a 400 the
-      // organiser cannot act on.
       groupBandIssues(tier).length === 0,
   );
 }
@@ -1093,7 +1162,11 @@ function toMinor(rupees: string): number {
  * starts_at` are `CreateEventRequestSerializer`'s own validators; the tier
  * rules are `CreateTicketTypeRequestSerializer`'s.
  */
-export function validate(draft: Draft, now = new Date()): Issue[] {
+export function validate(
+  draft: Draft,
+  now = new Date(),
+  serverSlots?: readonly EventSlot[],
+): Issue[] {
   const issues: Issue[] = [];
 
   // Reachable only when the account owns MORE THAN ONE organisation and has
@@ -1177,6 +1250,27 @@ export function validate(draft: Draft, now = new Date()): Issue[] {
     }
   }
 
+  // Schedule date & session matrix validation: active whenever dates or sessions
+  // are configured (or when live server slots are passed in), preserving legacy
+  // fixtures that supply `startsAt` alone.
+  const canValidateSessions = !draft.eventId || serverSlots !== undefined;
+  if (
+    canValidateSessions &&
+    (draft.schedule.selectedDates.length > 0 ||
+      draft.pendingSlots.length > 0 ||
+      (serverSlots && serverSlots.length > 0))
+  ) {
+    const normalized = normalizeScheduleSessions(draft.pendingSlots, serverSlots ?? []);
+    const scheduleIssues = validateScheduleStep(draft.schedule, normalized);
+    for (const issue of scheduleIssues) {
+      issues.push({
+        step: 'schedule',
+        field: issue.field,
+        message: issue.message,
+      });
+    }
+  }
+
   // Content fields. Only length and range are checked — every one is
   // optional, so "empty" is never an issue. The caps mirror the columns, so
   // the counter turning red and the API refusing happen at the same character.
@@ -1213,25 +1307,106 @@ export function validate(draft: Draft, now = new Date()): Issue[] {
 
   draft.tiers.forEach((tier, index) => {
     const where = tier.name.trim() || `Ticket ${index + 1}`;
+    const isGroup = tier.ticketKind === 'group_pass';
     if (!tier.name.trim()) {
       issues.push({ step: 'tickets', field: tier.key, message: `${where} needs a name.` });
     }
-    const price = Number(tier.price);
-    if (tier.price === '' || Number.isNaN(price) || price < 0) {
+
+    if (isGroup) {
+      for (const message of groupOptionIssues(tier.name, tier.groupOptions ?? [])) {
+        issues.push({ step: 'tickets', field: tier.key, message });
+      }
+    } else {
+      const price = Number(tier.price);
+      if (tier.price === '' || Number.isNaN(price) || price < 0) {
+        issues.push({
+          step: 'tickets',
+          field: tier.key,
+          message: `${where} needs a price (0 for free).`,
+        });
+      } else if (tier.ticketKind === 'free_entry' && price !== 0) {
+        issues.push({
+          step: 'tickets',
+          field: tier.key,
+          message: `${where}: Free Entry tickets must have a price of ₹0.`,
+        });
+      }
+      const quantity = Number(tier.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        issues.push({
+          step: 'tickets',
+          field: tier.key,
+          message: `${where} needs a quantity of at least 1.`,
+        });
+      }
+    }
+
+    const bookingCap = tierBookingCapacity(tier);
+    const minOrder = Number(tier.minPerOrder || '1');
+    const maxOrder = Number(tier.maxPerOrder || '10');
+    if (!Number.isInteger(minOrder) || minOrder < 1) {
       issues.push({
         step: 'tickets',
         field: tier.key,
-        message: `${where} needs a price (0 for free).`,
+        message: `${where}: minimum per order must be at least 1.`,
       });
-    }
-    const quantity = Number(tier.quantity);
-    if (!Number.isInteger(quantity) || quantity < 1) {
+    } else if (!Number.isInteger(maxOrder) || maxOrder < minOrder) {
       issues.push({
         step: 'tickets',
         field: tier.key,
-        message: `${where} needs a quantity of at least 1.`,
+        message: `${where}: minimum per order cannot exceed maximum per order.`,
+      });
+    } else if (bookingCap >= 1 && maxOrder > bookingCap) {
+      issues.push({
+        step: 'tickets',
+        field: tier.key,
+        message: `${where}: maximum per order (${maxOrder}) cannot exceed available quantity (${bookingCap}).`,
       });
     }
+
+    const availableScheduleDates = scheduleDatesWithFallback(
+      draft.schedule.selectedDates,
+      serverSlots ?? [],
+      draft.startsAt,
+    );
+    const tierDates = tier.selectedDates ?? [];
+    const tierSlots = tier.selectedSlotIds ?? [];
+    if (tier.accessScope === 'selected_dates') {
+      if (tierDates.length === 0) {
+        issues.push({
+          step: 'tickets',
+          field: tier.key,
+          message: `${where}: select at least one event date.`,
+        });
+      } else if (
+        availableScheduleDates.length > 0 &&
+        tierDates.some((d) => !availableScheduleDates.includes(d))
+      ) {
+        issues.push({
+          step: 'tickets',
+          field: tier.key,
+          message: `${where}: one or more selected dates are no longer in the schedule.`,
+        });
+      }
+    } else if (tier.accessScope === 'selected_sessions') {
+      if (tierSlots.length === 0) {
+        issues.push({
+          step: 'tickets',
+          field: tier.key,
+          message: `${where}: select at least one session.`,
+        });
+      } else if (serverSlots && serverSlots.length > 0) {
+        const validSlotIds = new Set(serverSlots.map((s) => s.id));
+        if (tierSlots.some((id) => !validSlotIds.has(id))) {
+          issues.push({
+            step: 'tickets',
+            field: tier.key,
+            message: `${where}: one or more selected sessions are no longer in the schedule.`,
+          });
+        }
+      }
+    }
+
     if (tier.presaleStart) {
       if (!tier.saleStart) {
         issues.push({
@@ -1385,7 +1560,7 @@ export function stepStatus(
     basics: Boolean(draft.title.trim()),
     venue: Boolean(draft.venue.trim() || draft.city.trim()),
     schedule: Boolean(draft.startsAt),
-    tickets: draft.tiers.length > 0,
+    tickets: draft.tiers.some((tier) => tierIsSavable(tier)),
     // Media is REQUIRED now (`publish_checks._require_poster`), so "done"
     // meaning "has a poster" is the literal truth rather than a nag. This
     // comment used to say the opposite and the code was already right.
@@ -1527,7 +1702,13 @@ export function cloneDraftFrom(
       description: string;
       starts_at: string | null;
     }[];
-    slots?: readonly { starts_at: string; ends_at: string | null; label: string }[];
+    slots?: readonly {
+      starts_at: string;
+      ends_at: string | null;
+      label: string;
+      event_date?: string | null;
+      template_id?: string;
+    }[];
     crewIds?: readonly string[];
   },
   organizationIds: readonly string[],
@@ -1543,6 +1724,8 @@ export function cloneDraftFrom(
       startsAt: toLocalInput(slot.starts_at),
       endsAt: slot.ends_at ? toLocalInput(slot.ends_at) : '',
       label: slot.label ?? '',
+      eventDate: slot.event_date ?? toLocalInput(slot.starts_at).slice(0, 10),
+      templateId: slot.template_id ?? '',
     })),
     pendingTimeline: (content.timeline ?? []).map((entry) => ({
       tempId: tempId(),
@@ -1692,7 +1875,9 @@ export function tiersToDraft(tiers: readonly TicketTier[]): DraftTier[] {
     // `available` is quantity − sold − reserved, so the difference is both.
     committed: Math.max(0, tier.quantity - tier.available),
     name: tier.name,
+    ticketKind: tier.ticket_kind ?? 'general',
     description: tier.description ?? '',
+    extendedDescription: tier.extended_description ?? '',
     perks: tier.perks ?? [],
     slotId: tier.slot_id ?? '',
     // The FACE price, never `effective_price`. A tier inside a live early-bird
@@ -1700,10 +1885,24 @@ export function tiersToDraft(tiers: readonly TicketTier[]): DraftTier[] {
     // saving would make the discount permanent and lose the real price.
     price: toMajorInput(tier.price),
     quantity: String(tier.quantity),
+    minPerOrder: String(tier.min_per_order ?? 1),
     maxPerOrder: String(tier.max_per_order),
+    saleAvailability: tier.sale_start || tier.sale_end ? 'scheduled' : 'immediate',
     saleStart: toLocalInput(tier.sale_start),
     saleEnd: toLocalInput(tier.sale_end),
     presaleStart: toLocalInput(tier.presale_starts_at),
+    accessScope: tier.access_scope ?? 'all_dates',
+    selectedDates: tier.selected_dates ?? [],
+    selectedSlotIds: tier.selected_slot_ids ?? [],
+    groupOptions: (tier.group_options ?? []).map((opt) => ({
+      id: opt.id,
+      people: String(opt.people),
+      price: toMajorInput(opt.price_minor),
+      quantity: String(opt.quantity),
+    })),
+    buyerInfo: tier.buyer_info_config
+      ? { ...defaultBuyerInfoConfig(), ...tier.buyer_info_config }
+      : defaultBuyerInfoConfig(),
     genderMale: toMajorInput(tier.gender_prices?.male),
     genderFemale: toMajorInput(tier.gender_prices?.female),
     // `?? []` is load-bearing: a backend that predates the column sends
@@ -1800,6 +1999,11 @@ export function draftFromEvent(
     longitude: toCoordinate(event.longitude),
     startsAt: toLocalInput(event.starts_at),
     endsAt: toLocalInput(event.ends_at),
+    schedule: scheduleConfigToDraft(
+      event.schedule_config,
+      toLocalInput(event.starts_at),
+      toLocalInput(event.ends_at),
+    ),
     posterUrl: event.poster_url ?? '',
     shortDescription: event.short_description ?? '',
     // `null` is "not stated" and must stay empty rather than becoming "0",
@@ -1901,6 +2105,7 @@ export function toCreateInput(draft: Draft): CreateEventInput {
     ...(draft.customCategoryId ? { custom_category: draft.customCategoryId } : {}),
     starts_at: toIso(draft.startsAt),
     ends_at: draft.endsAt ? toIso(draft.endsAt) : null,
+    schedule_config: draftScheduleToConfig(draft.schedule),
     place_id: draft.placeId,
     ...coordinates(draft),
   };
@@ -1950,6 +2155,7 @@ export function toPatchInput(draft: Draft): UpdateEventInput {
     // `null`, not `''`: the column is a nullable datetime and the serializer
     // refuses a blank string.
     ends_at: draft.endsAt ? toIso(draft.endsAt) : null,
+    schedule_config: draftScheduleToConfig(draft.schedule),
     // ── THE PICKER USED TO WRITE NOWHERE ─────────────────────────────────
     // `category` was in the draft, in the model, in the picker, in the
     // server's editable set and in its update serializer — and in neither this
@@ -2015,54 +2221,48 @@ function cleanPoints(points: string[]): string[] {
 /** Rupees in the field -> paise on the wire. Money is integer minor units
  *  everywhere in this API, and this is the one place the conversion happens. */
 export function toTierInput(tier: DraftTier, position: number): CreateTicketTypeInput {
+  const kind = tier.ticketKind ?? 'general';
+  const isGroup = kind === 'group_pass';
+  const groupOpts = tier.groupOptions ?? [];
+  const resolvedGroupOptions = groupOpts.map((opt) => ({
+    id: opt.id,
+    people: Number(opt.people) || 1,
+    price_minor: toMinor(opt.price),
+    quantity: Number(opt.quantity) || 1,
+  }));
+  const resolvedPrice =
+    kind === 'free_entry'
+      ? 0
+      : isGroup && resolvedGroupOptions.length > 0
+        ? Math.min(...resolvedGroupOptions.map((opt) => opt.price_minor))
+        : Math.round(Number(tier.price) * 100);
+  const resolvedQuantity = isGroup ? groupAttendeeCapacity(groupOpts) : Number(tier.quantity);
+  const immediate =
+    (tier.saleAvailability ?? (tier.saleStart || tier.saleEnd ? 'scheduled' : 'immediate')) ===
+    'immediate';
+  const scope = tier.accessScope ?? 'all_dates';
+
   return {
     name: tier.name.trim(),
-    // ── ARRAY ORDER IS THE MERCHANDISING ORDER ───────────────────────────
-    // `position` is REQUIRED here rather than optional, because it was
-    // previously absent and nothing complained: every tier was created and
-    // updated with the column left at its default 0, while the public panel
-    // sorts on `position` FIRST (see `TicketTypeRepository.list_for_event`).
-    // So the drag-and-drop and the up/down arrows in the ticket builder
-    // reordered the local array, the preview obeyed, and the live event
-    // ignored all of it and fell back to cheapest-first.
-    //
-    // A required parameter is the point: the only caller is a loop that
-    // already knows the index, and an optional one with a default is how this
-    // silently regresses the next time somebody adds a call site.
+    ticket_kind: kind,
     position,
-    price: Math.round(Number(tier.price) * 100),
-    quantity: Number(tier.quantity),
+    price: resolvedPrice,
+    quantity: Math.max(1, resolvedQuantity || 1),
+    min_per_order: Number(tier.minPerOrder) || 1,
     max_per_order: Number(tier.maxPerOrder) || 10,
     description: tier.description.trim(),
-    // Dropped HERE rather than in the editor, so a half-typed perk does not
-    // disappear from under the organiser's cursor.
+    extended_description: (tier.extendedDescription ?? '').trim(),
     perks: tier.perks.map((perk) => perk.trim()).filter(Boolean),
-    sale_start: tier.saleStart ? toIso(tier.saleStart) : null,
-    sale_end: tier.saleEnd ? toIso(tier.saleEnd) : null,
+    sale_start: !immediate && tier.saleStart ? toIso(tier.saleStart) : null,
+    sale_end: !immediate && tier.saleEnd ? toIso(tier.saleEnd) : null,
     presale_starts_at: tier.presaleStart ? toIso(tier.presaleStart) : null,
-    // Always sent, `{}` included: on an edit an empty object is how gender
-    // pricing is switched off, and omitting it would leave the old prices live.
+    access_scope: scope,
+    selected_dates: scope === 'selected_dates' ? (tier.selectedDates ?? []) : [],
+    selected_slot_ids: scope === 'selected_sessions' ? (tier.selectedSlotIds ?? []) : [],
+    buyer_info_config: tier.buyerInfo ?? defaultBuyerInfoConfig(),
+    ...(isGroup || tier.serverId ? { group_options: resolvedGroupOptions } : {}),
     gender_prices: genderPricesInput(tier),
-    // Omitted rather than sent as null when unset, for the same reason
-    // `phases` is: an absent key is "this event runs once", which is the
-    // common case and must not read as an instruction.
     ...(tier.slotId ? { slot_id: tier.slotId } : {}),
-    // ARRAY ORDER IS THE POSITION, and the whole schedule is replaced on every
-    // write — a phase has no server identity to preserve (see `DraftPhase`), so
-    // there is nothing to diff and no per-phase patch to get wrong.
-    //
-    // ── EMPTY MEANS "CLEAR IT" ON AN EDIT, AND "SAY NOTHING" ON A CREATE ──
-    //
-    // This used to omit an empty list unconditionally, on the reasonable
-    // ground that a tier which never had a schedule should not send a payload
-    // implying one was just cleared. The cost was that CLEARING became
-    // impossible: an organiser deleting their last phase produced no `phases`
-    // key, the server read the absence as "leave it alone", and the schedule
-    // came back on the next reload. Exactly the shape of the `ends_at` bug.
-    //
-    // A server-backed tier is an EDIT, so `[]` is a real instruction and is
-    // sent. A tier with no id is a CREATE, where the old reasoning still
-    // holds. The same rule governs the group bands below.
     ...(tier.serverId || tier.phases.length ? { phases: tier.phases.map(toPhaseInput) } : {}),
     ...(tier.serverId || tier.groupBands.length
       ? { group_bands: tier.groupBands.map(toGroupBandInput) }
@@ -2140,6 +2340,7 @@ export function patchFingerprint(draft: Draft): string {
     draft.longitude,
     draft.startsAt,
     draft.endsAt,
+    draft.schedule,
     draft.shortDescription,
     draft.durationMinutes,
     draft.language,
@@ -2174,44 +2375,27 @@ export function patchFingerprint(draft: Draft): string {
 export function tierFingerprint(tier: DraftTier, position: number): string {
   return JSON.stringify([
     tier.name,
+    tier.ticketKind,
     tier.price,
     tier.quantity,
+    tier.minPerOrder,
     tier.maxPerOrder,
+    tier.saleAvailability,
     tier.saleStart,
     tier.saleEnd,
     tier.presaleStart,
     tier.genderMale,
     tier.genderFemale,
-    // ── EVERYTHING THE WRITE CARRIES, OR THE WRITE NEVER HAPPENS ─────────
-    // These three are in `toTierInput` and in the server's
-    // `_EDITABLE_TIER_FIELDS`, and were missing here — so editing a SAVED
-    // tier's description, adding a perk, or dragging it up the list produced
-    // an identical fingerprint, the save engine skipped the PATCH, and the
-    // change existed only on the organiser's own screen until they reloaded.
-    //
-    // `slotId` is deliberately NOT here: it is create-only (a live tier does
-    // not move between showtimes) and the server does not accept it as an
-    // edit, so watching it would schedule a PATCH that could never do
-    // anything.
     tier.description,
+    tier.extendedDescription,
     tier.perks,
+    tier.accessScope,
+    tier.selectedDates,
+    tier.selectedSlotIds,
+    tier.buyerInfo,
+    (tier.groupOptions ?? []).map((opt) => [opt.id, opt.people, opt.price, opt.quantity]),
     position,
-    // The schedule is part of the write, so it has to be part of the
-    // fingerprint. Without it, editing a phase price changes nothing the save
-    // engine can see — the discount is typed, the badge appears in the
-    // preview, and the tier is never PATCHed. `key` is excluded: it is a React
-    // list handle, and including it would make re-ordering identical phases
-    // look like a change.
     tier.phases.map((phase) => [phase.name, phase.price, phase.endsAt, phase.quantity]),
-    // Part of the write, so part of the fingerprint. The FOURTH time this file
-    // has had to say it (`category`, the tier content fields, `policies`): a
-    // field in the payload and absent here is a control that updates the
-    // preview, marks its step done, and never PATCHes anything. `key` excluded
-    // for the same reason as the phases' — it is a React list handle.
-    // `description` is in here for the reason the tier's own `description`
-    // and `perks` had to be added: a field missing from the fingerprint is a
-    // field whose edits produce an identical signature and therefore no
-    // PATCH — the organizer types, it looks saved, and nothing was sent.
     tier.groupBands.map((band) => [band.minQuantity, band.totalPrice, band.description]),
   ]);
 }
@@ -2236,8 +2420,28 @@ export type PriceSummary = {
  */
 export function priceSummary(tiers: DraftTier[]): PriceSummary {
   const priced = tiers
-    .map((tier) => ({ price: Math.round(Number(tier.price) * 100), qty: Number(tier.quantity) }))
-    .filter((tier) => Number.isFinite(tier.price) && tier.price >= 0 && Number.isFinite(tier.qty));
+    .map((tier) => {
+      const isGroup = tier.ticketKind === 'group_pass';
+      const optPrices = isGroup
+        ? (tier.groupOptions ?? [])
+            .filter((o) => o.price.trim() !== '' && Number(o.price) >= 0)
+            .map((o) => Math.round(Number(o.price) * 100))
+        : [];
+      const minPrice = isGroup
+        ? optPrices.length > 0
+          ? Math.min(...optPrices)
+          : NaN
+        : Math.round(Number(tier.price) * 100);
+      const maxPrice = isGroup
+        ? optPrices.length > 0
+          ? Math.max(...optPrices)
+          : NaN
+        : Math.round(Number(tier.price) * 100);
+      const qty = tierAttendeeCapacity(tier);
+      const potential = tierGrossPotentialMinor(tier);
+      return { minPrice, maxPrice, qty, potential };
+    })
+    .filter((entry) => Number.isFinite(entry.minPrice) && entry.minPrice >= 0);
 
   if (priced.length === 0) {
     return {
@@ -2248,16 +2452,11 @@ export function priceSummary(tiers: DraftTier[]): PriceSummary {
       potentialMinor: 0,
     };
   }
-  const prices = priced.map((tier) => tier.price);
-  const capacity = priced.reduce((sum, tier) => sum + (tier.qty || 0), 0);
-  const potentialMinor = priced.reduce((sum, tier) => sum + tier.price * (tier.qty || 0), 0);
+  const capacity = priced.reduce((sum, entry) => sum + (entry.qty || 0), 0);
+  const potentialMinor = priced.reduce((sum, entry) => sum + entry.potential, 0);
   return {
-    lowestMinor: Math.min(...prices),
-    highestMinor: Math.max(...prices),
-    // Quantity-weighted: the average price of a TICKET, not of a tier label.
-    // Ten gold at ₹999 over nine hundred basic at ₹99 averages ~₹109; the
-    // unweighted mean said ₹549, a number no attendee would ever pay. Null
-    // until some tier has a quantity, because 0/0 is not an average.
+    lowestMinor: Math.min(...priced.map((entry) => entry.minPrice)),
+    highestMinor: Math.max(...priced.map((entry) => entry.maxPrice)),
     averageMinor: capacity > 0 ? Math.round(potentialMinor / capacity) : null,
     capacity,
     potentialMinor,

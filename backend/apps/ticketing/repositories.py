@@ -35,8 +35,15 @@ _LOCK_FIELDS = (
     "sale_start",
     "presale_starts_at",
     "sale_end",
+    "min_per_order",
     "max_per_order",
     "price_minor",
+    "ticket_kind",
+    "access_scope",
+    "selected_dates",
+    "selected_slot_ids",
+    "group_options",
+    "buyer_info_config",
     # The group bands, for the same reason `price_minor` is here: the PRICE
     # decision is made under this lock, so a column the rule reads must come
     # with the locked row. Deferred, Django re-fetches it mid-critical-section,
@@ -110,10 +117,11 @@ class TicketTypeRepository(BaseRepository[TicketType]):
         ]
 
     def save_counts(self, ticket_type: TicketType) -> None:
-        """Persist only the reservation counters (the CHECK constraint backstops
-        the invariant on write). Targeted update keeps the write minimal and
-        avoids clobbering columns an organizer edit may have changed."""
-        ticket_type.save(update_fields=["sold", "reserved", "updated_at"])
+        """Persist reservation counters and per-option Group Pass counts under the tier lock."""
+        update_fields = ["sold", "reserved", "updated_at"]
+        if ticket_type.ticket_kind == "group_pass":
+            update_fields.append("group_options")
+        ticket_type.save(update_fields=update_fields)
 
     # --- reads -------------------------------------------------------------
 
@@ -210,30 +218,46 @@ class TicketTypeRepository(BaseRepository[TicketType]):
         sale_end=None,
         presale_starts_at=None,
         max_per_order: int = 10,
+        min_per_order: int = 1,
         slot_id: uuid.UUID | str | None = None,
         description: str = "",
+        extended_description: str = "",
+        ticket_kind: str = "general",
         perks: list[str] | None = None,
         position: int = 0,
         group_bands: list[dict] | None = None,
         gender_prices: dict | None = None,
+        access_scope: str = "all_dates",
+        selected_dates: list[str] | None = None,
+        selected_slot_ids: list[str] | None = None,
+        group_options: list[dict] | None = None,
+        buyer_info_config: dict | None = None,
     ) -> TicketType:
         return TicketType.objects.create(
             event_id=event_id,
             slot_id=slot_id,
             name=name,
             description=description,
+            extended_description=extended_description,
+            ticket_kind=ticket_kind or "general",
             # `or []` is not laziness: the DEFAULT must be a fresh list per row.
             # A shared one would let an append on one tier reach another.
             perks=perks or [],
             # Same rule as `perks` above — a fresh list per row.
             group_bands=group_bands or [],
             gender_prices=dict(gender_prices or {}),
+            access_scope=access_scope or "all_dates",
+            selected_dates=list(selected_dates or []),
+            selected_slot_ids=list(selected_slot_ids or []),
+            group_options=list(group_options or []),
+            buyer_info_config=dict(buyer_info_config or {}),
             position=position,
             price_minor=price_minor,
             quantity=quantity,
             sale_start=sale_start,
             sale_end=sale_end,
             presale_starts_at=presale_starts_at,
+            min_per_order=min_per_order,
             max_per_order=max_per_order,
         )
 

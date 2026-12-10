@@ -224,6 +224,8 @@ export function DateField({
           min={min ? min.slice(0, 10) : undefined}
           onChange={(day: string) => onChange(`${day}T${value.slice(11) || '00:00'}`)}
           placeholder="Pick a date"
+          invalid={Boolean(error)}
+          describedBy={describedBy || undefined}
         />
         <Input
           id={`${id}-time`}
@@ -311,6 +313,8 @@ export function DateTimeField({
           min={min ? min.slice(0, 10) : undefined}
           onChange={(nextDay: string) => onChange({ day: nextDay, time })}
           placeholder="Pick a date"
+          invalid={Boolean(error)}
+          describedBy={describedBy || undefined}
         />
         <Input
           id={`${id}-time`}
@@ -417,7 +421,9 @@ export function SelectField({
           id={id}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy || undefined}
-          className={cn(error && 'border-destructive')}
+          className={cn(
+            error && 'border-destructive bg-destructive/[0.03] focus-visible:ring-destructive',
+          )}
         >
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
@@ -558,7 +564,7 @@ function Messages({
       className={cn(
         'min-h-4 text-caption',
         error
-          ? 'text-foreground'
+          ? 'font-medium text-destructive'
           : tone === 'warning'
             ? 'text-warning-subtle-foreground'
             : 'text-muted-foreground',
@@ -916,7 +922,7 @@ export function AccordionCard({
         'group/card relative overflow-hidden rounded-2xl border bg-surface',
         'transition-[border-color,box-shadow] duration-base motion-reduce:transition-none',
         invalid
-          ? 'border-destructive/50 shadow-sm'
+          ? 'border-destructive bg-destructive/[0.02] shadow-sm'
           : open
             ? 'border-primary/30 shadow-md'
             : 'border-border shadow-sm hover:border-primary/25',

@@ -5,19 +5,26 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  CheckCircle2,
   ChevronDown,
+  Circle,
+  Clock,
   Copy,
+  Crown,
+  Gift,
   GripVertical,
   Plus,
+  Sparkles,
   Ticket,
   Trash2,
+  Users,
 } from 'lucide-react';
 import type { EventSlot } from '@/lib/api/event-content';
 import { formatMoney } from '@/lib/discovery/format';
 import {
-  bandUnitPriceMinor,
-  MAX_PHASES,
   MAX_GROUP_BANDS,
+  MAX_PHASES,
+  bandUnitPriceMinor,
   newGroupBand,
   newPhase,
   newTier,
@@ -25,99 +32,94 @@ import {
   type DraftPhase,
   type DraftTier,
 } from '@/lib/organizer/wizard/model';
-import { Button, Input, useToast } from '@/components/ui';
+import {
+  formatShortDate,
+  formatTime12h,
+  type ScheduleDurationType,
+  type ScheduleSessionMode,
+} from '@/lib/organizer/wizard/schedule';
+import {
+  TICKET_KINDS,
+  computeBuyerAccessSummary,
+  defaultBuyerInfoConfig,
+  groupAttendeeCapacity,
+  groupBookingCapacity,
+  groupOptionAttendeeCapacity,
+  groupOptionIssues,
+  newGroupOption,
+  scheduleDatesWithFallback,
+  sessionsGroupedByDate,
+  tierAttendeeCapacity,
+  tierBookingCapacity,
+  tierGrossPotentialMinor,
+  type DraftGroupOption,
+  type TicketAccessScope,
+  type TicketKind,
+} from '@/lib/organizer/wizard/tickets';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Input,
+  Label,
+  RadioGroup,
+  RadioGroupItem,
+  Textarea,
+  useToast,
+} from '@/components/ui';
 import { deleteTicketType } from '@/lib/api/organizer-writes';
 import { errorMessage } from '@/lib/api/errors';
 import { AccordionCard } from './fields';
 import { cn } from '@/lib/utils/cn';
-import { EmptyState } from '../primitives';
 
-/**
- * The ticket builder — cards, not one long form.
- *
- * ── DRAG-AND-DROP, WITHOUT A LIBRARY ──────────────────────────────────────
- *
- * Reordering is the HTML drag-and-drop API plus a `dragover` swap. A drag
- * library would be ~15KB gzipped on a route that already carries the wizard,
- * for a list that is realistically three to six items. It also has a keyboard
- * path (the ↑/↓ buttons on each card), which is not an afterthought: native
- * HTML5 drag is entirely unusable without a pointer, so a drag-only reorder
- * would make tier ordering keyboard-inaccessible.
- *
- * ── WHAT ORDER ACTUALLY MEANS ─────────────────────────────────────────────
- *
- * The order here IS what a buyer sees. `TicketType.position` is the first sort
- * key on the public panel (`TicketTypeRepository.list_for_event` orders by
- * slot, then `position`, then price), and the array index is written to it on
- * every save.
- *
- * This paragraph used to say the opposite — that no `position` column existed
- * and dragging changed the editor only. That was true when the control was
- * built and false by the time anyone read it: the column, the serializer and
- * the server's editable set all arrived, and the note stayed. Because it
- * stayed, `toTierInput` never sent the field, every tier was written with
- * position 0, and the reorder control did nothing to the live event while
- * appearing to work. A stale comment is not a documentation problem when the
- * code around it is written to match.
- *
- * ── DELETE VS REMOVE ──────────────────────────────────────────────────────
- *
- * A tier that has not been saved can be removed outright. One that HAS been
- * saved cannot: `apps/ticketing` exposes no DELETE, correctly — a tier with
- * sales is referenced by issued tickets and by the settlement that pays them
- * out. The card says that plainly instead of offering a button that 404s.
- *
- * ── THE ROW WRAPS RATHER THAN SHRINKING ITS CONTROLS ──────────────────────
- *
- * Six things sit on a tier row and every one of the four buttons is a full 44px
- * circle. That does not fit on one line at 390px, so the row WRAPS there and
- * the controls take a second line. The alternative — 28px icons on the row that
- * deletes a ticket tier — trades the touch target for a tidier screenshot.
- *
- * ── REORDER IS NOT A PRIMARY ACTION, SO IT IS NOT A FILLED BUTTON ─────────
- *
- * Add and duplicate are `outline` and `ghost`; the one filled pill on the
- * tickets step is the wizard footer's Next.
- *
- * ── PRICING PHASES ARE PART OF THE TIER, SO THEY LIVE INSIDE ITS CARD ─────
- *
- * A phase is a step in ONE tier's price, not a sibling of the tier, and the
- * schedule is written as part of the tier's own PATCH (array order is position —
- * see `SalePhaseInput`). So the repeater is inside the expanded card, built from
- * the same `Field` primitive as the six fields above it, and each row can only
- * be removed — there is no per-phase save to get out of step, because the whole
- * schedule is replaced on every write.
- *
- * The seat cap is the field an organizer will otherwise get wrong, so the panel
- * states BOTH of the backend's actual rules: the cap is CUMULATIVE (the first N
- * seats of the tier, not N seats set aside at this price), and an order that
- * straddles it pays the NEXT phase's price for the whole order rather than being
- * split. Neither is guessable from the label, and both change what the organizer
- * would type.
- */
+const TICKET_KIND_ICONS: Record<TicketKind, React.ComponentType<{ className?: string }>> = {
+  early_bird: Clock,
+  general: Ticket,
+  vip: Crown,
+  group_pass: Users,
+  free_entry: Gift,
+  custom: Sparkles,
+};
 
 export function TicketBuilder({
   tiers,
   onChange,
   issues,
   sessions = [],
+  scheduleDates = [],
+  scheduleDuration,
+  scheduleSessionMode,
+  fallbackStartAt,
+  missingError,
 }: {
   tiers: DraftTier[];
   onChange: (next: DraftTier[]) => void;
   issues: Map<string, string[]>;
-  /**
-   * The event's sessions, when it runs more than once. Empty is the common
-   * case and the session field does not render at all — asking "which
-   * showtime" of an event with one showtime is a field whose only possible
-   * answer is the one already true.
-   */
   sessions?: EventSlot[];
+  scheduleDates?: string[];
+  scheduleDuration?: ScheduleDurationType;
+  scheduleSessionMode?: ScheduleSessionMode;
+  fallbackStartAt?: string;
+  missingError?: string;
 }) {
-  const [open, setOpen] = React.useState<string | null>(null);
+  const [open, setOpen] = React.useState<string | null>(() => tiers[0]?.key ?? null);
   const [deleting, setDeleting] = React.useState<string | null>(null);
   const { toast } = useToast();
   const dragging = React.useRef<number | null>(null);
   const [dragOver, setDragOver] = React.useState<number | null>(null);
+  const [validatedKeys, setValidatedKeys] = React.useState<Record<string, boolean>>({});
+  const [initialDraft, setInitialDraft] = React.useState<DraftTier>(() => {
+    const base = newTier(0);
+    base.ticketKind = 'general';
+    base.name = 'General Admission';
+    return base;
+  });
+
+  React.useEffect(() => {
+    if (tiers.length > 0 && !open) {
+      // Keep an un-opened newly created tier collapsed only if user explicitly closed it
+    }
+  }, [tiers.length, open]);
 
   const patch = (key: string, changes: Partial<DraftTier>) =>
     onChange(tiers.map((tier) => (tier.key === key ? { ...tier, ...changes } : tier)));
@@ -130,12 +132,6 @@ export function TicketBuilder({
     onChange(next);
   };
 
-  /**
-   * Delete a SAVED ticket. Only reachable when nothing is sold or held against
-   * it, and the server checks again under the tier's lock — so a refusal here
-   * means somebody bought one in the last few seconds, and the message says so.
-   * The row leaves the form only after the server agrees.
-   */
   const removeSaved = async (tier: DraftTier) => {
     if (!tier.serverId) return;
     const label = tier.name || 'this ticket';
@@ -157,21 +153,25 @@ export function TicketBuilder({
 
   const add = () => {
     const tier = newTier(tiers.length);
+    const firstKind = TICKET_KINDS.find((k) => k.value === tier.ticketKind);
+    tier.name = firstKind?.defaultName ?? '';
     onChange([...tiers, tier]);
     setOpen(tier.key);
   };
 
   const duplicate = (index: number) => {
     const source = tiers[index];
-    // A copy is a NEW tier: it must not inherit the original's server id or
-    // version, or the first autosave would PATCH the original instead of
-    // creating a second one.
     const copy: DraftTier = {
       ...source,
       key: newTier(tiers.length).key,
       serverId: undefined,
       version: undefined,
+      committed: undefined,
       name: `${source.name} (copy)`.trim(),
+      groupOptions: (source.groupOptions ?? []).map((opt, idx) => ({
+        ...opt,
+        id: newGroupOption(idx).id,
+      })),
     };
     const next = [...tiers];
     next.splice(index + 1, 0, copy);
@@ -180,35 +180,74 @@ export function TicketBuilder({
   };
 
   if (tiers.length === 0) {
+    const localProblems = collectTierLocalProblems(
+      initialDraft,
+      scheduleDates,
+      sessions,
+      fallbackStartAt,
+    );
+    const showProblems = validatedKeys[initialDraft.key]
+      ? localProblems
+      : missingError
+        ? [missingError, ...localProblems]
+        : [];
     return (
-      <div className="rounded-xl border border-border bg-surface shadow-sm">
-        <EmptyState
-          icon={Ticket}
-          title="No tickets yet"
-          body="At least one ticket type is required before you can publish."
-          action={
-            <Button
-              variant="outline"
-              onClick={add}
-              leftIcon={<Plus className="size-4" aria-hidden />}
-            >
-              Add your first ticket
-            </Button>
-          }
-        />
+      <div className="flex flex-col gap-stack">
+        <div
+          data-invalid={showProblems.length > 0 ? 'true' : undefined}
+          className={cn(
+            'rounded-xl border bg-surface shadow-sm',
+            showProblems.length > 0 ? 'border-destructive' : 'border-border',
+          )}
+        >
+          <TicketTierConfigBody
+            tier={initialDraft}
+            sessions={sessions}
+            scheduleDates={scheduleDates}
+            scheduleDuration={scheduleDuration}
+            scheduleSessionMode={scheduleSessionMode}
+            fallbackStartAt={fallbackStartAt}
+            problems={showProblems}
+            onPatch={(changes) => {
+              const promoted: DraftTier = { ...initialDraft, ...changes };
+              setInitialDraft(promoted);
+              onChange([promoted]);
+              setOpen(promoted.key);
+            }}
+            onSaveConfig={() => {
+              setValidatedKeys((prev) => ({ ...prev, [initialDraft.key]: true }));
+              if (localProblems.length === 0) {
+                onChange([initialDraft]);
+                setOpen(null);
+              }
+            }}
+          />
+        </div>
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-stack">
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-3">
         {tiers.map((tier, index) => {
           const problems = issues.get(tier.key) ?? [];
-          const expanded = open === tier.key;
+          const expanded = open === tier.key || problems.length > 0;
+          const kindMeta = TICKET_KINDS.find((k) => k.value === tier.ticketKind) ?? TICKET_KINDS[1];
+          const attendeeCap = tierAttendeeCapacity(tier);
+          const grossMinor = tierGrossPotentialMinor(tier);
+          const localProblems = collectTierLocalProblems(
+            tier,
+            scheduleDates,
+            sessions,
+            fallbackStartAt,
+          );
+          const showProblems = validatedKeys[tier.key] ? localProblems : problems;
+
           return (
             <li
               key={tier.key}
+              data-invalid={showProblems.length > 0 ? 'true' : undefined}
               draggable
               onDragStart={(event) => {
                 dragging.current = index;
@@ -231,15 +270,11 @@ export function TicketBuilder({
               className={cn(
                 'rounded-xl border bg-surface shadow-sm transition-all duration-fast',
                 'motion-reduce:transition-none',
-                problems.length ? 'border-destructive' : 'border-border',
+                showProblems.length ? 'border-destructive' : 'border-border',
                 dragOver === index && dragging.current !== index && 'ring-2 ring-primary',
                 dragging.current === index && 'opacity-50',
               )}
             >
-              {/* Wraps at narrow widths rather than shrinking the controls:
-                  the six things on this row cannot all be 44px on a 390px
-                  screen in ONE line, and a 28px trash icon on the money path is
-                  the wrong thing to trade away. Above `sm` it is one line. */}
               <div className="flex flex-wrap items-center gap-1 p-stack">
                 <span
                   className="cursor-grab text-foreground-subtle active:cursor-grabbing"
@@ -259,15 +294,17 @@ export function TicketBuilder({
                       {tier.name || `Ticket ${index + 1}`}
                     </span>
                     <span className="block truncate text-caption tabular-nums text-muted-foreground">
-                      {tier.price === ''
-                        ? 'No price set'
-                        : formatMoney(Math.round(Number(tier.price) * 100))}
-                      {tier.quantity ? ` · ${tier.quantity} available` : ''}
-                      {/* A schedule is invisible once the card is collapsed, and
-                          it is the thing most likely to be half-finished. */}
-                      {tier.phases.length
-                        ? ` · ${tier.phases.length} pricing phase${tier.phases.length === 1 ? '' : 's'}`
-                        : ''}
+                      {kindMeta.label}
+                      {' · '}
+                      {tier.ticketKind === 'free_entry'
+                        ? '₹0 (Free)'
+                        : tier.ticketKind === 'group_pass'
+                          ? `${(tier.groupOptions ?? []).length} group option${(tier.groupOptions ?? []).length === 1 ? '' : 's'}`
+                          : tier.price === ''
+                            ? 'No price set'
+                            : formatMoney(Math.round(Number(tier.price) * 100))}
+                      {attendeeCap > 0 ? ` · ${attendeeCap} capacity` : ''}
+                      {grossMinor > 0 ? ` · ${formatMoney(grossMinor)} potential` : ''}
                       {tier.serverId ? ' · saved' : ''}
                     </span>
                   </span>
@@ -301,9 +338,6 @@ export function TicketBuilder({
                   >
                     <Copy className="size-4" aria-hidden />
                   </IconButton>
-                  {/* A real divider, so Remove never abuts Duplicate. A remove
-                      flush against a copy is the click people regret, and on a
-                      ticket tier that regret has a price. */}
                   <span className="mx-0.5 h-6 w-px shrink-0 bg-border" aria-hidden />
                   {!tier.serverId ? (
                     <IconButton
@@ -337,144 +371,26 @@ export function TicketBuilder({
               </div>
 
               {expanded ? (
-                <div className="border-t border-border bg-sunken p-card">
-                  <div className="grid gap-stack-lg sm:grid-cols-2">
-                    {/* FIRST, not fifth. A tier saves itself the moment its name,
-                        price and quantity are valid, and the session is FIXED
-                        from then on ("tickets are issued against it"). With this
-                        field below those three, an organiser filling the form
-                        top to bottom reached it after the tier was already saved
-                        as "Every session" — and, since a saved tier cannot be
-                        deleted, had no way back. */}
-                    {sessions.length ? (
-                      <div className="sm:col-span-2">
-                        <SessionField
-                          tier={tier}
-                          sessions={sessions}
-                          onChange={(slotId) => patch(tier.key, { slotId })}
-                        />
-                      </div>
-                    ) : null}
-                    <Field
-                      label="Name"
-                      id={`${tier.key}-name`}
-                      value={tier.name}
-                      onChange={(value) => patch(tier.key, { name: value })}
-                      placeholder="General Admission"
-                    />
-                    <Field
-                      label="What it is"
-                      id={`${tier.key}-description`}
-                      value={tier.description}
-                      onChange={(value) => patch(tier.key, { description: value })}
-                      placeholder="Standing, front of the barrier"
-                    />
-                    <Field
-                      label="Price (₹)"
-                      id={`${tier.key}-price`}
-                      value={tier.price}
-                      onChange={(value) => patch(tier.key, { price: value })}
-                      type="number"
-                      min="0"
-                      placeholder="499"
-                    />
-                    <Field
-                      label="Quantity"
-                      id={`${tier.key}-qty`}
-                      value={tier.quantity}
-                      onChange={(value) => patch(tier.key, { quantity: value })}
-                      type="number"
-                      min="1"
-                      placeholder="100"
-                    />
-                    <Field
-                      label="Max per order"
-                      id={`${tier.key}-max`}
-                      value={tier.maxPerOrder}
-                      onChange={(value) => patch(tier.key, { maxPerOrder: value })}
-                      type="number"
-                      min="1"
-                    />
-                    <Field
-                      label="Sales start"
-                      id={`${tier.key}-start`}
-                      value={tier.saleStart}
-                      onChange={(value) => patch(tier.key, { saleStart: value })}
-                      type="datetime-local"
-                    />
-                    <Field
-                      label="Sales end"
-                      id={`${tier.key}-end`}
-                      value={tier.saleEnd}
-                      onChange={(value) => patch(tier.key, { saleEnd: value })}
-                      type="datetime-local"
-                    />
-                    <Field
-                      label="Pre-sale starts (optional)"
-                      id={`${tier.key}-presale`}
-                      value={tier.presaleStart}
-                      onChange={(value) => patch(tier.key, { presaleStart: value })}
-                      type="datetime-local"
-                    />
-                  </div>
-
-                  <AccordionCard
-                    title="Price by gender"
-                    toggle
-                    count={tier.genderMale.trim() || tier.genderFemale.trim() ? 'On' : undefined}
-                  >
-                    <p className="text-caption text-muted-foreground">
-                      Optional. Buyers choose a gender at booking and pay that price; anyone who
-                      does not choose pays the ticket price above. The door sees which they chose.
-                    </p>
-                    <div className="grid gap-stack sm:grid-cols-2">
-                      <Field
-                        label="Male price (₹)"
-                        id={`${tier.key}-gender-male`}
-                        value={tier.genderMale}
-                        onChange={(value) => patch(tier.key, { genderMale: value })}
-                        type="number"
-                        min="0"
-                        placeholder="e.g. 1499"
-                      />
-                      <Field
-                        label="Female price (₹)"
-                        id={`${tier.key}-gender-female`}
-                        value={tier.genderFemale}
-                        onChange={(value) => patch(tier.key, { genderFemale: value })}
-                        type="number"
-                        min="0"
-                        placeholder="e.g. 1299"
-                      />
-                    </div>
-                  </AccordionCard>
-
-                  <PhaseEditor tier={tier} onChange={(phases) => patch(tier.key, { phases })} />
-                  <GroupBandEditor
-                    tier={tier}
-                    onChange={(groupBands) => patch(tier.key, { groupBands })}
-                  />
-
-                  {/* The inline red list is gone at the owner's instruction —
-                      the step's Continue raises a toast instead, and Review
-                      lists every blocker before publish. What stays is the
-                      tier card's own `invalid` outline, because a problem
-                      nobody can SEE while scrolling a list of six tiers is a
-                      problem they have to hunt for after the toast fades. */}
-                  {null}
-
-                  {/* A footnote here said description and perks were not
-                      stored — which was true when it was written and is now
-                      contradicted by the two editors directly above it, both
-                      of which write real columns. That is the failure mode of
-                      engineering copy in a product surface: it does not fail
-                      loudly, it just quietly starts lying.
-
-                      What remains genuinely absent is a per-tier refundable
-                      flag; refunds act on a booking, and the organiser learns
-                      that where they act on one rather than in a caption on a
-                      form. */}
-                </div>
+                <TicketTierConfigBody
+                  tier={tier}
+                  sessions={sessions}
+                  scheduleDates={scheduleDates}
+                  scheduleDuration={scheduleDuration}
+                  scheduleSessionMode={scheduleSessionMode}
+                  fallbackStartAt={fallbackStartAt}
+                  problems={showProblems}
+                  onPatch={(changes) => patch(tier.key, changes)}
+                  onSaveConfig={() => {
+                    setValidatedKeys((prev) => ({ ...prev, [tier.key]: true }));
+                    if (localProblems.length === 0) {
+                      setOpen(null);
+                      toast({
+                        title: 'Ticket configuration saved',
+                        description: `${tier.name.trim()} is ready and queued for saving.`,
+                      });
+                    }
+                  }}
+                />
               ) : null}
             </li>
           );
@@ -482,47 +398,884 @@ export function TicketBuilder({
       </ul>
 
       <div className="flex flex-wrap items-center gap-stack">
-        <Button variant="outline" onClick={add} leftIcon={<Plus className="size-4" aria-hidden />}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={add}
+          leftIcon={<Plus className="size-4" aria-hidden />}
+        >
           Add ticket
         </Button>
-        {/* This line used to read "Buyers always see tiers cheapest first",
-            which was a claim ON SCREEN that the reorder control above it did
-            nothing. It was wrong in both directions once `position` started
-            being saved: the order here IS the order buyers get, and saying
-            otherwise would train an organiser not to bother arranging it. */}
       </div>
     </div>
   );
 }
 
-/**
- * The sale-phase schedule for one tier.
- *
- * Ordered top to bottom, which IS the position the write sends — so the note
- * says so rather than leaving somebody to discover that dragging is the only
- * thing missing. There is no reorder control and no per-phase save: the schedule
- * is submitted whole, and a phase has no server identity to preserve.
- *
- * Every rule the schedule has to satisfy is reported by `phaseIssues` into the
- * card's existing error list below these fields, so this component holds no
- * validation of its own — one statement of the rules, in the module the save
- * engine also consults.
- */
-/**
- * Group prices for one tier.
- *
- * ── A SIBLING OF `PhaseEditor`, NOT A VARIANT OF IT ───────────────────────
- *
- * They look alike and answer different questions. A phase is a price that
- * moves over TIME or as seats sell; a band is a price that depends on how many
- * somebody buys at once. An organiser can run both, and the buyer pays the
- * lower — so folding them into one control would force a precedence the rule
- * does not have.
- *
- * Validation lives in `groupBandIssues`, rendered by the tier card's existing
- * error list below these fields. This component holds none of its own: one
- * statement of the rules, in the module the save engine also consults.
- */
+function TicketTierConfigBody({
+  tier,
+  sessions,
+  scheduleDates,
+  scheduleDuration,
+  scheduleSessionMode,
+  fallbackStartAt,
+  problems,
+  onPatch,
+  onSaveConfig,
+}: {
+  tier: DraftTier;
+  sessions: EventSlot[];
+  scheduleDates: string[];
+  scheduleDuration?: ScheduleDurationType;
+  scheduleSessionMode?: ScheduleSessionMode;
+  fallbackStartAt?: string;
+  problems: string[];
+  onPatch: (changes: Partial<DraftTier>) => void;
+  onSaveConfig: () => void;
+}) {
+  const availableDates = React.useMemo(
+    () => scheduleDatesWithFallback(scheduleDates, sessions, fallbackStartAt),
+    [scheduleDates, sessions, fallbackStartAt],
+  );
+  const isSingleDay =
+    (scheduleDuration ?? (availableDates.length <= 1 ? 'one_day' : 'several_days')) === 'one_day' &&
+    availableDates.length <= 1;
+  const isSingleSession =
+    (scheduleSessionMode ?? (sessions.length <= 1 ? 'single' : 'multiple')) === 'single' &&
+    sessions.length <= 1;
+  const isSingleDaySingleSession = isSingleDay && isSingleSession;
+
+  React.useEffect(() => {
+    if (!isSingleDaySingleSession) return;
+    const onlyDate = availableDates[0];
+    if (!onlyDate) return;
+    const currentDates = tier.selectedDates ?? [];
+    if (
+      tier.accessScope !== 'selected_dates' ||
+      currentDates.length !== 1 ||
+      currentDates[0] !== onlyDate
+    ) {
+      onPatch({ accessScope: 'selected_dates', selectedDates: [onlyDate] });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSingleDaySingleSession, availableDates[0]]);
+  const groupedSessions = React.useMemo(
+    () => sessionsGroupedByDate(availableDates, sessions),
+    [availableDates, sessions],
+  );
+  const accessSummary = React.useMemo(
+    () => computeBuyerAccessSummary(tier, availableDates, sessions),
+    [tier, availableDates, sessions],
+  );
+
+  const kindMeta =
+    TICKET_KINDS.find((k) => k.value === (tier.ticketKind ?? 'general')) ?? TICKET_KINDS[1];
+  const isGroup = tier.ticketKind === 'group_pass';
+  const isFree = tier.ticketKind === 'free_entry';
+  const groupOptions = tier.groupOptions ?? [];
+  const selectedDates = tier.selectedDates ?? [];
+  const selectedSlotIds = tier.selectedSlotIds ?? [];
+  const buyerInfo = tier.buyerInfo ?? defaultBuyerInfoConfig();
+  const minPerOrder = tier.minPerOrder ?? '1';
+  const extendedDescription = tier.extendedDescription ?? '';
+  const saleAvailability =
+    tier.saleAvailability ?? (tier.saleStart || tier.saleEnd ? 'scheduled' : 'immediate');
+  const accessScope = tier.accessScope ?? 'all_dates';
+  const attendeeCapacity = tierAttendeeCapacity(tier);
+  const bookingCapacity = tierBookingCapacity(tier);
+  const grossPotentialMinor = tierGrossPotentialMinor(tier);
+
+  const handleKindSelect = (nextKind: TicketKind) => {
+    const prevDefault =
+      TICKET_KINDS.find((k) => k.value === (tier.ticketKind ?? 'general'))?.defaultName ?? '';
+    const nextMeta = TICKET_KINDS.find((k) => k.value === nextKind);
+    const shouldSwapName = !tier.name.trim() || tier.name.trim() === prevDefault;
+    const nextName =
+      nextKind === 'custom'
+        ? tier.name.trim() === prevDefault
+          ? ''
+          : tier.name
+        : shouldSwapName
+          ? (nextMeta?.defaultName ?? tier.name)
+          : tier.name;
+
+    const changes: Partial<DraftTier> = {
+      ticketKind: nextKind,
+      name: nextName,
+    };
+
+    if (nextKind === 'free_entry') {
+      changes.price = '0';
+    } else if (tier.ticketKind === 'free_entry' && tier.price === '0') {
+      changes.price = '';
+    }
+
+    if (nextKind === 'group_pass' && groupOptions.length === 0) {
+      changes.groupOptions = [newGroupOption(0)];
+    }
+
+    onPatch(changes);
+  };
+
+  const toggleDate = (dateKey: string) => {
+    const exists = selectedDates.includes(dateKey);
+    const next = exists
+      ? selectedDates.filter((d) => d !== dateKey)
+      : [...selectedDates, dateKey].sort();
+    onPatch({ selectedDates: next });
+  };
+
+  const toggleSlot = (slotId: string) => {
+    const exists = selectedSlotIds.includes(slotId);
+    const next = exists
+      ? selectedSlotIds.filter((id) => id !== slotId)
+      : [...selectedSlotIds, slotId];
+    onPatch({ selectedSlotIds: next });
+  };
+
+  return (
+    <div className="space-y-6 border-t border-border bg-surface p-3 sm:p-card">
+      {/* 1. Select ticket type */}
+      <section aria-labelledby={`${tier.key}-type-heading`} className="space-y-3">
+        <h3 id={`${tier.key}-type-heading`} className="text-body-sm font-semibold text-foreground">
+          1. Select ticket type
+        </h3>
+
+        <div
+          role="radiogroup"
+          aria-label="Select ticket type"
+          className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+        >
+          {TICKET_KINDS.map((option) => {
+            const Icon = TICKET_KIND_ICONS[option.value];
+            const selected = tier.ticketKind === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => handleKindSelect(option.value)}
+                className={cn(
+                  'flex items-center justify-between gap-2.5 rounded-xl border px-3.5 py-3 text-left transition',
+                  selected
+                    ? 'border-success bg-success/[0.04] ring-1 ring-success'
+                    : 'border-border bg-surface hover:border-border-strong',
+                )}
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <Icon
+                    className={cn(
+                      'size-4 shrink-0',
+                      selected ? 'text-success-subtle-foreground' : 'text-muted-foreground',
+                    )}
+                    aria-hidden
+                  />
+                  <span className="truncate text-body-sm font-medium text-foreground">
+                    {option.label}
+                  </span>
+                </span>
+                {selected ? (
+                  <CheckCircle2
+                    className="size-4 shrink-0 text-success-subtle-foreground"
+                    aria-hidden
+                  />
+                ) : (
+                  <Circle className="size-4 shrink-0 text-muted-foreground/40" aria-hidden />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 2. Ticket configuration */}
+      <section aria-labelledby={`${tier.key}-config-heading`} className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3
+            id={`${tier.key}-config-heading`}
+            className="text-body-sm font-semibold text-foreground"
+          >
+            2. Ticket configuration
+          </h3>
+          <Badge variant="info">{kindMeta.label}</Badge>
+        </div>
+
+        <div className="space-y-3.5">
+          <Field
+            label="Ticket name"
+            id={`${tier.key}-name`}
+            value={tier.name}
+            onChange={(name) => onPatch({ name })}
+            placeholder={kindMeta.defaultName || 'e.g. Weekend Pass'}
+            invalid={problems.some((m) => /name/i.test(m))}
+          />
+
+          <Field
+            label="What's included? (optional)"
+            id={`${tier.key}-description`}
+            value={tier.description}
+            onChange={(description) => onPatch({ description })}
+            placeholder="e.g. Standing in front of the barrier"
+          />
+
+          {isGroup ? (
+            <GroupPassOptionsEditor
+              tierKey={tier.key}
+              options={groupOptions}
+              onChange={(nextGroupOptions) => {
+                const nextQty = groupAttendeeCapacity(nextGroupOptions);
+                const validPrices = nextGroupOptions
+                  .filter((o) => o.price.trim() !== '' && Number(o.price) >= 0)
+                  .map((o) => Number(o.price));
+                const nextPrice =
+                  validPrices.length > 0 ? String(Math.min(...validPrices)) : tier.price;
+                onPatch({
+                  groupOptions: nextGroupOptions,
+                  ...(nextQty > 0 ? { quantity: String(nextQty) } : {}),
+                  ...(validPrices.length > 0 ? { price: nextPrice } : {}),
+                });
+              }}
+            />
+          ) : (
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <label
+                  htmlFor={`${tier.key}-price`}
+                  className="text-caption font-medium text-muted-foreground"
+                >
+                  Ticket price (₹)
+                </label>
+                <Input
+                  id={`${tier.key}-price`}
+                  type="number"
+                  min="0"
+                  disabled={isFree}
+                  value={isFree ? '0' : tier.price}
+                  placeholder="499"
+                  onChange={(e) => onPatch({ price: e.target.value })}
+                  className="tabular-nums"
+                />
+                {isFree ? (
+                  <p className="text-caption text-muted-foreground">
+                    Free Entry tickets are always priced at ₹0.
+                  </p>
+                ) : null}
+              </div>
+
+              <Field
+                label="Tickets available"
+                id={`${tier.key}-qty`}
+                value={tier.quantity}
+                onChange={(quantity) => onPatch({ quantity })}
+                type="number"
+                min="1"
+                placeholder="100"
+              />
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 3. Ticket access */}
+      <section aria-labelledby={`${tier.key}-access-heading`} className="space-y-3.5">
+        <div>
+          <h3
+            id={`${tier.key}-access-heading`}
+            className="text-body-sm font-semibold text-foreground"
+          >
+            3. Ticket access
+          </h3>
+          <p className="mt-0.5 text-caption text-muted-foreground">
+            {isSingleDaySingleSession
+              ? 'This ticket is automatically associated with your selected event date.'
+              : 'The Schedule step provides available dates and sessions. Decide what this ticket allows buyers to attend.'}
+          </p>
+        </div>
+
+        {isSingleDaySingleSession ? (
+          <div className="space-y-2.5 rounded-xl border border-success bg-success/[0.04] p-3.5 ring-1 ring-success">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <span className="block text-body-sm font-semibold text-foreground">
+                  Select date
+                </span>
+                <span className="block text-caption text-muted-foreground">
+                  {availableDates[0]
+                    ? `Included event date: ${formatShortDate(availableDates[0])}`
+                    : 'Choose an event date on the Schedule step.'}
+                </span>
+              </div>
+              <CheckCircle2
+                className="size-4 shrink-0 text-success-subtle-foreground"
+                aria-hidden
+              />
+            </div>
+          </div>
+        ) : (
+          <>
+            <RadioGroup
+              value={accessScope}
+              onValueChange={(value) => onPatch({ accessScope: value as TicketAccessScope })}
+              className="space-y-2.5"
+            >
+              {(
+                [
+                  {
+                    value: 'all_dates' as const,
+                    title: 'All event dates',
+                    desc: 'Access to all dates and sessions.',
+                  },
+                  ...(!isSingleDay
+                    ? [
+                        {
+                          value: 'selected_dates' as const,
+                          title: 'Selected dates',
+                          desc: 'Choose any combination of event dates.',
+                        },
+                      ]
+                    : []),
+                  ...(!isSingleSession
+                    ? [
+                        {
+                          value: 'selected_sessions' as const,
+                          title: 'Selected sessions',
+                          desc: 'Choose individual sessions across event dates.',
+                        },
+                      ]
+                    : []),
+                ] as const
+              ).map((opt) => {
+                const active = accessScope === opt.value;
+                return (
+                  <label
+                    key={opt.value}
+                    htmlFor={`${tier.key}-scope-${opt.value}`}
+                    className={cn(
+                      'flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 transition',
+                      active
+                        ? 'border-success bg-success/[0.04] ring-1 ring-success'
+                        : 'border-border bg-surface hover:border-border-strong',
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <span className="block text-body-sm font-semibold text-foreground">
+                        {opt.title}
+                      </span>
+                      <span className="block text-caption text-muted-foreground">{opt.desc}</span>
+                    </div>
+                    <RadioGroupItem id={`${tier.key}-scope-${opt.value}`} value={opt.value} />
+                  </label>
+                );
+              })}
+            </RadioGroup>
+
+            {/* Sub-picker for Selected dates */}
+            {!isSingleDay && tier.accessScope === 'selected_dates' ? (
+              <div className="space-y-2.5 rounded-xl border border-border bg-sunken/50 p-3.5">
+                <p className="text-caption font-semibold text-foreground">
+                  Choose applicable dates
+                </p>
+                {availableDates.length === 0 ? (
+                  <p className="text-caption text-muted-foreground">
+                    No dates configured in Schedule yet. Add dates in Schedule &amp; Venue first.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {availableDates.map((dateKey) => {
+                      const checked = selectedDates.includes(dateKey);
+                      const countOnDay = sessions.filter(
+                        (s) =>
+                          s.is_active &&
+                          (s.event_date === dateKey || s.starts_at.slice(0, 10) === dateKey),
+                      ).length;
+                      return (
+                        <label
+                          key={dateKey}
+                          className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-body-sm"
+                        >
+                          <Checkbox checked={checked} onCheckedChange={() => toggleDate(dateKey)} />
+                          <span className="min-w-0 flex-1 truncate font-medium">
+                            {formatShortDate(dateKey)}
+                          </span>
+                          {countOnDay > 0 ? (
+                            <span className="text-caption text-muted-foreground">
+                              {countOnDay} {countOnDay === 1 ? 'session' : 'sessions'}
+                            </span>
+                          ) : null}
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            {/* Sub-picker for Selected sessions */}
+            {!isSingleSession && tier.accessScope === 'selected_sessions' ? (
+              <div className="space-y-3 rounded-xl border border-border bg-sunken/50 p-3.5">
+                <p className="text-caption font-semibold text-foreground">
+                  Choose applicable sessions
+                </p>
+                {groupedSessions.length === 0 ||
+                groupedSessions.every((g) => g.sessions.length === 0) ? (
+                  <p className="text-caption text-muted-foreground">
+                    No individual sessions configured yet. Add sessions on the Schedule step first.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {groupedSessions.map((group) => {
+                      if (group.sessions.length === 0) return null;
+                      return (
+                        <div
+                          key={group.date}
+                          className="space-y-1.5 border-b border-border/60 pb-2.5 last:border-b-0 last:pb-0"
+                        >
+                          <p className="text-caption font-semibold text-foreground">
+                            {formatShortDate(group.date)}
+                          </p>
+                          <div className="space-y-1.5">
+                            {group.sessions.map((session) => {
+                              const checked = selectedSlotIds.includes(session.id);
+                              const startClock = toLocalTimeLabel(session.starts_at);
+                              const endClock = session.ends_at
+                                ? toLocalTimeLabel(session.ends_at)
+                                : '';
+                              return (
+                                <label
+                                  key={session.id}
+                                  className="flex cursor-pointer items-start gap-2.5 rounded-lg px-1 py-1 text-body-sm"
+                                >
+                                  <Checkbox
+                                    checked={checked}
+                                    onCheckedChange={() => toggleSlot(session.id)}
+                                    className="mt-0.5"
+                                  />
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block font-medium text-foreground">
+                                      {session.label || 'Untitled session'}
+                                    </span>
+                                    <span className="block text-caption tabular-nums text-muted-foreground">
+                                      {startClock}
+                                      {endClock ? ` – ${endClock}` : ''}
+                                    </span>
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </>
+        )}
+
+        {/* Buyer access summary */}
+        <div className="space-y-1.5 rounded-xl border border-border bg-sunken/40 p-3.5">
+          <p className="text-body-sm font-semibold text-foreground">Buyer access summary</p>
+          <div className="flex items-center justify-between text-caption">
+            <span className="text-muted-foreground">Valid dates</span>
+            <span className="font-semibold tabular-nums text-foreground">
+              {accessSummary.validDates}
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-caption">
+            <span className="text-muted-foreground">Included sessions</span>
+            <span className="font-semibold tabular-nums text-foreground">
+              {accessSummary.includedSessions}
+            </span>
+          </div>
+          <p className="pt-1 text-caption text-muted-foreground">{accessSummary.entitlementText}</p>
+        </div>
+      </section>
+
+      {/* 4. Pricing and sales */}
+      <section aria-labelledby={`${tier.key}-sales-heading`} className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3
+            id={`${tier.key}-sales-heading`}
+            className="text-body-sm font-semibold text-foreground"
+          >
+            4. Pricing and sales
+          </h3>
+          <Badge variant="outline">Optional settings</Badge>
+        </div>
+
+        <div className="space-y-3">
+          <p className="text-caption font-medium text-foreground">Sale availability</p>
+          <RadioGroup
+            value={saleAvailability}
+            onValueChange={(value) => {
+              const mode = value as 'immediate' | 'scheduled';
+              onPatch(
+                mode === 'immediate'
+                  ? { saleAvailability: 'immediate', saleStart: '', saleEnd: '' }
+                  : { saleAvailability: 'scheduled' },
+              );
+            }}
+            className="space-y-2"
+          >
+            <label
+              htmlFor={`${tier.key}-sale-immediate`}
+              className="flex cursor-pointer items-center gap-2.5 text-body-sm"
+            >
+              <RadioGroupItem id={`${tier.key}-sale-immediate`} value="immediate" />
+              <span>Start selling immediately</span>
+            </label>
+            <label
+              htmlFor={`${tier.key}-sale-scheduled`}
+              className="flex cursor-pointer items-center gap-2.5 text-body-sm"
+            >
+              <RadioGroupItem id={`${tier.key}-sale-scheduled`} value="scheduled" />
+              <span>Set sale start and end dates</span>
+            </label>
+          </RadioGroup>
+
+          {saleAvailability === 'scheduled' ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field
+                label="Sale starts"
+                id={`${tier.key}-sale-start`}
+                type="datetime-local"
+                value={tier.saleStart}
+                onChange={(saleStart) => onPatch({ saleStart })}
+              />
+              <Field
+                label="Sale ends"
+                id={`${tier.key}-sale-end`}
+                type="datetime-local"
+                value={tier.saleEnd}
+                onChange={(saleEnd) => onPatch({ saleEnd })}
+              />
+            </div>
+          ) : null}
+        </div>
+
+        <div className="space-y-2">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field
+              label="Minimum per order"
+              id={`${tier.key}-min-order`}
+              type="number"
+              min="1"
+              value={minPerOrder}
+              onChange={(val) => onPatch({ minPerOrder: val })}
+            />
+            <Field
+              label="Maximum per order"
+              id={`${tier.key}-max-order`}
+              type="number"
+              min="1"
+              value={tier.maxPerOrder}
+              onChange={(maxPerOrder) => onPatch({ maxPerOrder })}
+            />
+          </div>
+          {isGroup ? (
+            <p className="text-caption text-muted-foreground">
+              Limits apply to the number of group bookings per order (available: {bookingCapacity}).
+            </p>
+          ) : null}
+        </div>
+
+        {/* Additional ticket settings */}
+        <AccordionCard
+          toggle
+          title="Additional ticket settings"
+          count={
+            extendedDescription.trim() ||
+            buyerInfo.per_person ||
+            buyerInfo.require_name ||
+            buyerInfo.require_phone
+              ? 'Configured'
+              : undefined
+          }
+        >
+          <p className="text-caption text-muted-foreground">Optional advanced configurations</p>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor={`${tier.key}-ext-desc`}>Ticket description</Label>
+              <Textarea
+                id={`${tier.key}-ext-desc`}
+                rows={3}
+                value={extendedDescription}
+                onChange={(e) => onPatch({ extendedDescription: e.target.value })}
+                placeholder="Share important details about this ticket..."
+              />
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="text-caption font-semibold text-foreground">Buyer information</p>
+              <label className="flex cursor-pointer items-center gap-2.5 text-body-sm">
+                <Checkbox
+                  checked={buyerInfo.per_person}
+                  onCheckedChange={(checked) =>
+                    onPatch({
+                      buyerInfo: { ...buyerInfo, per_person: Boolean(checked) },
+                    })
+                  }
+                />
+                <span>Ask for attendee details for every person</span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2.5 text-body-sm">
+                <Checkbox
+                  checked={buyerInfo.require_name}
+                  onCheckedChange={(checked) =>
+                    onPatch({
+                      buyerInfo: { ...buyerInfo, require_name: Boolean(checked) },
+                    })
+                  }
+                />
+                <span>Require attendee name</span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2.5 text-body-sm">
+                <Checkbox
+                  checked={buyerInfo.require_phone}
+                  onCheckedChange={(checked) =>
+                    onPatch({
+                      buyerInfo: { ...buyerInfo, require_phone: Boolean(checked) },
+                    })
+                  }
+                />
+                <span>Require phone number</span>
+              </label>
+            </div>
+
+            {!isGroup && !isFree ? (
+              <div className="space-y-3 border-t border-border/60 pt-3">
+                <PhaseEditor tier={tier} onChange={(phases) => onPatch({ phases })} />
+                <GroupBandEditor tier={tier} onChange={(groupBands) => onPatch({ groupBands })} />
+              </div>
+            ) : null}
+          </div>
+        </AccordionCard>
+      </section>
+
+      {/* Configuration summary */}
+      <section className="space-y-2 rounded-xl border border-border bg-sunken/40 p-4">
+        <h4 className="text-body-sm font-semibold text-foreground">Configuration summary</h4>
+        <div className="space-y-1 text-caption">
+          <div className="flex justify-between gap-2">
+            <span className="text-muted-foreground">Ticket name</span>
+            <span className="font-medium text-foreground">{tier.name.trim() || '—'}</span>
+          </div>
+          <div className="flex justify-between gap-2">
+            <span className="text-muted-foreground">Ticket type</span>
+            <span className="font-medium text-foreground">{kindMeta.label}</span>
+          </div>
+          <div className="flex justify-between gap-2">
+            <span className="text-muted-foreground">Attendee capacity</span>
+            <span className="font-semibold tabular-nums text-foreground">{attendeeCapacity}</span>
+          </div>
+          <div className="flex justify-between gap-2 pt-1">
+            <span className="text-muted-foreground">Gross potential</span>
+            <span className="font-semibold tabular-nums text-success-subtle-foreground">
+              {formatMoney(grossPotentialMinor)}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {problems.length > 0 ? (
+        <ul
+          role="alert"
+          className="flex flex-col gap-1 rounded-xl border border-border bg-muted p-3 text-caption font-medium text-foreground"
+        >
+          {problems.map((message) => (
+            <li key={message}>{message}</li>
+          ))}
+        </ul>
+      ) : null}
+
+      <Button type="button" onClick={onSaveConfig} className="w-full">
+        Save ticket configuration
+      </Button>
+    </div>
+  );
+}
+
+function GroupPassOptionsEditor({
+  tierKey,
+  options,
+  onChange,
+}: {
+  tierKey: string;
+  options: DraftGroupOption[];
+  onChange: (next: DraftGroupOption[]) => void;
+}) {
+  const totalBookings = groupBookingCapacity(options);
+  const totalAttendees = groupAttendeeCapacity(options);
+
+  const updateOpt = (id: string, changes: Partial<DraftGroupOption>) =>
+    onChange(options.map((opt) => (opt.id === id ? { ...opt, ...changes } : opt)));
+
+  return (
+    <div className="space-y-3">
+      <div>
+        <h4 className="text-body-sm font-semibold text-foreground">Group ticket options</h4>
+        <p className="mt-0.5 text-caption text-muted-foreground">
+          Create any number of group options. Each option has its own price and quantity.
+        </p>
+      </div>
+
+      <div className="space-y-3">
+        {options.map((opt, idx) => {
+          const cap = groupOptionAttendeeCapacity(opt);
+          return (
+            <div
+              key={opt.id}
+              className="space-y-3 rounded-xl border border-border bg-sunken/30 p-3.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-body-sm font-semibold text-foreground">
+                  Group option {idx + 1}
+                </span>
+                <IconButton
+                  destructive
+                  label={`Delete Group option ${idx + 1}`}
+                  onClick={() => onChange(options.filter((o) => o.id !== opt.id))}
+                >
+                  <Trash2 className="size-4" aria-hidden />
+                </IconButton>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field
+                  label="People"
+                  id={`${tierKey}-${opt.id}-people`}
+                  type="number"
+                  min="1"
+                  value={opt.people}
+                  placeholder="2"
+                  onChange={(people) => updateOpt(opt.id, { people })}
+                />
+                <Field
+                  label="Ticket price (₹)"
+                  id={`${tierKey}-${opt.id}-price`}
+                  type="number"
+                  min="0"
+                  value={opt.price}
+                  placeholder="199"
+                  onChange={(price) => updateOpt(opt.id, { price })}
+                />
+              </div>
+
+              <Field
+                label="Group tickets available"
+                id={`${tierKey}-${opt.id}-qty`}
+                type="number"
+                min="1"
+                value={opt.quantity}
+                placeholder="50"
+                onChange={(quantity) => updateOpt(opt.id, { quantity })}
+              />
+
+              <div className="flex items-center justify-between border-t border-border/60 pt-2 text-caption">
+                <span className="text-muted-foreground">Attendee capacity</span>
+                <span className="font-semibold tabular-nums text-foreground">
+                  {cap} {cap === 1 ? 'person' : 'people'}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => onChange([...options, newGroupOption(options.length)])}
+        leftIcon={<Plus className="size-4" aria-hidden />}
+        className="w-full"
+      >
+        Add more group option
+      </Button>
+
+      <div className="space-y-1 border-t border-border/60 pt-2 text-caption">
+        <div className="flex justify-between">
+          <span className="text-muted-foreground">Total group ticket capacity</span>
+          <span className="font-semibold tabular-nums text-foreground">{totalBookings}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-muted-foreground">Total attendee capacity</span>
+          <span className="font-semibold tabular-nums text-foreground">{totalAttendees}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function collectTierLocalProblems(
+  tier: DraftTier,
+  scheduleDates: readonly string[],
+  sessions: readonly EventSlot[],
+  fallbackStartAt?: string,
+): string[] {
+  const problems: string[] = [];
+  if (!tier.name.trim()) problems.push('Ticket name is required.');
+  if (tier.ticketKind === 'group_pass') {
+    problems.push(...groupOptionIssues(tier.name, tier.groupOptions ?? []));
+  } else {
+    const price = Number(tier.price);
+    if (tier.price.trim() === '' || Number.isNaN(price) || price < 0) {
+      problems.push('Ticket price cannot be negative or blank.');
+    }
+    if (tier.ticketKind === 'free_entry' && price !== 0) {
+      problems.push('Free Entry tickets must have a price of ₹0.');
+    }
+    const qty = Number(tier.quantity);
+    if (!Number.isInteger(qty) || qty < 1) {
+      problems.push('Tickets available must be a whole number of at least 1.');
+    }
+  }
+  const availableDates = scheduleDatesWithFallback(scheduleDates, sessions, fallbackStartAt);
+  const selDates = tier.selectedDates ?? [];
+  const selSlots = tier.selectedSlotIds ?? [];
+  if (tier.accessScope === 'selected_dates') {
+    if (selDates.length === 0) {
+      problems.push('Select at least one event date.');
+    } else if (availableDates.length > 0 && selDates.some((d) => !availableDates.includes(d))) {
+      problems.push('Selected dates must exist in the saved Schedule.');
+    }
+  } else if (tier.accessScope === 'selected_sessions') {
+    if (selSlots.length === 0) {
+      problems.push('Select at least one session.');
+    } else if (sessions.length > 0) {
+      const validIds = new Set(sessions.map((s) => s.id));
+      if (selSlots.some((id) => !validIds.has(id))) {
+        problems.push('Selected sessions must exist in the saved Schedule.');
+      }
+    }
+  }
+  if (tier.saleAvailability === 'scheduled') {
+    if (tier.saleStart && tier.saleEnd && new Date(tier.saleEnd) <= new Date(tier.saleStart)) {
+      problems.push('Sale end date must be after sale start date.');
+    }
+  }
+  const minOrd = Number(tier.minPerOrder || '1');
+  const maxOrd = Number(tier.maxPerOrder || '10');
+  const bookingCap = tierBookingCapacity(tier);
+  if (!Number.isInteger(minOrd) || minOrd < 1) {
+    problems.push('Minimum per order must be at least 1.');
+  } else if (!Number.isInteger(maxOrd) || maxOrd < minOrd) {
+    problems.push('Minimum per order cannot exceed maximum per order.');
+  } else if (bookingCap >= 1 && maxOrd > bookingCap) {
+    problems.push(
+      `Maximum per order (${maxOrd}) cannot exceed available booking quantity (${bookingCap}).`,
+    );
+  }
+  return problems;
+}
+
+function toLocalTimeLabel(iso: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.valueOf())) return iso;
+  const pad = (v: number) => String(v).padStart(2, '0');
+  return formatTime12h(`${pad(dt.getHours())}:${pad(dt.getMinutes())}`);
+}
+
 function GroupBandEditor({
   tier,
   onChange,
@@ -536,10 +1289,6 @@ function GroupBandEditor({
   const update = (key: string, changes: Partial<DraftGroupBand>) =>
     onChange(bands.map((band) => (band.key === key ? { ...band, ...changes } : band)));
 
-  // TOGGLED, at the owner's instruction. Most tiers have no group price, so the
-  // editor is a heading until it is wanted. The COUNT rides on the header:
-  // collapsing a section that holds real values and saying nothing about them
-  // is how an organizer forgets a band exists.
   return (
     <AccordionCard toggle title="Group prices" count={bands.length ? `${bands.length}` : undefined}>
       <div className="flex flex-wrap items-start justify-between gap-stack">
@@ -568,9 +1317,6 @@ function GroupBandEditor({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-caption font-medium text-muted-foreground">
-                    {/* The GROUP SIZE, not the row number: unlike a phase, a
-                      band's identity is the threshold itself, and it is what
-                      the buyer sees on the picker. */}
                     {(band.description ?? '').trim() ||
                       (band.minQuantity
                         ? `${band.minQuantity} people`
@@ -584,11 +1330,6 @@ function GroupBandEditor({
                   </IconButton>
                 </div>
 
-                {/* PEOPLE, TOTAL, NAME — what the organizer is actually
-                  thinking, instead of the per-ticket figure they used to have
-                  to divide out themselves. Every `hint` is gone at the owner's
-                  instruction; the rules still hold and are reported on save.
-                  `bandUnitPriceMinor` does the division at the boundary. */}
                 <div className="grid gap-stack sm:grid-cols-3">
                   <Field
                     label="People"
@@ -615,11 +1356,6 @@ function GroupBandEditor({
                   />
                 </div>
 
-                {/* THE ONE NUMBER THE FORM MUST STILL SHOW.
-                  What is stored and charged is a PER-TICKET price, and the
-                  total only holds at exactly this size — an order of five
-                  pays five times this, not the total above. Saying so here is
-                  what stops an organizer discovering it from a buyer. */}
                 {perTicket !== null ? (
                   <p className="text-caption text-muted-foreground">
                     {formatMoney(perTicket)} per ticket
@@ -681,8 +1417,6 @@ function PhaseEditor({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-caption font-medium text-muted-foreground">
-                  {/* The position, which is what decides the order these apply
-                      in — not a name, which may well still be blank. */}
                   Phase {index + 1} of {phases.length}
                 </span>
                 <IconButton
@@ -701,16 +1435,7 @@ function PhaseEditor({
                   id={`${phase.key}-name`}
                   value={phase.name}
                   onChange={(value) => update(phase.key, { name: value })}
-                  // A suggestion, not a default: the placeholder is what most
-                  // organizers call these, and it disappears the moment they
-                  // call theirs something else.
-                  //
-                  // `index + 1`, not `index`. The panel above this field is
-                  // headed "Phase 2 of 2" while the field suggested "Phase 1",
-                  // which reads as the form disagreeing with itself about
-                  // which row you are editing.
                   placeholder={index === 0 ? 'Early bird' : `Phase ${index + 1}`}
-                  hint="Buyers see this on the ticket and on their order."
                 />
                 <Field
                   label="Price (₹)"
@@ -720,7 +1445,6 @@ function PhaseEditor({
                   type="number"
                   min="1"
                   placeholder="399"
-                  hint="At or below the normal price, and never cheaper than the phase above."
                 />
                 <Field
                   label="Ends at"
@@ -728,7 +1452,6 @@ function PhaseEditor({
                   value={phase.endsAt}
                   onChange={(value) => update(phase.key, { endsAt: value })}
                   type="datetime-local"
-                  hint="Leave blank to end it on the seat cap alone."
                 />
                 <Field
                   label="Seat cap"
@@ -745,19 +1468,6 @@ function PhaseEditor({
         </ul>
       ) : null}
 
-      {/*
-        The two rules that decide whether the seat cap means what the organizer
-        thinks it means. Both are the backend's actual behaviour
-        (`apps/ticketing/pricing.py`), and neither is guessable from the label —
-        an organizer reading "Seat cap: 100" reasonably assumes 100 seats are set
-        aside at this price, and that a 3-ticket order taking the last one would
-        get one cheap seat and two at the next price. Both assumptions are wrong,
-        and both cost them money.
-      */}
-      {/* The cumulative-cap paragraph was removed at the owner's instruction.
-          The LIMIT line stays: it is a fact about this form's state, not prose
-          about pricing, and without it Add simply stops working with nothing
-          saying why. */}
       {atLimit ? (
         <p className="text-caption text-muted-foreground">
           That is the limit of {MAX_PHASES} phases.
@@ -767,18 +1477,6 @@ function PhaseEditor({
   );
 }
 
-/**
- * A row control — a full 44px circle, never a shrunken one.
- *
- * The ↑ / ↓ pair used to be the literal characters "↑" and "↓", which pick up
- * whatever arrow glyph the platform's fallback font supplies and land at a
- * different size and baseline beside the lucide icons next to them. They are
- * icons now, like everything else on the row.
- *
- * `destructive` reaches for the destructive tint on hover only; the separation
- * from the routine controls is a real divider rule drawn beside it, because a
- * `border-l` on a `rounded-full` button draws a curved arc, not a divider.
- */
 function IconButton({
   label,
   onClick,
@@ -822,6 +1520,7 @@ function Field({
   placeholder,
   hint,
   min,
+  invalid,
 }: {
   label: string;
   id: string;
@@ -831,9 +1530,10 @@ function Field({
   placeholder?: string;
   hint?: string;
   min?: string;
+  invalid?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={id} className="text-caption font-medium text-muted-foreground">
         {label}
       </label>
@@ -842,11 +1542,10 @@ function Field({
         type={type}
         min={min}
         value={value}
+        invalid={invalid}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
         aria-describedby={hint ? `${id}-hint` : undefined}
-        // Money and counts are compared down a column, so they get the
-        // fixed-width figures every number in this console uses.
         className={cn(type === 'number' && 'tabular-nums')}
       />
       {hint ? (
@@ -857,92 +1556,3 @@ function Field({
     </div>
   );
 }
-
-const SESSION_FORMAT: Intl.DateTimeFormatOptions = {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  hour: 'numeric',
-  minute: '2-digit',
-};
-
-/**
- * Which showtime this tier sells.
- *
- * LOCKED ONCE THE TIER EXISTS. Inventory lives on the tier row, and after a
- * sale so do issued tickets — moving the row to another session would re-point
- * somebody's ticket at a different evening. The server's editable set refuses
- * it for the same reason, so this is the boundary agreeing with the rule
- * rather than a second one.
- *
- * "Every session" is a real option, not a blank: a tier with no session admits
- * across the whole event, which is exactly what the gate does with it (the
- * scan window falls back to the event's own span). A season pass is that
- * ticket.
- */
-function SessionField({
-  tier,
-  sessions,
-  onChange,
-}: {
-  tier: DraftTier;
-  sessions: EventSlot[];
-  onChange: (slotId: string) => void;
-}) {
-  const id = `${tier.key}-session`;
-  const locked = Boolean(tier.serverId);
-  const chosen = sessions.find((session) => session.id === tier.slotId);
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-body-sm font-medium">
-        Session
-      </label>
-      {locked ? (
-        // Not a disabled select: a greyed control invites clicking at it. The
-        // decision is shown as the fact it now is.
-        <>
-          <p
-            id={id}
-            className="flex h-control items-center rounded-md border border-border bg-muted px-2.5 text-body text-foreground"
-          >
-            {chosen ? sessionLabel(chosen) : 'Every session'}
-          </p>
-          <p className="text-caption text-muted-foreground">
-            Fixed once the tier is created — tickets are issued against it. Add a new tier to sell a
-            different session.
-          </p>
-        </>
-      ) : (
-        <>
-          <select
-            id={id}
-            value={tier.slotId ?? ''}
-            onChange={(event) => onChange(event.target.value)}
-            className="h-control rounded-md border border-input bg-surface px-2.5 text-body text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          >
-            <option value="">Every session</option>
-            {sessions.map((session) => (
-              <option key={session.id} value={session.id} disabled={!session.is_active}>
-                {sessionLabel(session)}
-                {session.is_active ? '' : ' — not selling'}
-              </option>
-            ))}
-          </select>
-          <p className="text-caption text-muted-foreground">Stock is counted per session.</p>
-        </>
-      )}
-    </div>
-  );
-}
-
-function sessionLabel(session: EventSlot): string {
-  const at = new Date(session.starts_at);
-  const when = Number.isNaN(at.valueOf())
-    ? session.starts_at
-    : at.toLocaleString('en-IN', SESSION_FORMAT);
-  return session.label ? `${when} · ${session.label}` : when;
-}
-
-/** `MAX_PERKS` in `apps/ticketing/schemas.py`, mirrored so the studio refuses
- *  what the server would rather than surfacing a 400 after a save. */

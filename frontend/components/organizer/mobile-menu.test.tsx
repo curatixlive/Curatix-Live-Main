@@ -22,7 +22,10 @@ describe('MobileMenu', () => {
     render(<MobileMenu />);
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
     const nav = screen.getByRole('navigation', { name: 'Dashboard sections' });
-    for (const item of [ORGANIZER_NAV_HOME, ...ORGANIZER_NAV_GROUPS.flatMap((group) => group.items)]) {
+    for (const item of [
+      ORGANIZER_NAV_HOME,
+      ...ORGANIZER_NAV_GROUPS.flatMap((group) => group.items),
+    ]) {
       expect(nav.querySelector(`a[href="${item.href}"]`), item.label).not.toBeNull();
     }
   });
@@ -33,6 +36,12 @@ describe('MobileMenu', () => {
     expect(screen.getByRole('link', { name: 'Bookings' }).getAttribute('aria-current')).toBe(
       'page',
     );
+  });
+
+  it('does not auto-focus the Event group button when opened', () => {
+    render(<MobileMenu />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    expect(document.activeElement).not.toBe(screen.getByRole('button', { name: 'Event' }));
   });
 });
 

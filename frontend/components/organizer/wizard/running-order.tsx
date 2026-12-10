@@ -12,7 +12,15 @@ import {
 } from '@/lib/api/event-content';
 import { ApiError } from '@/lib/api/errors';
 import { EmptyState, ErrorState, Skeleton } from '@/components/organizer/primitives';
-import { Button, Input } from '@/components/ui';
+import {
+  Button,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui';
 import { tempId, toIso, type PendingTimelineEntry } from '@/lib/organizer/wizard/model';
 import { cn } from '@/lib/utils/cn';
 import { openPicker } from '@/lib/utils/open-picker';
@@ -95,6 +103,7 @@ export function RunningOrder({
 }) {
   const client = useQueryClient();
   const [label, setLabel] = React.useState('');
+  const [customKind, setCustomKind] = React.useState(false);
   const [description, setDescription] = React.useState('');
   const [startsAt, setStartsAt] = React.useState('');
   const [failure, setFailure] = React.useState<string | null>(null);
@@ -318,36 +327,44 @@ export function RunningOrder({
 
       <div className="flex flex-col gap-stack rounded-xl border border-border bg-sunken p-card">
         <div className="grid gap-stack-lg sm:grid-cols-[10rem_minmax(0,1fr)]">
-          {/* ── KIND IS FREE TEXT, AND IT IS THE ENTRY ────────────────────
-              "What happens" is gone at the owner's instruction, so Kind is
-              the only text left and therefore has to BE the line the event
-              page shows. What is typed is stored as `label`, which is the
-              column that renders; the enum `kind` is matched from the seven
-              built-ins when the text is one of them and falls back to
-              `session` otherwise, because that column is a closed
-              `TextChoices` on the server and an unknown value is a 400.
-
-              The `<datalist>` offers the built-ins PLUS everything this
-              organization has typed before — remembered per organization on
-              this device, which is "organizer specific, not public" as far as
-              it can be taken without a backend column to hold a real
-              account-level vocabulary. */}
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <label htmlFor="timeline-kind" className="text-body-sm font-medium">
               Kind
             </label>
-            <Input
-              id="timeline-kind"
-              list="timeline-kind-options"
-              value={label}
-              maxLength={120}
-              onChange={(event) => setLabel(event.target.value)}
-            />
-            <datalist id="timeline-kind-options">
-              {kindOptions.map((option) => (
-                <option key={option} value={option} />
-              ))}
-            </datalist>
+            <Select
+              value={customKind ? '__custom__' : label || undefined}
+              onValueChange={(next) => {
+                if (next === '__custom__') {
+                  setCustomKind(true);
+                  if (kindOptions.includes(label)) setLabel('');
+                  return;
+                }
+                setCustomKind(false);
+                setLabel(next);
+              }}
+            >
+              <SelectTrigger id="timeline-kind">
+                <SelectValue placeholder="Choose a moment" />
+              </SelectTrigger>
+              <SelectContent>
+                {kindOptions.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {option}
+                  </SelectItem>
+                ))}
+                <SelectItem value="__custom__">+ Add custom</SelectItem>
+              </SelectContent>
+            </Select>
+            {customKind ? (
+              <Input
+                id="timeline-kind-custom"
+                aria-label="Custom running order kind"
+                value={label}
+                maxLength={120}
+                placeholder="e.g. Soundcheck"
+                onChange={(event) => setLabel(event.target.value)}
+              />
+            ) : null}
           </div>
         </div>
 

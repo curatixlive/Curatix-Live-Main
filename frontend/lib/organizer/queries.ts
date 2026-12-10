@@ -36,6 +36,27 @@ import {
 import { cursorFromNextLink } from '@/lib/api/events';
 
 /**
+ * Flatten cursor-paginated pages while keeping each row ID once in arrival
+ * order so live boundary shifts between page fetches never produce duplicate
+ * React keys.
+ */
+export function uniquePageRows<T extends { id: string }>(
+  pages: readonly { data: readonly T[] }[] | undefined,
+): T[] {
+  if (!pages?.length) return [];
+  const seen = new Set<string>();
+  const rows: T[] = [];
+  for (const page of pages) {
+    for (const row of page.data) {
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
+/**
  * Every organizer read, as a hook.
  *
  * THE FRESHNESS POLICY, which is the only interesting decision in this file:

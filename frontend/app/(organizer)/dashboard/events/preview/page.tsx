@@ -3,9 +3,16 @@
 import * as React from 'react';
 import { useSearchParams } from 'next/navigation';
 import { EventPageBody } from '@/components/event/event-page-body';
+import { fetchEventContent, type EventContent } from '@/lib/api/event-content';
+import { fetchOwnerEventDetail, fetchOwnerEventTiers } from '@/lib/api/organizer';
 import { useAuth } from '@/lib/auth/auth-provider';
 import { useOrganizations } from '@/lib/identity/scope';
-import { draftStorageKey, restoreDraft, type Draft } from '@/lib/organizer/wizard/model';
+import {
+  draftFromEvent,
+  draftStorageKey,
+  restoreDraft,
+  type Draft,
+} from '@/lib/organizer/wizard/model';
 import { draftToPreview } from '@/lib/organizer/wizard/preview-event';
 
 /**
@@ -46,6 +53,7 @@ export default function EventPreviewPage() {
   const { user, status } = useAuth();
   const organizationsQuery = useOrganizations();
   const [draft, setDraft] = React.useState<Draft | null>(null);
+  const [serverContent, setServerContent] = React.useState<EventContent | undefined>(undefined);
   const [missing, setMissing] = React.useState(false);
 
   // `?eventId=` picks the edit draft's key; absent means the new-event draft.
@@ -63,19 +71,59 @@ export default function EventPreviewPage() {
 
   React.useEffect(() => {
     if (status !== 'authenticated' || !user || !organizationsReady) return;
+    let cancelled = false;
+    setMissing(false);
+    setServerContent(undefined);
     const key = draftStorageKey(user.id, eventId);
+    let localDraft: Draft | null = null;
     try {
       const raw = window.localStorage.getItem(key);
-      if (!raw) {
-        setMissing(true);
-        return;
+      if (raw) {
+        localDraft = restoreDraft(JSON.parse(raw) as Partial<Draft>, ownedIds);
       }
-      setDraft(restoreDraft(JSON.parse(raw) as Partial<Draft>, ownedIds));
     } catch {
-      // A corrupt or unreadable store is "nothing to preview", never a crash
-      // on a page whose whole job is to show something.
-      setMissing(true);
+      // Corrupt or blocked storage — fall through to API lookup if eventId exists.
     }
+
+    if (localDraft) {
+      setDraft(localDraft);
+      if (eventId) {
+        void fetchEventContent(eventId)
+          .then((content) => {
+            if (!cancelled) setServerContent(content);
+          })
+          .catch(() => {});
+      }
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (!eventId) {
+      setMissing(true);
+      return;
+    }
+
+    // Fallback: when previewing an existing/saved event without a localStorage
+    // entry (e.g., another device/tab or after autosave cleaned `::new`), load
+    // the draft from the organizer endpoints directly.
+    void Promise.all([
+      fetchOwnerEventDetail(eventId),
+      fetchOwnerEventTiers(eventId),
+      fetchEventContent(eventId).catch(() => undefined),
+    ])
+      .then(([event, tiers, content]) => {
+        if (cancelled) return;
+        setDraft(draftFromEvent(event, tiers, ownedIds));
+        if (content) setServerContent(content);
+      })
+      .catch(() => {
+        if (!cancelled) setMissing(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [status, user, eventId, organizationsReady, ownedIds]);
 
   if (status === 'unknown') return <Shell>Loading…</Shell>;
@@ -92,7 +140,12 @@ export default function EventPreviewPage() {
   const organizationName =
     (organizationsQuery.data?.data ?? []).find((org) => org.id === draft.organizationId)?.name ??
     '';
-  const { event, tiers, content } = draftToPreview(draft, organizationName);
+  const { event, tiers, content } = draftToPreview(
+    draft,
+    organizationName,
+    undefined,
+    serverContent,
+  );
 
   return (
     <div className="flex flex-col">

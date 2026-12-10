@@ -85,6 +85,9 @@ export type EventSlot = {
   ends_at: string | null;
   position: number;
   is_active: boolean;
+  event_date_id?: string | null;
+  event_date?: string | null;
+  template_id?: string;
 };
 
 export type EventContent = {
@@ -160,13 +163,25 @@ export const fetchOwnerSlots = (eventId: string) => api.get<EventSlot[]>(`${base
 
 export const addSlot = (
   eventId: string,
-  input: { starts_at: string; label?: string; ends_at?: string | null; position?: number },
+  input: {
+    starts_at: string;
+    label?: string;
+    ends_at?: string | null;
+    position?: number;
+    event_date?: string | null;
+    template_id?: string;
+  },
 ) => api.post<EventSlot>(`${base(eventId)}/slots`, input);
 
 export const updateSlot = (
   eventId: string,
   slotId: string,
-  changes: Partial<Pick<EventSlot, 'label' | 'starts_at' | 'ends_at' | 'position' | 'is_active'>>,
+  changes: Partial<
+    Pick<
+      EventSlot,
+      'label' | 'starts_at' | 'ends_at' | 'position' | 'is_active' | 'event_date' | 'template_id'
+    >
+  >,
 ) => api.patch<EventSlot>(`${base(eventId)}/slots/${encodeURIComponent(slotId)}`, changes);
 
 /**

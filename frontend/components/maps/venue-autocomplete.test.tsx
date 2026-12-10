@@ -19,7 +19,12 @@ function renderBox(onChange = vi.fn(), props: { value?: string; placeId?: string
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <VenueAutocomplete value={props.value ?? ''} placeId={props.placeId} onChange={onChange} />
+      <VenueAutocomplete
+        value={props.value ?? ''}
+        placeId={props.placeId}
+        city="Mumbai"
+        onChange={onChange}
+      />
     </QueryClientProvider>,
   );
   return onChange;

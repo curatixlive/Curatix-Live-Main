@@ -94,6 +94,13 @@ type NavItem = {
 // rendered the attendee landing page inside the dashboard, which mixed the two
 // products. The organiser portal and the attendee site are separate: nothing
 // here leads to a public page, and the last tab opens the full section list.
+/** Routes where the focused wizard owns the bottom edge with `WizardActionBar`. */
+export function isOrganizerWizardRoute(pathname: string): boolean {
+  return (
+    pathname === '/dashboard/events/new' || /^\/dashboard\/events\/[^/]+\/edit\/?$/.test(pathname)
+  );
+}
+
 const LEFT: NavItem[] = [
   {
     href: '/dashboard',
@@ -111,6 +118,7 @@ const RIGHT: NavItem[] = [
 export function OrganizerFooterNav({ className }: { className?: string }) {
   const pathname = usePathname() ?? '';
   const hidden = useAutoHide();
+  if (isOrganizerWizardRoute(pathname)) return null;
 
   return (
     <div

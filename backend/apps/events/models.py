@@ -292,6 +292,7 @@ class Event(models.Model):
 
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField(null=True, blank=True)
+    schedule_config = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=20, choices=EventStatus.choices, default=EventStatus.DRAFT)
     poster_url = models.CharField(max_length=500, blank=True, default="")
 
@@ -978,6 +979,29 @@ class OrganizerCategory(models.Model):
         return self.label
 
 
+class EventDate(models.Model):
+    """A calendar date configured for an event's schedule."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="event_dates")
+    event_date = models.DateField()
+    position = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "events_event_date"
+        ordering = ["position", "event_date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["event", "event_date"], name="event_date_unique_event_day"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.event_id} @ {self.event_date:%Y-%m-%d}"
+
+
 class EventSlot(models.Model):
     """One session of an event — the "Evening slot, 4:30-9:30" a customer picks.
 
@@ -1018,6 +1042,10 @@ class EventSlot(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="slots")
+    event_date = models.ForeignKey(
+        EventDate, on_delete=models.SET_NULL, null=True, blank=True, related_name="slots"
+    )
+    template_id = models.CharField(max_length=64, blank=True, default="")
     #: What the customer reads — "Evening slot", "Matinee", "Day 2". Optional:
     #: an unlabelled slot renders as its time range, which is what a customer
     #: is really choosing between.

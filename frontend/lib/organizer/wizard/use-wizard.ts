@@ -297,8 +297,20 @@ export function useWizard({ userId, organizationIds, ready, existing, cloneSourc
 
     const source = existingRef.current;
     const server = source ? draftFromEvent(source.event, source.tiers, organizationIds) : null;
+    // Create New Event (`!server`) must never re-load an event that already
+    // exists on the server (draft, archived, or published) from the `::new`
+    // storage slot. Drop any stored entry carrying an `eventId` so New Event
+    // starts with a fresh form.
+    if (!server && stored?.eventId) {
+      try {
+        window.localStorage.removeItem(storageKey);
+      } catch {
+        // Blocked storage: ignoring `stored` below still starts clean.
+      }
+    }
+    const createStored = !server && stored?.eventId ? null : stored;
     const usableStored =
-      server && stored ? (stored.version === server.version ? stored : null) : stored;
+      server && stored ? (stored.version === server.version ? stored : null) : createStored;
 
     // ── THE EDIT PATH DOES NOT GO THROUGH `restoreDraft` ─────────────────
     //
@@ -316,6 +328,17 @@ export function useWizard({ userId, organizationIds, ready, existing, cloneSourc
           ...(usableStored ?? {}),
           eventId: server.eventId,
           version: server.version,
+          schedule: usableStored?.schedule
+            ? {
+                ...server.schedule,
+                ...usableStored.schedule,
+                selectedDates: Array.isArray(usableStored.schedule.selectedDates)
+                  ? usableStored.schedule.selectedDates.filter(
+                      (d): d is string => typeof d === 'string',
+                    )
+                  : server.schedule.selectedDates,
+              }
+            : server.schedule,
           highlightsIncluded: asStrings(
             usableStored?.highlightsIncluded ?? server.highlightsIncluded,
           ),
@@ -325,7 +348,7 @@ export function useWizard({ userId, organizationIds, ready, existing, cloneSourc
           guidelines: asStrings(usableStored?.guidelines ?? server.guidelines),
           tags: asStrings(usableStored?.tags ?? server.tags),
         }
-      : restoreDraft(stored, organizationIds);
+      : restoreDraft(createStored, organizationIds);
     past.current = [];
     future.current = [];
     // ── SEEDED FROM THE SERVER, NEVER FROM THE RESTORED DRAFT ────────────
@@ -380,6 +403,20 @@ export function useWizard({ userId, organizationIds, ready, existing, cloneSourc
     // render that trips it, which a piece of state cannot.
     if (!hydrated || !storageKey || finished.current) return;
     try {
+      // Once a new draft exists on the server (`draft.eventId` set in create
+      // mode), remove it from the `::new` slot so revisiting Create New Event
+      // starts fresh — while still persisting it under its own event id key so
+      // Preview can read the unsaved in-memory/local edits immediately.
+      if (!existingRef.current && draft.eventId) {
+        window.localStorage.removeItem(storageKey);
+        if (userId) {
+          window.localStorage.setItem(
+            draftStorageKey(userId, draft.eventId),
+            JSON.stringify(draft),
+          );
+        }
+        return;
+      }
       window.localStorage.setItem(storageKey, JSON.stringify(draft));
     } catch {
       // Out of quota or private mode. The in-memory draft is still correct;
@@ -583,6 +620,8 @@ export function useWizard({ userId, organizationIds, ready, existing, cloneSourc
               starts_at: toIso(slot.startsAt),
               label: slot.label.trim(),
               ends_at: slot.endsAt ? toIso(slot.endsAt) : null,
+              event_date: slot.eventDate || slot.startsAt.slice(0, 10),
+              template_id: slot.templateId || '',
             });
             flushedSlots.push(slot.tempId);
           } catch {
@@ -758,6 +797,9 @@ export function useWizard({ userId, organizationIds, ready, existing, cloneSourc
     finished.current = true;
     try {
       window.localStorage.removeItem(storageKey);
+      if (userId && latest.current.eventId) {
+        window.localStorage.removeItem(draftStorageKey(userId, latest.current.eventId));
+      }
     } catch {
       // Nothing to clean up if storage was never available.
     }

@@ -7,7 +7,7 @@ import { Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatMoney } from '@/lib/discovery/format';
 import type { OrganizerRefund } from '@/lib/api/organizer';
-import { useRefunds } from '@/lib/organizer/queries';
+import { uniquePageRows, useRefunds } from '@/lib/organizer/queries';
 import { useDataTable, type ColumnDef } from '@/lib/organizer/table';
 import { EmptyState, ErrorState, StatusPill } from './primitives';
 import {
@@ -70,10 +70,7 @@ export function Refunds() {
   );
 
   const query = useRefunds(values.event_id);
-  const rows = React.useMemo(
-    () => query.data?.pages.flatMap((page) => page.data) ?? [],
-    [query.data],
-  );
+  const rows = React.useMemo(() => uniquePageRows(query.data?.pages), [query.data]);
 
   const table = useDataTable<OrganizerRefund>({
     id: 'refunds',

@@ -32,6 +32,46 @@ from .repositories import MEDIA_LIMITS
 from .taxonomy import MAX_TAGS, EventType, unknown_tags
 
 
+class ScheduleConfigSerializer(serializers.Serializer):
+    """Persists the Schedule step's duration, recurrence, and date/session modes."""
+
+    duration_type = serializers.ChoiceField(
+        choices=("one_day", "several_days"), required=False, default="one_day"
+    )
+    recurrence_mode = serializers.ChoiceField(
+        choices=("every_day", "weekdays", "weekends", "specific"),
+        required=False,
+        default="specific",
+    )
+    session_mode = serializers.ChoiceField(
+        choices=("single", "multiple"), required=False, default="single"
+    )
+    arrangement_mode = serializers.ChoiceField(
+        choices=("repeat", "custom"), required=False, default="repeat"
+    )
+    selected_dates = serializers.ListField(
+        child=serializers.DateField(), required=False, default=list, max_length=60
+    )
+
+    def to_internal_value(self, data):
+        validated = super().to_internal_value(data)
+        seen: set[str] = set()
+        ordered: list[str] = []
+        for day in validated.get("selected_dates", []):
+            key = day.isoformat()
+            if key not in seen:
+                seen.add(key)
+                ordered.append(key)
+        ordered.sort()
+        return {
+            "duration_type": validated.get("duration_type", "one_day"),
+            "recurrence_mode": validated.get("recurrence_mode", "specific"),
+            "session_mode": validated.get("session_mode", "single"),
+            "arrangement_mode": validated.get("arrangement_mode", "repeat"),
+            "selected_dates": ordered,
+        }
+
+
 def _validate_coordinate_pair(attrs: dict) -> None:
     """Latitude and longitude arrive together or not at all.
 
@@ -243,6 +283,7 @@ class CreateEventRequestSerializer(_ScheduleAliasMixin, serializers.Serializer):
     city = serializers.CharField(max_length=120)
     starts_at = serializers.DateTimeField()
     ends_at = serializers.DateTimeField(required=False, allow_null=True)
+    schedule_config = ScheduleConfigSerializer(required=False)
     poster = serializers.FileField(required=False)
 
     # ── CATEGORY ON THE CREATE, AND ITS ABSENCE WAS A BUG ─────────────────
@@ -350,6 +391,7 @@ class UpdateEventRequestSerializer(_ScheduleAliasMixin, serializers.Serializer):
     custom_category = serializers.UUIDField(required=False, allow_null=True)
     starts_at = serializers.DateTimeField(required=False)
     ends_at = serializers.DateTimeField(required=False, allow_null=True)
+    schedule_config = ScheduleConfigSerializer(required=False)
     poster = serializers.FileField(required=False)
 
     # --- Where the venue is ----------------------------------------------
@@ -662,6 +704,7 @@ class EventDetailSerializer(serializers.ModelSerializer):
             "longitude",
             "starts_at",
             "ends_at",
+            "schedule_config",
             "status",
             "poster_url",
             "from_price",
@@ -954,9 +997,26 @@ class UpdateEventTimelineSerializer(_PartialUpdateSerializer):
 class EventSlotSerializer(serializers.ModelSerializer):
     """One session, as the ticket panel renders it."""
 
+    event_date = serializers.SerializerMethodField()
+
+    def get_event_date(self, obj: EventSlot) -> str | None:
+        if obj.event_date_id and getattr(obj, "event_date", None) is not None:
+            return obj.event_date.event_date.isoformat()
+        return None
+
     class Meta:
         model = EventSlot
-        fields = ["id", "label", "starts_at", "ends_at", "position", "is_active"]
+        fields = [
+            "id",
+            "label",
+            "starts_at",
+            "ends_at",
+            "position",
+            "is_active",
+            "event_date_id",
+            "event_date",
+            "template_id",
+        ]
         read_only_fields = fields
 
 
@@ -972,6 +1032,8 @@ class CreateEventSlotSerializer(serializers.Serializer):
     starts_at = serializers.DateTimeField()
     ends_at = serializers.DateTimeField(required=False, allow_null=True)
     position = serializers.IntegerField(required=False, min_value=0, default=0)
+    event_date = serializers.DateField(required=False, allow_null=True)
+    template_id = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
 
     def validate(self, attrs: dict) -> dict:
         """A slot that ends before it starts is a typo, not a schedule.
@@ -998,6 +1060,8 @@ class UpdateEventSlotSerializer(serializers.Serializer):
     #: Taking a session off sale WITHOUT deleting it. A slot whose tiers have
     #: sold cannot be removed at all, so this is the only honest "cancel".
     is_active = serializers.BooleanField(required=False)
+    event_date = serializers.DateField(required=False, allow_null=True)
+    template_id = serializers.CharField(max_length=64, required=False, allow_blank=True)
 
 
 class EventScheduleSerializer(serializers.Serializer):
