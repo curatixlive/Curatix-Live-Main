@@ -42,7 +42,9 @@ import {
 } from './model';
 
 const NOW = new Date('2026-07-28T00:00:00Z');
-const FUTURE = '2026-12-01T19:00';
+// Relative to the real clock: `canCreate`/`publishBlockers` compare against
+// `Date.now()`, so a literal date silently becomes the past and fails the suite.
+const FUTURE = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 16);
 const PAST = '2026-01-01T19:00';
 
 /**
