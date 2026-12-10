@@ -1,9 +1,6 @@
-import * as React from 'react';
-import type { Metadata } from 'next';
-import { Payouts } from '@/components/organizer/payouts';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'Payouts' };
-
+/** Payouts moved in beside Refunds. Old links and bookmarks land on the right half. */
 export default function OrganizerPayoutsPage() {
-  return <Payouts />;
+  redirect('/dashboard/refunds?view=payouts');
 }

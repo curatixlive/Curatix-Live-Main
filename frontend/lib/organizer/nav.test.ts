@@ -40,7 +40,7 @@ describe('ORGANIZER_NAV_GROUPS', () => {
       ['Event', ['All Events', 'Create Event', 'Community Page']],
       ['Business', ['Bookings', 'Customers', 'Promotions', 'Campaigns']],
       ['Operations', ['Team & Crew', 'Check-in']],
-      ['Finance', ['Payouts', 'Refunds']],
+      ['Finance', ['Refunds & Payouts']],
       ['Insights', ['Analytics', 'Reviews', 'Activity']],
     ]);
   });

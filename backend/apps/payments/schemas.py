@@ -122,6 +122,13 @@ class RefundDecisionSerializer(serializers.Serializer):
     note = serializers.CharField(
         max_length=1000, required=False, allow_blank=True, default="", trim_whitespace=True
     )
+    #: How much an approval returns: everything paid (less any donation), the
+    #: ticket price only (platform fee kept), or full less an amount the
+    #: organiser keeps (`deduction_minor`, in paise).
+    refund_mode = serializers.ChoiceField(
+        choices=["full", "tickets", "partial"], required=False, default="full"
+    )
+    deduction_minor = serializers.IntegerField(required=False, default=0, min_value=0)
 
 
 class RefundRequestSerializer(serializers.Serializer):
@@ -146,6 +153,8 @@ class RefundRequestSerializer(serializers.Serializer):
     decided_by_email = serializers.CharField(allow_null=True)
     booking_id = serializers.CharField()
     booking_total_minor = serializers.IntegerField()
+    booking_platform_fee_minor = serializers.IntegerField()
+    booking_donation_minor = serializers.IntegerField()
     booking_status = serializers.CharField()
     requested_by_email = serializers.CharField()
     requested_by_name = serializers.CharField(allow_blank=True)

@@ -17,6 +17,7 @@ import { SpotRefund } from '@/components/illustrations/spots';
 import { EmptyState, ErrorState, StatusPill } from '@/components/organizer/primitives';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { RefundDecisionPanel } from './refund-decision-panel';
 import { cn } from '@/lib/utils/cn';
 
 /**
@@ -191,6 +192,7 @@ function RequestCard({ request, onDecided }: { request: RefundRequest; onDecided
   const [rejecting, setRejecting] = React.useState(false);
   const [note, setNote] = React.useState('');
   const [conflict, setConflict] = React.useState(false);
+  const [approving, setApproving] = React.useState(false);
   const meta = REFUND_REQUEST_LABELS[request.status];
   const decided = request.status !== 'pending';
 
@@ -311,11 +313,7 @@ function RequestCard({ request, onDecided }: { request: RefundRequest; onDecided
               </>
             ) : (
               <>
-                <Button
-                  variant="primary"
-                  loading={mutation.isPending}
-                  onClick={() => mutation.mutate({ approve: true })}
-                >
+                <Button variant="primary" onClick={() => setApproving(true)}>
                   Approve refund
                 </Button>
                 <Button variant="outline" onClick={() => setRejecting(true)}>
@@ -323,14 +321,23 @@ function RequestCard({ request, onDecided }: { request: RefundRequest; onDecided
                 </Button>
                 {/* Said before the click, not after it. */}
                 <span className="text-caption text-foreground-subtle">
-                  Approving refunds {formatMoney(request.booking_total_minor)} in full and voids
-                  their tickets.
+                  You choose how much goes back, and their tickets are voided.
                 </span>
               </>
             )}
           </div>
         </div>
       ) : null}
+      <RefundDecisionPanel
+        request={request}
+        open={approving}
+        onOpenChange={setApproving}
+        onDecided={onDecided}
+        onConflict={() => {
+          setConflict(true);
+          onDecided();
+        }}
+      />
     </article>
   );
 }

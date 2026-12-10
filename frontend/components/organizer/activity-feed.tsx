@@ -307,42 +307,38 @@ function FilteredList({
   if (query.isPending) {
     return <Skeleton className="h-64 w-full rounded-xl" />;
   }
-  // A GRID OF CARDS, not a vertical timeline. This page has the whole width and
-  // the narrow sidebar list left every card a thin line with a void beside it.
-  // The connector-line timeline stays in `ActivityFeed`, where the column is
-  // narrow and the vertical rhythm is the point.
+  // INLINE ROWS, one line each, instead of tiles: the same facts in a fraction
+  // of the height, so far more of the day is on screen without scrolling. The
+  // connector-line timeline stays in `ActivityFeed`, where the column is narrow.
   return (
-    <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <ol className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
       {entries.map((entry) => (
         <li key={entry.id} className="min-w-0">
-          <FeedCard entry={entry} />
+          <InlineFeedRow entry={entry} />
         </li>
       ))}
     </ol>
   );
 }
 
-function FeedCard({ entry }: { entry: FeedEntry }) {
+function InlineFeedRow({ entry }: { entry: FeedEntry }) {
   const Icon = ICON[entry.kind] ?? Activity;
   return (
     <Link
       href={`/dashboard/events?event=${entry.event_id}`}
-      className="flex h-full flex-col gap-3 rounded-xl border border-border bg-surface p-card shadow-sm transition-colors duration-fast hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+      className="flex items-center gap-3 px-3 py-2 transition-colors duration-fast hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none sm:px-4"
     >
-      <span className="flex items-center justify-between gap-2">
-        <span
-          className={cn(
-            'inline-flex size-9 shrink-0 items-center justify-center rounded-full',
-            SEVERITY[entry.severity],
-          )}
-          aria-hidden
-        >
-          <Icon className="size-4" />
-        </span>
-        <RelativeTime at={entry.at} />
+      <span
+        className={cn(
+          'inline-flex size-7 shrink-0 items-center justify-center rounded-full',
+          SEVERITY[entry.severity],
+        )}
+        aria-hidden
+      >
+        <Icon className="size-3.5" />
       </span>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="flex flex-wrap items-baseline gap-x-2">
+      <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-3">
+        <span className="flex shrink-0 items-baseline gap-2">
           <span className="text-body-sm font-semibold text-foreground">{entry.title}</span>
           {entry.amount_minor > 0 ? (
             <span className="text-body-sm tabular-nums text-foreground">
@@ -350,19 +346,20 @@ function FeedCard({ entry }: { entry: FeedEntry }) {
             </span>
           ) : null}
         </span>
-        <span className="truncate text-caption text-muted-foreground">{entry.event_title}</span>
-        {entry.detail ? (
-          <span
-            className={cn(
-              'line-clamp-2 text-caption',
-              entry.severity === 'critical'
-                ? 'text-destructive-subtle-foreground'
-                : 'text-muted-foreground',
-            )}
-          >
-            {entry.detail}
-          </span>
-        ) : null}
+        <span
+          className={cn(
+            'min-w-0 truncate text-caption',
+            entry.severity === 'critical'
+              ? 'text-destructive-subtle-foreground'
+              : 'text-muted-foreground',
+          )}
+        >
+          {entry.event_title}
+          {entry.detail ? ` · ${entry.detail}` : ''}
+        </span>
+      </span>
+      <span className="shrink-0">
+        <RelativeTime at={entry.at} />
       </span>
     </Link>
   );

@@ -382,6 +382,8 @@ class RefundRequestDecisionView(APIView):
             approve=payload.validated_data["approve"],
             note=payload.validated_data.get("note", ""),
             is_admin=user.is_staff,
+            refund_mode=payload.validated_data["refund_mode"],
+            deduction_minor=payload.validated_data["deduction_minor"],
         )
         row = RefundRequestRepository().get_for_decision(request_id)
         return _no_store(Response(RefundRequestSerializer(refund_request_payload(row)).data))

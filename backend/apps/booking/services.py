@@ -73,6 +73,7 @@ from .exceptions import (
 )
 from .models import Booking, BookingAnswer, BookingItem, BookingStatus, Ticket, TicketStatus
 from .qr import sign_ticket
+from .refund_amounts import refund_amount
 from .repositories import BookingRepository, TicketRepository, relationship_with_organization
 
 logger = logging.getLogger(__name__)
@@ -1658,7 +1659,13 @@ class BookingService:
             )
         return voided
 
-    def refundable_amount_minor(self, *, booking_id: uuid.UUID | str) -> int:
+    def refundable_amount_minor(
+        self,
+        *,
+        booking_id: uuid.UUID | str,
+        mode: str = "full",
+        deduction_minor: int = 0,
+    ) -> int:
         """How much of this booking may be returned to the customer.
 
         ── A DONATION IS GIVEN, NOT PAID FOR ──────────────────────────────────
@@ -1686,9 +1693,14 @@ class BookingService:
         booking = self._bookings.get_amounts_for_refund(booking_id)
         if booking is None:
             raise BookingNotFoundError(str(booking_id))
-        if booking.status != BookingStatus.PAID:
-            return booking.total_amount_minor
-        return booking.total_amount_minor - booking.donation_amount_minor
+        return refund_amount(
+            mode=mode,
+            total_minor=booking.total_amount_minor,
+            platform_fee_minor=booking.platform_fee_minor,
+            donation_minor=booking.donation_amount_minor,
+            deduction_minor=deduction_minor,
+            delivered=booking.status == BookingStatus.PAID,
+        )
 
     # --- AssignAttendees (who each ticket is for) --------------------------
 

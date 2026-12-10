@@ -23,7 +23,10 @@ def process_refund(payload: dict) -> None:
     request_id = payload.get("refund_request_id")
     try:
         refunded = build_payment_service().execute_refund(
-            payment_id=payload["payment_id"], reason=payload.get("reason", "")
+            payment_id=payload["payment_id"],
+            reason=payload.get("reason", ""),
+            refund_mode=payload.get("refund_mode", "full"),
+            deduction_minor=int(payload.get("deduction_minor", 0)),
         )
     except Exception:
         # A REQUEST is not a refund. Leaving an approved-but-unpaid request

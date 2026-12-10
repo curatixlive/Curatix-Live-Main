@@ -40,6 +40,8 @@ def refund_request_payload(request) -> dict:
         "decided_by_email": request.decided_by.email if request.decided_by_id else None,
         "booking_id": str(request.booking_id),
         "booking_total_minor": booking.total_amount_minor,
+        "booking_platform_fee_minor": booking.platform_fee_minor,
+        "booking_donation_minor": booking.donation_amount_minor,
         "booking_status": booking.status,
         "requested_by_email": request.requested_by.email,
         "requested_by_name": request.requested_by.full_name,

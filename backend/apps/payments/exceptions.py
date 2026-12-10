@@ -191,3 +191,9 @@ class GatewayNotAvailableError(InvalidInputError):
         super().__init__(
             f"'{gateway}' is not available: its credentials are not configured on this server."
         )
+
+
+class InvalidRefundAmountError(InvalidInputError):
+    """The refund type or the amount to keep does not produce a valid refund."""
+
+    code = "invalid_refund_amount"

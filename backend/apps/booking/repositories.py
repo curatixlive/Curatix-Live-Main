@@ -202,7 +202,13 @@ class BookingRepository(BaseRepository[Booking]):
         says what it is for.
         """
         return (
-            Booking.objects.only("id", "status", "total_amount_minor", "donation_amount_minor")
+            Booking.objects.only(
+                "id",
+                "status",
+                "total_amount_minor",
+                "donation_amount_minor",
+                "platform_fee_minor",
+            )
             .filter(pk=booking_id)
             .first()
         )

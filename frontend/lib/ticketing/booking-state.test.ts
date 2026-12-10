@@ -66,6 +66,8 @@ function request(overrides: Partial<RefundRequest> = {}): RefundRequest {
     decided_by_email: 'organiser@example.com',
     booking_id: '9f8e7d6c-1111-2222-3333-444455556666',
     booking_total_minor: 101000,
+    booking_platform_fee_minor: 0,
+    booking_donation_minor: 0,
     booking_status: 'paid',
     requested_by_email: 'buyer@example.com',
     requested_by_name: 'Asha',

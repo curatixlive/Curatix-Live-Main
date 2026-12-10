@@ -43,6 +43,7 @@ from django.utils import timezone
 
 from apps.booking.exceptions import BookingNotFoundError, NotBookingOwnerError
 from apps.booking.models import BookingStatus
+from apps.booking.refund_amounts import InvalidRefundAmount, refund_amount
 from apps.booking.repositories import BookingRepository
 from apps.booking.services import BookingService
 from core.audit import record_audit
@@ -63,6 +64,7 @@ from .exceptions import (
     BookingNotPayableError,
     BookingNotRefundableError,
     GatewayNotAvailableError,
+    InvalidRefundAmountError,
     InvalidWebhookSignatureError,
     MalformedWebhookError,
     NotAllowedToDecideRefundError,
@@ -653,7 +655,14 @@ class PaymentService:
 
     # --- STAGE 2: refunds -------------------------------------------------
 
-    def execute_refund(self, *, payment_id: uuid.UUID | str, reason: str) -> bool:
+    def execute_refund(
+        self,
+        *,
+        payment_id: uuid.UUID | str,
+        reason: str,
+        refund_mode: str = "full",
+        deduction_minor: int = 0,
+    ) -> bool:
         """Refund a paid payment. IDEMPOTENT and retry/concurrency-safe:
         - a payment already refunded is a no-op;
         - the external refund carries an idempotency key, so the vendor never
@@ -680,7 +689,9 @@ class PaymentService:
         # `booking` owns that rule and `booking` answers it. Payments does not
         # know what a donation is, and should not learn: it asks for a number
         # and refunds exactly that.
-        refund_amount = self._booking_service.refundable_amount_minor(booking_id=payment.booking_id)
+        refund_amount = self._booking_service.refundable_amount_minor(
+            booking_id=payment.booking_id, mode=refund_mode, deduction_minor=deduction_minor
+        )
         if refund_amount <= 0:  # pragma: no cover — a zero-value paid booking
             logger.info(
                 "payment.refund_skipped_zero",
@@ -869,8 +880,15 @@ class RefundRequestService:
         approve: bool,
         note: str = "",
         is_admin: bool = False,
+        refund_mode: str = "full",
+        deduction_minor: int = 0,
     ) -> RefundRequest:
         """Approve or reject, exactly once, under the request row's lock.
+
+        An approval also says HOW MUCH comes back: `full`, `tickets` (the ticket
+        price only, platform fee kept) or `partial` (full less `deduction_minor`
+        that the organiser keeps). The choice is validated here, before anything
+        is committed, and travels with the queued task.
 
         Approving ENQUEUES `payments.process_refund`; it does not refund
         inline. That keeps the decision fast and puts the vendor call on the
@@ -900,6 +918,28 @@ class RefundRequestService:
             raise PaymentNotRefundableError("no captured payment for this booking")
 
         new_status = RefundRequestStatus.APPROVED if approve else RefundRequestStatus.REJECTED
+
+        if approve:
+            amounts = self._bookings.get_amounts_for_refund(request.booking_id)
+            try:
+                chosen = refund_amount(
+                    mode=refund_mode,
+                    total_minor=amounts.total_amount_minor,
+                    platform_fee_minor=amounts.platform_fee_minor,
+                    donation_minor=amounts.donation_amount_minor,
+                    deduction_minor=deduction_minor,
+                    delivered=amounts.status == BookingStatus.PAID,
+                )
+            except InvalidRefundAmount as exc:
+                raise InvalidRefundAmountError(str(exc)) from exc
+            if chosen <= 0:
+                raise InvalidRefundAmountError("That choice leaves nothing to refund.")
+            label = {
+                "full": "Full refund",
+                "tickets": "Ticket price refunded, platform fee kept",
+                "partial": f"Partial refund, {deduction_minor / 100:,.2f} kept",
+            }[refund_mode]
+            note = f"{note.strip()}\n{label}.".strip()
 
         with UnitOfWork() as uow:
             locked = self._requests.lock_for_update(request_id)
@@ -950,6 +990,8 @@ class RefundRequestService:
                             # approved-but-unpaid request reads "approved"
                             # forever, telling the customer money is coming.
                             "refund_request_id": request_ref,
+                            "refund_mode": refund_mode,
+                            "deduction_minor": deduction_minor,
                         },
                     )
                 )

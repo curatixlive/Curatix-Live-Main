@@ -11,7 +11,6 @@ import {
   Receipt,
   Star,
   Ticket,
-  Undo2,
   Users,
   UserCog,
   Wallet,
@@ -126,16 +125,10 @@ export const ORGANIZER_SECTIONS: OrganizerSection[] = [
     hint: 'Scan tickets at the gate, with live attendance',
   },
   {
-    href: '/dashboard/payouts',
-    label: 'Payouts',
-    icon: Wallet,
-    hint: 'What has settled, what is owed, and when it releases',
-  },
-  {
     href: '/dashboard/refunds',
-    label: 'Refunds',
-    icon: Undo2,
-    hint: 'Money already returned, and why',
+    label: 'Refunds & Payouts',
+    icon: Wallet,
+    hint: 'Refund requests to decide, money returned, and what has settled to you',
   },
   {
     href: '/dashboard/reviews',
@@ -248,7 +241,7 @@ export const ORGANIZER_NAV_GROUPS: OrganizerNavGroup[] = [
     id: 'finance',
     label: 'Finance',
     icon: Wallet,
-    items: [navItem('/dashboard/payouts', 'Payouts'), navItem('/dashboard/refunds', 'Refunds')],
+    items: [navItem('/dashboard/refunds', 'Refunds & Payouts')],
   },
   {
     id: 'insights',

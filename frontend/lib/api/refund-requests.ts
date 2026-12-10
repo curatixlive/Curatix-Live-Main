@@ -50,6 +50,9 @@ export type RefundRequest = {
    * ignore is a field that silently discards what was typed.
    */
   booking_total_minor: number;
+  /** Charged on top of the tickets and kept when an approval is "tickets only". */
+  booking_platform_fee_minor: number;
+  booking_donation_minor: number;
   booking_status: string;
   requested_by_email: string;
   requested_by_name: string;
@@ -113,10 +116,18 @@ export const fetchAdminRefundRequests = (params: { status?: string; cursor?: str
  * loser must be told their click did nothing rather than believing they
  * rejected something already approved and refunded.
  */
-export const decideRefundRequest = (requestId: string, approve: boolean, note = '') =>
+export const decideRefundRequest = (
+  requestId: string,
+  approve: boolean,
+  note = '',
+  /** Only meaningful on an approval. `deductionMinor` is the amount KEPT (partial). */
+  refund: { mode: 'full' | 'tickets' | 'partial'; deductionMinor?: number } = { mode: 'full' },
+) =>
   api.post<RefundRequest>(`/refund-requests/${encodeURIComponent(requestId)}/decide`, {
     approve,
     note,
+    refund_mode: refund.mode,
+    deduction_minor: refund.deductionMinor ?? 0,
   });
 
 function query(params: Record<string, string | undefined>): string {
