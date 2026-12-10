@@ -148,6 +148,7 @@ export function Payouts() {
                           // the card — so one class reads as one idea in both.
                           'border-b border-border bg-sunken px-3 py-2 text-caption font-medium uppercase tracking-wide text-muted-foreground',
                           index >= 1 && index <= 4 ? 'text-right' : 'text-left',
+                          index === 1 && 'hidden sm:table-cell',
                           index === 2 && 'hidden lg:table-cell',
                           index === 3 && 'hidden md:table-cell',
                           index === 6 && 'hidden xl:table-cell',
@@ -165,10 +166,10 @@ export function Payouts() {
                     key={row.id}
                     className="border-b border-border transition-colors last:border-0 hover:bg-muted"
                   >
-                    <td className="max-w-0 px-3 py-2">
+                    <td className="min-w-[7.5rem] px-3 py-2 sm:max-w-0">
                       <Link
                         href={`/dashboard/events?event=${row.event_id}`}
-                        className="block truncate font-medium underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="line-clamp-2 break-words font-medium underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:block sm:truncate"
                       >
                         {row.event_title}
                       </Link>
@@ -180,7 +181,9 @@ export function Payouts() {
                         })}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">{formatMoney(row.gross)}</td>
+                    <td className="hidden px-3 py-2 text-right tabular-nums sm:table-cell">
+                      {formatMoney(row.gross)}
+                    </td>
                     <td className="hidden px-3 py-2 text-right tabular-nums text-muted-foreground lg:table-cell">
                       −{formatMoney(row.platform_fee)}
                     </td>

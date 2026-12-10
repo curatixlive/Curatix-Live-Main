@@ -466,7 +466,7 @@ function buildColumns({
     },
     {
       key: 'verified',
-      header: 'Address',
+      header: 'Email',
       width: 130,
       sortValue: (row) => (row.email_verified ? 1 : 0),
       // Its own column rather than folded into Access, because they are two
@@ -519,7 +519,7 @@ function buildColumns({
         // away, so it is the quieter control that only turns red under the
         // pointer; Reinstate restores it and reads as an ordinary button.
         return (
-          <span className="flex items-center gap-1">
+          <span className="flex flex-wrap items-center gap-1">
             {row.is_active ? (
               <Button
                 size="sm"

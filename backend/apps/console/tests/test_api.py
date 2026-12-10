@@ -280,6 +280,13 @@ class TestBreakdown:
         body = auth(APIClient(), staff).get("/api/v1/admin/breakdown?by=events_by_city").json()
         assert body["items"] == [{"label": "Mumbai", "value": 1}]
 
+    def test_events_by_city_excludes_events_already_started(self, staff: User) -> None:
+        """Matches the headline `events_live` (upcoming only), so the two agree."""
+        self._seed()
+        Event.objects.filter(city="Mumbai").update(starts_at=timezone.now() - dt.timedelta(days=1))
+        body = auth(APIClient(), staff).get("/api/v1/admin/breakdown?by=events_by_city").json()
+        assert body["items"] == []
+
     def test_revenue_by_city(self, staff: User) -> None:
         self._seed()
         response = auth(APIClient(), staff).get("/api/v1/admin/breakdown?by=revenue_by_city")

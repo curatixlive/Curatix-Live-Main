@@ -31,6 +31,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import CharField, Count, IntegerField, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Cast, Coalesce, TruncDate
 from django.db.models.query import QuerySet
+from django.utils import timezone
 
 from apps.booking.models import Booking, BookingItem, BookingStatus, Ticket, TicketStatus
 from apps.checkin.models import ScanLog, ScanResult
@@ -158,7 +159,12 @@ class ConsoleRepository:
 
     def events_by_city(self, limit: int) -> list[tuple[str, int]]:
         rows = (
-            Event.objects.filter(status=EventStatus.LIVE, deleted_at__isnull=True)
+            # Same definition as the headline `count_live_events`: upcoming only.
+            # A live event that has already started was counted here and not
+            # there, so "Events live 4" sat above "Mumbai 4 + Pune 2".
+            Event.objects.filter(
+                status=EventStatus.LIVE, deleted_at__isnull=True, starts_at__gte=timezone.now()
+            )
             .values("city")
             .annotate(total=Count("id"))
             .order_by("-total", "city")[:limit]
