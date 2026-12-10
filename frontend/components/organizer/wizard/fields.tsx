@@ -898,9 +898,13 @@ export function AccordionCard({
   invalid = false,
   required = false,
   toggle = false,
+  active = false,
 }: {
   /** A feature switch: stays a toggle card even inside the single-page form. */
   toggle?: boolean;
+  /** The feature already has content (saved or staged): the switch shows ON
+   *  and the card opens, so it never reads "off" over data that is live. */
+  active?: boolean;
   title: string;
   /** The quiet right-hand figure — "3 of 10", "Set", "Required". */
   count?: string;
@@ -910,7 +914,12 @@ export function AccordionCard({
   invalid?: boolean;
   required?: boolean;
 }) {
-  const [open, setOpen] = React.useState(defaultOpen);
+  const [open, setOpen] = React.useState(defaultOpen || active);
+  // Content can arrive AFTER mount (a saved lineup loading, a restored draft):
+  // turn on then, but never force it back off — the organiser's press wins.
+  React.useEffect(() => {
+    if (active) setOpen(true);
+  }, [active]);
   const bodyId = React.useId();
   const flat = React.useContext(FlatFormContext) && !toggle;
 

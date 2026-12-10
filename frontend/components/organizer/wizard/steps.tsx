@@ -1,6 +1,9 @@
 'use client';
 
 import * as React from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { fetchEventContent } from '@/lib/api/event-content';
+import { fetchEventCrew } from '@/lib/api/crew';
 import { useLastEventSuggestions } from '@/lib/organizer/last-event';
 import { CalendarDays, ExternalLink, MapPin } from 'lucide-react';
 import {
@@ -573,6 +576,22 @@ function LocationMethod({
 // wall gone there is nothing on this step that saves on demand — the wizard's
 // own autosave and the action bar own that.
 export function ScheduleStep({ draft, update, issues }: StepProps) {
+  // Same query keys the two panels use, so these share their cache: the
+  // switches read ON whenever the event already has an order or a lineup.
+  const savedOrder = useQuery({
+    queryKey: ['event-content', draft.eventId || null],
+    queryFn: () => fetchEventContent(draft.eventId as string),
+    enabled: Boolean(draft.eventId),
+  });
+  const savedCrew = useQuery({
+    queryKey: ['organizer', 'event-crew', draft.eventId || null],
+    queryFn: () => fetchEventCrew(draft.eventId as string),
+    staleTime: 30_000,
+    enabled: Boolean(draft.eventId),
+  });
+  const orderActive =
+    draft.pendingTimeline.length > 0 || (savedOrder.data?.timeline?.length ?? 0) > 0;
+  const crewActive = draft.crewIds.length > 0 || (savedCrew.data?.length ?? 0) > 0;
   return (
     <div className="flex flex-col gap-block">
       <StepHeader title="Schedule" step={3} />
@@ -581,7 +600,7 @@ export function ScheduleStep({ draft, update, issues }: StepProps) {
         <SchedulePanel draft={draft} update={update} issues={issues} />
       </FieldGroup>
 
-      <Section toggle title="Running order">
+      <Section toggle active={orderActive} title="Running order">
         <RunningOrder
           organizationId={draft.organizationId}
           eventId={draft.eventId || null}
@@ -591,7 +610,7 @@ export function ScheduleStep({ draft, update, issues }: StepProps) {
         />
       </Section>
 
-      <Section toggle title="Who's taking the stage">
+      <Section toggle active={crewActive} title="Who's taking the stage">
         <CrewPicker
           eventId={draft.eventId || null}
           staged={draft.crewIds}
