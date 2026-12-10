@@ -86,7 +86,11 @@ export function BookTicketsAction({
   const [answers, setAnswers] = React.useState<Record<string, string>>({});
   const [showErrors, setShowErrors] = React.useState(false);
 
-  const age = ageRestriction.trim();
+  // "All ages" is an answer the organiser picks from the list, not a
+  // restriction — stopping every buyer to warn them about photo ID at an
+  // all-ages event is exactly the claim this gate's header says it never makes.
+  const rawAge = ageRestriction.trim();
+  const age = /^all[\s-]*ages?$/i.test(rawAge) ? '' : rawAge;
   const asks = Boolean(age) || questions.length > 0;
 
   const missing = React.useMemo(

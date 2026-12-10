@@ -19,6 +19,14 @@ import { SeatPicker } from './seat-picker';
 import { SessionPicker } from '@/components/event/session-picker';
 import { ticketsBySession } from '@/lib/event/sessions';
 import { Questionnaire } from './questionnaire';
+import { AttendeeDetails } from './attendee-details';
+import {
+  attendeesFor,
+  attendeesMissing,
+  saveAttendees,
+  type AttendeeDetail,
+  type EventAttendees,
+} from '@/lib/booking/attendees';
 
 /**
  * Screen 1 — choose tickets.
@@ -77,6 +85,18 @@ export function BookingStep() {
   // Nothing is marked wrong until somebody tries to leave — a required
   // question is not a mistake on arrival.
   const [showAnswerErrors, setShowAnswerErrors] = React.useState(false);
+  // Who is coming, for tiers whose organiser asked (buyer_info_config).
+  const [attendees, setAttendees] = React.useState<EventAttendees>({});
+  const [showAttendeeErrors, setShowAttendeeErrors] = React.useState(false);
+  React.useEffect(() => setAttendees(attendeesFor(event.id)), [event.id]);
+  const changeAttendee = (tierId: string, index: number, patch: Partial<AttendeeDetail>) =>
+    setAttendees((current) => {
+      const list = [...(current[tierId] ?? [])];
+      list[index] = { name: list[index]?.name ?? '', phone: list[index]?.phone ?? '', ...patch };
+      const next = { ...current, [tierId]: list };
+      saveAttendees(event.id, next);
+      return next;
+    });
   const { status } = useAuth();
   const router = useRouter();
 
@@ -169,6 +189,10 @@ export function BookingStep() {
       setShowAnswerErrors(true);
       return;
     }
+    if (attendeesMissing(selection, tiers, attendees)) {
+      setShowAttendeeErrors(true);
+      return;
+    }
     if (status === 'authenticated') router.push(liveReviewHref());
     else setAuthOpen(true);
   };
@@ -218,6 +242,14 @@ export function BookingStep() {
             great majority of events, which ask nothing. */}
         <Rise index={sessionDays.length > 0 ? 3 : 2}>
           <Questionnaire showErrors={showAnswerErrors} />
+        </Rise>
+
+        <Rise index={sessionDays.length > 0 ? 3 : 2}>
+          <AttendeeDetails
+            details={attendees}
+            onChange={changeAttendee}
+            showErrors={showAttendeeErrors}
+          />
         </Rise>
 
         {totals.overAvailable ? (

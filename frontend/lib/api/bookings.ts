@@ -19,7 +19,12 @@ import type { Booking, CreateBookingResponse, MyBooking, Paginated } from './typ
 
 export function createBooking(
   eventId: string,
-  items: { ticket_type_id: string; quantity: number; gender?: string }[],
+  items: {
+    ticket_type_id: string;
+    quantity: number;
+    gender?: string;
+    attendee_details?: { name: string; phone: string }[];
+  }[],
   idempotencyKey: string,
   /**
    * The organiser's questionnaire, as `{question_id: answer}`.

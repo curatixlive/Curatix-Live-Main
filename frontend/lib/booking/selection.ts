@@ -371,11 +371,16 @@ export function genderUnitPrice(tier: TicketTier, quantity: number, gender?: Gen
 }
 
 /** The API shape `POST /bookings` expects. */
-export const toBookingItems = (selection: Selection) =>
+export const toBookingItems = (
+  selection: Selection,
+  /** Per-line attendee details, keyed by tier id, for tiers that ask who is coming. */
+  attendees: Record<string, { name: string; phone: string }[]> = {},
+) =>
   selection.map((line) => ({
     ticket_type_id: line.tierId,
     quantity: line.quantity,
     ...(line.gender ? { gender: line.gender } : {}),
+    ...(attendees[line.tierId]?.length ? { attendee_details: attendees[line.tierId] } : {}),
   }));
 
 /** The seats a basket names, in a stable order — empty for general admission. */

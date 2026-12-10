@@ -55,6 +55,7 @@ import { PosterFrame } from './poster-frame';
 import { PaymentSection, PayUsing } from './payment-section';
 import { StickyActionBar } from './sticky-action-bar';
 import { YourDetailsSheet } from './your-details-sheet';
+import { attendeeDetailsFor, attendeesFor } from '@/lib/booking/attendees';
 
 /**
  * Screen 2 — review, pay, and the moment inventory is actually taken.
@@ -141,6 +142,8 @@ export function ReviewStep() {
   const [error, setError] = React.useState<{
     message: string;
     transient: boolean;
+    /** The API's own error code, so the headline can say what actually happened. */
+    code?: string;
     reference?: string;
   } | null>(null);
   /** Whether this press has already spent its one silent retry. */
@@ -348,6 +351,22 @@ export function ReviewStep() {
    * passed is not payable either, and the sweeper runs on a schedule so that
    * state is genuinely reachable.
    */
+  // Who each ticket is for, read at reserve time (the picker collected it one
+  // screen back) so a tier that asks for a name or phone is never reserved blind.
+  const attendeeLines = (): Record<string, { name: string; phone: string }[]> => {
+    const stored = attendeesFor(event.id);
+    return Object.fromEntries(
+      selection.map((line) => [
+        line.tierId,
+        attendeeDetailsFor(
+          tiers.find((tier) => tier.id === line.tierId),
+          line.quantity,
+          stored,
+        ),
+      ]),
+    );
+  };
+
   const payable = (row: Booking): boolean =>
     row.status === 'reserved' &&
     Boolean(row.hold_expires_at) &&
@@ -367,7 +386,7 @@ export function ReviewStep() {
       try {
         const result = await createBooking(
           event.id,
-          toSeatIds(selection).length ? [] : toBookingItems(selection),
+          toSeatIds(selection).length ? [] : toBookingItems(selection, attendeeLines()),
           idempotencyKeyFor(event.id, selection, attemptFor(event.id, selection)),
           // Collected on the PICKER, one screen back — this reserve fires on
           // mount, before anybody could have read a form. They travel with the
@@ -498,11 +517,12 @@ export function ReviewStep() {
             ? 'Something went wrong on our side. Nothing has been charged.'
             : apiError.message,
           transient,
+          code: typeof apiError?.code === 'string' ? apiError.code : undefined,
           reference:
             typeof apiError?.details?.error_id === 'string' ? apiError.details.error_id : undefined,
         });
         toast({
-          title: transient ? 'We could not hold your tickets' : 'Those tickets just went',
+          title: transient ? 'We could not hold your tickets' : reserveFailedTitle(apiError?.code),
           description: transient
             ? 'Nothing has been charged. Try again.'
             : (apiError?.message ?? undefined),
@@ -511,6 +531,8 @@ export function ReviewStep() {
         setReserving(false);
       }
     })();
+    // attendeeLines reads storage at reserve time and must not re-fire this effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     holdChecked,
     status,
@@ -917,6 +939,7 @@ export function ReviewStep() {
           <Rise>
             <ReserveFailedNotice
               transient={error.transient}
+              code={error.code}
               message={error.message}
               reference={error.reference}
               pickerHref={pickerHref}
@@ -1202,13 +1225,26 @@ export function ReviewStep() {
  * start a payment for, so a retry is a fresh attempt rather than a replay of
  * the one that failed.
  */
+/**
+ * The headline for a refusal that is not a blip. "Those tickets just went" is
+ * true of a sell-out and false of everything else — a missing phone number or a
+ * sale that has not opened is not somebody else buying your seats.
+ */
+function reserveFailedTitle(code?: string): string {
+  if (code === 'sold_out' || code === 'insufficient_inventory') return 'Those tickets just went';
+  if (code === 'invalid_booking_items') return 'We need a few more details';
+  return 'We could not reserve these tickets';
+}
+
 function ReserveFailedNotice({
   transient,
+  code,
   message,
   reference,
   pickerHref,
 }: {
   transient: boolean;
+  code?: string;
   message: string;
   reference?: string;
   pickerHref: string;
@@ -1226,7 +1262,7 @@ function ReserveFailedNotice({
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-body font-semibold text-foreground">
-          {transient ? 'We could not hold your tickets yet' : 'Those tickets just went'}
+          {transient ? 'We could not hold your tickets yet' : reserveFailedTitle(code)}
         </p>
         <p className="text-body-sm text-muted-foreground">{message}</p>
         {reference ? (
