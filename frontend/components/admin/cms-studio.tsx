@@ -26,6 +26,7 @@ import {
   fetchAdminFeaturedCities,
   fetchAdminPopularSearches,
   fetchHomepageDraft,
+  HOMEPAGE_PURGED_EVENT,
   updateFeaturedCity,
   updatePopularSearch,
   type AdminFeaturedCity,
@@ -118,7 +119,8 @@ type TreeNode = {
   icon: LucideIcon;
   /** What a visitor sees, so the tree reads as the page rather than as config. */
   blurb: string;
-  /** The preview's anchor. Empty when the section has no DOM landmark. */
+  /** The home-page block this editor changes — the preview scrolls to it.
+   *  Empty when it lives in the page chrome (ribbon, header) rather than a block. */
   anchor?: string;
 };
 
@@ -131,20 +133,29 @@ const TREE: TreeNode[] = [
   },
   {
     id: 'ads',
+    anchor: 'promotions',
     label: 'Hero advertisements',
     icon: Megaphone,
     blurb: 'The banner at the very top: images and video',
   },
   {
     id: 'featured',
+    anchor: 'featured',
     label: 'Featured events',
     icon: Star,
     blurb: 'The rail at the top of the front page',
   },
   { id: 'ribbon', label: 'Ribbon', icon: Megaphone, blurb: 'The strip above the page' },
-  { id: 'categories', label: 'Categories', icon: Tag, blurb: 'The browse tiles' },
+  {
+    id: 'categories',
+    anchor: 'explore',
+    label: 'Categories',
+    icon: Tag,
+    blurb: 'The browse tiles',
+  },
   {
     id: 'cities',
+    anchor: 'explore',
     label: 'Featured cities',
     icon: MapPin,
     blurb: 'Cities promoted on the home page',
@@ -157,11 +168,18 @@ const TREE: TreeNode[] = [
   },
   {
     id: 'highlights',
+    anchor: 'highlights',
     label: 'Past-event videos',
     icon: Film,
     blurb: 'The "Relive the highlights" reel',
   },
-  { id: 'footer', label: 'Footer note', icon: LayoutTemplate, blurb: 'One line at the bottom' },
+  {
+    id: 'footer',
+    anchor: '__bottom',
+    label: 'Footer note',
+    icon: LayoutTemplate,
+    blurb: 'One line at the bottom',
+  },
   {
     id: 'announcements',
     label: 'Announcements',
@@ -223,8 +241,16 @@ export function CmsStudio() {
           )}
         </section>
 
-        <section className="hidden min-w-0 2xl:block" aria-label="Preview">
-          <Preview device={device} refreshKey={previewKey} anchor={undefined} />
+        {/* Below `2xl` the preview drops under the editor rather than vanishing:
+            "where does this end up" is worth answering on every screen, and
+            hiding it was why the pane could not be found on a laptop. */}
+        <section className="min-w-0 lg:col-span-2 2xl:col-span-1" aria-label="Preview">
+          <Preview
+            device={device}
+            refreshKey={previewKey}
+            anchor={TREE.find((node) => node.id === selected)?.anchor}
+            label={TREE.find((node) => node.id === selected)?.label}
+          />
         </section>
       </div>
     </div>
@@ -405,7 +431,7 @@ function DeviceToggle({
     <div
       role="group"
       aria-label="Preview width"
-      className="hidden items-center gap-1 rounded-full border border-border bg-sunken p-1 2xl:flex"
+      className="flex items-center gap-1 rounded-full border border-border bg-sunken p-1"
     >
       {(
         [
@@ -458,20 +484,62 @@ function Preview({
   device,
   refreshKey,
   anchor,
+  label,
 }: {
   device: 'desktop' | 'mobile';
   refreshKey: number;
   anchor?: string;
+  label?: string;
 }) {
   const [loading, setLoading] = React.useState(true);
+  // Bumped by ANY Studio write (see `purgePublicHomepage`), so every editor —
+  // ads, featured, cities, highlights, announcements — refreshes the pane
+  // without being wired to it one by one.
+  const [purges, setPurges] = React.useState(0);
+  const frame = React.useRef<HTMLIFrameElement>(null);
 
-  React.useEffect(() => setLoading(true), [refreshKey]);
+  React.useEffect(() => {
+    const onPurged = () => setPurges((n) => n + 1);
+    window.addEventListener(HOMEPAGE_PURGED_EVENT, onPurged);
+    return () => window.removeEventListener(HOMEPAGE_PURGED_EVENT, onPurged);
+  }, []);
+
+  const version = refreshKey + purges;
+  React.useEffect(() => setLoading(true), [version]);
+
+  // Scroll the framed page to the block being edited. Same-origin, so this is a
+  // plain DOM read; it runs on load and again when the selection changes
+  // WITHOUT reloading the page.
+  const scrollToSection = React.useCallback(() => {
+    try {
+      const doc = frame.current?.contentDocument;
+      const win = frame.current?.contentWindow;
+      if (!doc || !win) return;
+      if (!anchor) return void win.scrollTo({ top: 0 });
+      if (anchor === '__bottom') {
+        return void win.scrollTo({ top: doc.documentElement.scrollHeight });
+      }
+      doc.getElementById(`home-section-${anchor}`)?.scrollIntoView({ block: 'start' });
+    } catch {
+      /* cross-origin or not ready: leave it where it is */
+    }
+  }, [anchor]);
+
+  React.useEffect(scrollToSection, [scrollToSection]);
 
   return (
     <div className="sticky top-sticky-top flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-body-sm font-semibold text-foreground">Preview</h2>
-        <p className="text-caption text-muted-foreground">Published version — refreshes on save</p>
+        <h2 className="text-body-sm font-semibold text-foreground">
+          Preview{label ? ` — ${label}` : ''}
+        </h2>
+        <button
+          type="button"
+          onClick={() => setPurges((n) => n + 1)}
+          className="text-caption text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Reload
+        </button>
       </div>
 
       <div
@@ -482,21 +550,23 @@ function Preview({
       >
         {loading ? <Skeleton className="absolute inset-0 z-10" /> : null}
         <iframe
-          key={refreshKey}
-          src={anchor ? `/#${anchor}` : '/'}
+          ref={frame}
+          key={version}
+          src="/"
           title="Homepage preview"
-          onLoad={() => setLoading(false)}
+          onLoad={() => {
+            setLoading(false);
+            // The page hydrates after `load`; give the sections a beat to mount.
+            window.setTimeout(scrollToSection, 400);
+          }}
           sandbox="allow-scripts allow-same-origin"
           className="h-[38rem] w-full border-0"
         />
       </div>
 
-      {/* The behaviour is worth stating; the reason is not. "There is no
-          draft-render endpoint" is our architecture — an operator needs to
-          know the preview shows the SAVED copy, which is what they can act
-          on. */}
       <p className="text-caption text-muted-foreground">
-        Shows the saved version. Save to see your changes here.
+        This is the live front page. It reloads by itself after every save here, and scrolls to the
+        block you are editing.
       </p>
     </div>
   );

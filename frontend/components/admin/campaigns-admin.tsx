@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  Eye,
   ImagePlus,
   Pencil,
   Plus,
@@ -52,6 +53,7 @@ import {
   ModalTitle,
 } from '@/components/ui/modal';
 import { RemoteImage } from '@/components/ui/remote-image';
+import { PromoHero } from '@/components/discovery/promo-hero';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
 import { formatEventDateTime } from '@/lib/discovery/format';
@@ -95,6 +97,7 @@ export function CampaignsAdmin() {
   const { toast } = useToast();
   const [editing, setEditing] = React.useState<AdminCampaign | 'new' | null>(null);
   const [removing, setRemoving] = React.useState<AdminCampaign | null>(null);
+  const [previewing, setPreviewing] = React.useState<AdminCampaign | null>(null);
 
   const list = useQuery({ queryKey: KEY, queryFn: fetchAdminCampaigns });
   const rows = list.data?.data ?? [];
@@ -219,6 +222,10 @@ export function CampaignsAdmin() {
                   >
                     <ArrowDown className="size-4" aria-hidden />
                   </Button>
+                  <Button size="sm" variant="outline" onClick={() => setPreviewing(row)}>
+                    <Eye className="size-4" aria-hidden />
+                    Preview
+                  </Button>
                   <Button size="sm" variant="outline" onClick={() => setEditing(row)}>
                     <Pencil className="size-4" aria-hidden />
                     Edit
@@ -269,6 +276,32 @@ export function CampaignsAdmin() {
           }}
         />
       ) : null}
+
+      {/* The ad exactly as the front page draws it — the real component, with
+          the schedule ignored so a DRAFT or a not-yet-open run can be checked
+          before it is published. */}
+      <Modal open={previewing !== null} onOpenChange={(open) => !open && setPreviewing(null)}>
+        <ModalContent className="max-w-4xl">
+          <ModalHeader>
+            <ModalTitle>Preview — {previewing?.title}</ModalTitle>
+            <ModalDescription>
+              How this advertisement looks at the top of the home screen.
+              {previewing?.status !== 'published'
+                ? ' It is a draft: visitors cannot see it yet.'
+                : ''}
+            </ModalDescription>
+          </ModalHeader>
+          {previewing ? (
+            <div className="overflow-hidden rounded-xl border border-border">
+              <PromoHero
+                key={previewing.id}
+                campaigns={[{ ...previewing, starts_at: null, ends_at: null }]}
+                intervalSeconds={7}
+              />
+            </div>
+          ) : null}
+        </ModalContent>
+      </Modal>
 
       <Modal open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
         <ModalContent>

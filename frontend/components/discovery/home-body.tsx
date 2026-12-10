@@ -188,7 +188,14 @@ export async function HomeBody() {
           rendered at all: no component, so no timer, no video, no request and no
           empty container or stray gap where it used to be. */}
       {visibleSections(cms?.sections).map((config) => (
-        <React.Fragment key={config.key}>{RENDER[config.key]({ cms, ads, config })}</React.Fragment>
+        <React.Fragment key={config.key}>
+          {/* A zero-height landmark, so the console Studio's preview can scroll
+              to the block an operator is editing. `display: block` + `h-0`
+              takes no space, and it sits BEFORE the section so it cannot
+              change how the section lays out. */}
+          <span id={`home-section-${config.key}`} aria-hidden className="block h-0 scroll-mt-24" />
+          {RENDER[config.key]({ cms, ads, config })}
+        </React.Fragment>
       ))}
 
       {/* A prompt, not a section: it renders nothing until it has something to ask. */}

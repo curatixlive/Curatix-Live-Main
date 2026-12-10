@@ -57,7 +57,10 @@ describe('the payment CSP', () => {
   it('still blocks framing and plugin embedding', () => {
     // The clickjacking protections this header block was added for. A change
     // that only widened form-action must not have weakened these.
-    expect(CONFIG).toContain("frame-ancestors 'none'");
+    // 'self' (not 'none'): the console Studio frames the front page on our own
+    // origin. No other origin may frame us.
+    expect(CONFIG).toContain("frame-ancestors 'self'");
+    expect(CONFIG).not.toMatch(/frame-ancestors[^"]*\*/);
     expect(CONFIG).toContain("object-src 'none'");
     expect(CONFIG).toContain("base-uri 'self'");
   });

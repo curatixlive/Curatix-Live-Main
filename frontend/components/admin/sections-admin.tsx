@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ExternalLink } from 'lucide-react';
 import {
   fetchAdminSections,
+  purgePublicHomepage,
   reorderSections,
   updateSection,
   type AdminSection,
@@ -28,10 +29,7 @@ import { cn } from '@/lib/utils/cn';
 
 const KEY = ['admin', 'homepage-sections'] as const;
 
-/** Tell the public site its cached page is stale. Best effort: the 30s window
- *  still applies if this fails, so a failure is not worth an error toast. */
-const purgePublicPage = () =>
-  fetch('/api/revalidate-homepage', { method: 'POST' }).catch(() => undefined);
+const purgePublicPage = purgePublicHomepage;
 
 export function SectionsAdmin() {
   const client = useQueryClient();

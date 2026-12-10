@@ -2817,7 +2817,7 @@ policies — stays a row.
 
 ## Security headers, and the one that is deliberately missing
 
-`next.config.mjs` sets `frame-ancestors 'none'`, `base-uri 'self'`,
+`next.config.mjs` sets `frame-ancestors 'self'` (the console Studio frames the front page on our own origin; `'none'` blanked its preview), `base-uri 'self'`,
 `object-src 'none'`, `form-action` (Razorpay allowed, since Checkout POSTs back
 on some flows), plus `nosniff`, `Referrer-Policy` and `Permissions-Policy`.
 There was NO CSP anywhere before: `prod.py`'s `X_FRAME_OPTIONS: DENY` covers

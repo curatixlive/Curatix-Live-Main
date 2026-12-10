@@ -173,7 +173,11 @@ export function AccountMenu({
                   onSelect={() => {
                     switchTo({ kind: 'personal' });
                     close();
-                    router.push('/account');
+                    // The customer side of the site is the home page (the
+                    // account screens are one link away in the same menu), so
+                    // switching back to "personal" lands where a customer
+                    // starts — not on the account overview.
+                    router.push('/');
                   }}
                 />
                 {isAdmin ? (

@@ -177,6 +177,40 @@ export type Homepage = {
  *  (`app/api/revalidate-homepage`) instead of waiting out the revalidate window. */
 export const HOMEPAGE_CACHE_TAG = 'homepage';
 
+/**
+ * Tell the PUBLIC site its cached front page is stale.
+ *
+ * The backend invalidates its own homepage cache on every write, but the Next
+ * server keeps a separate copy (`revalidate` + the `homepage` tag) — so before
+ * this ran for every Studio write, only the section toggles purged it. An
+ * advertisement published from the console did not appear on the home screen
+ * until the window lapsed (and on a quiet page, that window only starts at the
+ * next visit). Best effort: a failure here must never fail the save itself.
+ */
+export const HOMEPAGE_PURGED_EVENT = 'ee:homepage-purged';
+
+export const purgePublicHomepage = (): Promise<void> =>
+  typeof window === 'undefined'
+    ? Promise.resolve()
+    : fetch('/api/revalidate-homepage', { method: 'POST' }).then(
+        // The Studio's preview listens for this, so EVERY editor refreshes it
+        // after a save without each one having to be wired by hand.
+        () => void window.dispatchEvent(new Event(HOMEPAGE_PURGED_EVENT)),
+        () => undefined,
+      );
+
+/** `api` for the Studio's writes: every success purges the public front page. */
+const adminWrite = {
+  post: <T>(...args: Parameters<typeof api.post>) =>
+    api.post<T>(...args).then((r) => purgePublicHomepage().then(() => r)),
+  patch: <T>(...args: Parameters<typeof api.patch>) =>
+    api.patch<T>(...args).then((r) => purgePublicHomepage().then(() => r)),
+  put: <T>(...args: Parameters<typeof api.put>) =>
+    api.put<T>(...args).then((r) => purgePublicHomepage().then(() => r)),
+  delete: <T>(...args: Parameters<typeof api.delete>) =>
+    api.delete<T>(...args).then((r) => purgePublicHomepage().then(() => r)),
+};
+
 export function fetchHomepage(city?: string): Promise<Homepage> {
   const query = city ? `?city=${encodeURIComponent(city)}` : '';
   return api.get<Homepage>(`/homepage${query}`, {
@@ -272,7 +306,7 @@ export type UpdateHomepageInput = {
 };
 
 export const updateHomepage = (input: UpdateHomepageInput) =>
-  api.patch<{ version: number }>('/admin/homepage', input);
+  adminWrite.patch<{ version: number }>('/admin/homepage', input);
 
 export type AdminFeatured = {
   id: string;
@@ -298,13 +332,13 @@ export const featureEvent = (input: {
   city?: string;
   starts_at?: string | null;
   ends_at?: string | null;
-}) => api.post<{ id: string }>('/admin/homepage/featured', input);
+}) => adminWrite.post<{ id: string }>('/admin/homepage/featured', input);
 
 export const unfeature = (entryId: string) =>
-  api.delete<void>(`/admin/homepage/featured/${encodeURIComponent(entryId)}`);
+  adminWrite.delete<void>(`/admin/homepage/featured/${encodeURIComponent(entryId)}`);
 
 export const reorderFeatured = (order: { id: string; position: number }[]) =>
-  api.post<{ ok: boolean }>('/admin/homepage/featured/reorder', { order });
+  adminWrite.post<{ ok: boolean }>('/admin/homepage/featured/reorder', { order });
 
 export type AdminCategory = HomepageCategory & {
   position: number;
@@ -321,16 +355,16 @@ export const createCategory = (input: {
   search_term?: string;
   position?: number;
   is_visible?: boolean;
-}) => api.post<AdminCategory>('/admin/categories', input);
+}) => adminWrite.post<AdminCategory>('/admin/categories', input);
 
 export const updateCategory = (
   categoryId: string,
   input: Partial<Omit<AdminCategory, 'id' | 'slug' | 'archived_at'>>,
-) => api.patch<AdminCategory>(`/admin/categories/${encodeURIComponent(categoryId)}`, input);
+) => adminWrite.patch<AdminCategory>(`/admin/categories/${encodeURIComponent(categoryId)}`, input);
 
 /** Archives — a linked landing page keeps resolving. */
 export const archiveCategory = (categoryId: string) =>
-  api.delete<void>(`/admin/categories/${encodeURIComponent(categoryId)}`);
+  adminWrite.delete<void>(`/admin/categories/${encodeURIComponent(categoryId)}`);
 
 export type AdminAnnouncement = {
   id: string;
@@ -352,13 +386,13 @@ export const fetchAdminAnnouncements = () =>
   api.get<{ data: AdminAnnouncement[] }>('/admin/announcements');
 
 export const createAnnouncement = (input: Partial<AdminAnnouncement>) =>
-  api.post<AdminAnnouncement>('/admin/announcements', input);
+  adminWrite.post<AdminAnnouncement>('/admin/announcements', input);
 
 export const updateAnnouncement = (id: string, input: Partial<AdminAnnouncement>) =>
-  api.patch<AdminAnnouncement>(`/admin/announcements/${encodeURIComponent(id)}`, input);
+  adminWrite.patch<AdminAnnouncement>(`/admin/announcements/${encodeURIComponent(id)}`, input);
 
 export const deleteAnnouncement = (id: string) =>
-  api.delete<void>(`/admin/announcements/${encodeURIComponent(id)}`);
+  adminWrite.delete<void>(`/admin/announcements/${encodeURIComponent(id)}`);
 
 /* -------------------------------------------------------------------------- */
 /* Curated discovery lists                                                     */
@@ -401,15 +435,19 @@ export const createFeaturedCity = (input: {
   image_url?: string;
   position?: number;
   is_visible?: boolean;
-}) => api.post<AdminFeaturedCity>('/admin/featured-cities', input);
+}) => adminWrite.post<AdminFeaturedCity>('/admin/featured-cities', input);
 
 export const updateFeaturedCity = (
   cityId: string,
   input: Partial<Omit<AdminFeaturedCity, 'id' | 'created_at'>>,
-) => api.patch<AdminFeaturedCity>(`/admin/featured-cities/${encodeURIComponent(cityId)}`, input);
+) =>
+  adminWrite.patch<AdminFeaturedCity>(
+    `/admin/featured-cities/${encodeURIComponent(cityId)}`,
+    input,
+  );
 
 export const deleteFeaturedCity = (cityId: string) =>
-  api.delete<void>(`/admin/featured-cities/${encodeURIComponent(cityId)}`);
+  adminWrite.delete<void>(`/admin/featured-cities/${encodeURIComponent(cityId)}`);
 
 export const fetchAdminPopularSearches = () =>
   api.get<{ data: AdminPopularSearch[] }>('/admin/popular-searches');
@@ -419,16 +457,19 @@ export const createPopularSearch = (input: {
   query: string;
   position?: number;
   is_visible?: boolean;
-}) => api.post<AdminPopularSearch>('/admin/popular-searches', input);
+}) => adminWrite.post<AdminPopularSearch>('/admin/popular-searches', input);
 
 export const updatePopularSearch = (
   searchId: string,
   input: Partial<Omit<AdminPopularSearch, 'id' | 'created_at'>>,
 ) =>
-  api.patch<AdminPopularSearch>(`/admin/popular-searches/${encodeURIComponent(searchId)}`, input);
+  adminWrite.patch<AdminPopularSearch>(
+    `/admin/popular-searches/${encodeURIComponent(searchId)}`,
+    input,
+  );
 
 export const deletePopularSearch = (searchId: string) =>
-  api.delete<void>(`/admin/popular-searches/${encodeURIComponent(searchId)}`);
+  adminWrite.delete<void>(`/admin/popular-searches/${encodeURIComponent(searchId)}`);
 
 /* -------------------------------------------------------------------------- */
 /* Hero advertisements and past-event highlights (admin)                       */
@@ -477,24 +518,24 @@ export type CampaignInput = Partial<
 export const fetchAdminCampaigns = () => api.get<{ data: AdminCampaign[] }>('/admin/campaigns');
 
 export const createCampaign = (input: CampaignInput & { title: string }) =>
-  api.post<AdminCampaign>('/admin/campaigns', input);
+  adminWrite.post<AdminCampaign>('/admin/campaigns', input);
 
 export const updateCampaign = (id: string, input: CampaignInput) =>
-  api.patch<AdminCampaign>(`/admin/campaigns/${encodeURIComponent(id)}`, input);
+  adminWrite.patch<AdminCampaign>(`/admin/campaigns/${encodeURIComponent(id)}`, input);
 
 /** Publishing IS the approval: it records who and when, and re-checks the row. */
 export const publishCampaign = (id: string) =>
-  api.post<AdminCampaign>(`/admin/campaigns/${encodeURIComponent(id)}/publish`);
+  adminWrite.post<AdminCampaign>(`/admin/campaigns/${encodeURIComponent(id)}/publish`);
 
 export const unpublishCampaign = (id: string) =>
-  api.delete<AdminCampaign>(`/admin/campaigns/${encodeURIComponent(id)}/publish`);
+  adminWrite.delete<AdminCampaign>(`/admin/campaigns/${encodeURIComponent(id)}/publish`);
 
 /** Archives; the row is kept for the audit trail and never served. */
 export const archiveCampaign = (id: string) =>
-  api.delete<void>(`/admin/campaigns/${encodeURIComponent(id)}`);
+  adminWrite.delete<void>(`/admin/campaigns/${encodeURIComponent(id)}`);
 
 export const reorderCampaigns = (order: { id: string; position: number }[]) =>
-  api.post<{ ok: boolean }>('/admin/campaigns/reorder', { order });
+  adminWrite.post<{ ok: boolean }>('/admin/campaigns/reorder', { order });
 
 /** Image only. Validated for size, type, magic bytes and shape before storage. */
 export function uploadCampaignImage(file: File): Promise<{ url: string }> {
@@ -529,13 +570,13 @@ export const fetchHighlightCandidates = () =>
   api.get<{ data: HighlightCandidate[] }>('/admin/highlights/candidates');
 
 export const addHighlight = (mediaId: string, position = 0) =>
-  api.post<{ id: string }>('/admin/highlights', { media_id: mediaId, position });
+  adminWrite.post<{ id: string }>('/admin/highlights', { media_id: mediaId, position });
 
 export const removeHighlight = (id: string) =>
-  api.delete<void>(`/admin/highlights/${encodeURIComponent(id)}`);
+  adminWrite.delete<void>(`/admin/highlights/${encodeURIComponent(id)}`);
 
 export const reorderHighlights = (order: { id: string; position: number }[]) =>
-  api.post<{ ok: boolean }>('/admin/highlights/reorder', { order });
+  adminWrite.post<{ ok: boolean }>('/admin/highlights/reorder', { order });
 
 /* -------------------------------------------------------------------------- */
 /* Homepage sections (admin)                                                   */
@@ -569,7 +610,7 @@ export const fetchAdminSections = () =>
 export const updateSection = (
   key: string,
   input: { visible?: boolean; settings?: Record<string, boolean | number> },
-) => api.patch<AdminSection>(`/admin/homepage/sections/${encodeURIComponent(key)}`, input);
+) => adminWrite.patch<AdminSection>(`/admin/homepage/sections/${encodeURIComponent(key)}`, input);
 
 export const reorderSections = (order: string[]) =>
-  api.put<{ data: AdminSection[] }>('/admin/homepage/sections/order', { order });
+  adminWrite.put<{ data: AdminSection[] }>('/admin/homepage/sections/order', { order });

@@ -169,7 +169,12 @@ const nextConfig = {
             key: 'Content-Security-Policy',
             value: [
               // The clickjacking fix, and the reason this block exists.
-              "frame-ancestors 'none'",
+              //
+              // `'self'`, not `'none'`: the console Studio previews the real
+              // front page in an iframe on THIS origin, and `'none'` blocks
+              // that too — the preview pane was a blank box. `'self'` still
+              // refuses every other site from framing us, which is the attack.
+              "frame-ancestors 'self'",
               // A stored `<base href>` silently re-points every relative URL
               // on the page, including the ones the funnel posts to.
               "base-uri 'self'",
