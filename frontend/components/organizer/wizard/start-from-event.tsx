@@ -78,30 +78,11 @@ export function StartFromEvent({ className }: { className?: string }) {
    */
   if (!open) {
     return (
-      <div
-        className={cn(
-          // Stacked on a phone — the sentence across the full width, the button
-          // under it — and one row from `sm`. Side by side at 375px squeezed the
-          // sentence into a one-word-per-line column beside the button.
-          'bg-subtle flex flex-col gap-3 rounded-lg border border-dashed border-border px-4 py-3 sm:flex-row sm:items-center',
-          className,
-        )}
-      >
-        <p className="flex min-w-0 items-start gap-2 text-body-sm text-muted-foreground sm:flex-1 sm:items-center">
-          <CopyPlus className="mt-0.5 size-4 shrink-0 sm:mt-0" aria-hidden />
-          <span>Running this again? Clone an event instead of retyping it.</span>
-        </p>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <CloneLatest />
-          <Button
-            variant="outline"
-            size="sm"
-            className="w-full sm:w-auto"
-            onClick={() => setOpen(true)}
-          >
-            Choose another event
-          </Button>
-        </div>
+      <div className={cn('flex flex-wrap items-center gap-2', className)}>
+        <CloneLatest />
+        <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+          Choose event
+        </Button>
       </div>
     );
   }
@@ -125,14 +106,13 @@ function CloneLatest() {
   if (!latest) return null;
   return (
     <Button
+      variant="outline"
       size="sm"
-      className="w-full sm:w-auto"
       disabled={cloning}
       onClick={() => void clone(latest.id)}
-      title={CLONE_HINT}
+      title={`${CLONE_HINT} Copies: ${latest.title}`}
     >
-      <CopyPlus className="size-4" aria-hidden />
-      <span className="max-w-[16rem] truncate">Clone event: {latest.title}</span>
+      Clone event
     </Button>
   );
 }
