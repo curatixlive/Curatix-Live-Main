@@ -54,26 +54,27 @@ describe('Schedule date generation & helpers', () => {
     expect(restored.selectedDates).toEqual(['2026-12-16', '2026-12-18', '2026-12-20']);
   });
 
-  it('validates session form fields and rejects end <= start or duplicates', () => {
-    expect(
-      validateSessionInputs({ label: '', startTime: '', endTime: '' }),
-    ).toEqual({
+  it('validates session form fields and rejects an end equal to the start, and duplicates', () => {
+    expect(validateSessionInputs({ label: '', startTime: '', endTime: '' })).toEqual({
       label: 'Session name is required.',
       startTime: 'Start time is required.',
       endTime: 'End time is required.',
     });
 
+    // An end before the start is the NEXT morning (10:30 PM -> 12:30 AM), so it is valid.
     expect(
-      validateSessionInputs({ label: 'Workshop', startTime: '14:00', endTime: '12:00' }),
+      validateSessionInputs({ label: 'Party', startTime: '22:30', endTime: '00:30' }),
+    ).toBeNull();
+    expect(
+      validateSessionInputs({ label: 'Workshop', startTime: '14:00', endTime: '14:00' }),
     ).toEqual({
-      endTime: 'End time must be later than start time.',
+      endTime: 'End time cannot be the same as the start time.',
     });
 
     expect(
-      validateSessionInputs(
-        { label: 'Workshop', startTime: '10:00', endTime: '12:00' },
-        [{ id: '1', label: 'workshop', startTime: '10:00' }],
-      ),
+      validateSessionInputs({ label: 'Workshop', startTime: '10:00', endTime: '12:00' }, [
+        { id: '1', label: 'workshop', startTime: '10:00' },
+      ]),
     ).toEqual({
       duplicate: 'A session with this name and start time already exists on that date.',
     });

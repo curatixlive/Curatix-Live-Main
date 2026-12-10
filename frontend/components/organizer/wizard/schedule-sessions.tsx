@@ -972,7 +972,7 @@ function ScenarioASingleForm({
   // Sync automatically after a short debounce once all three fields are valid.
   React.useEffect(() => {
     const trimmed = label.trim();
-    if (!trimmed || !startTime || !endTime || endTime <= startTime) return;
+    if (!trimmed || !startTime || !endTime || endTime === startTime) return;
     const handle = window.setTimeout(() => {
       commit(label, startTime, endTime);
     }, 250);
@@ -983,7 +983,7 @@ function ScenarioASingleForm({
   const startErr = fieldErrors?.startTime;
   const endErr = fieldErrors?.endTime;
   const anyMissingError =
-    validationError && (!label.trim() || !startTime || !endTime || endTime <= startTime);
+    validationError && (!label.trim() || !startTime || !endTime || endTime === startTime);
 
   return (
     <div
@@ -1054,7 +1054,7 @@ function ScenarioASingleForm({
               type="time"
               value={endTime}
               aria-invalid={Boolean(
-                endErr || (validationError && (!endTime || (startTime && endTime <= startTime))),
+                endErr || (validationError && (!endTime || (startTime && endTime === startTime))),
               )}
               onChange={(e) => {
                 setEndTime(e.target.value);

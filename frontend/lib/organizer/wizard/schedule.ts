@@ -70,11 +70,7 @@ export function isIsoDateString(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [y, m, d] = value.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
-  return (
-    dt.getUTCFullYear() === y &&
-    dt.getUTCMonth() === m - 1 &&
-    dt.getUTCDate() === d
-  );
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
 export function sortUniqueDates(dates: readonly string[]): string[] {
@@ -253,9 +249,10 @@ export function groupSessionsByDate(
  * (latest active session) from normalized sessions so event-level fields
  * stay synchronised with the session schedule.
  */
-export function computeWindowFromSessions(
-  sessions: readonly NormalizedSession[],
-): { startsAt: string; endsAt: string } {
+export function computeWindowFromSessions(sessions: readonly NormalizedSession[]): {
+  startsAt: string;
+  endsAt: string;
+} {
   const active = sessions.filter((s) => s.isActive && s.startsAtLocal);
   if (active.length === 0) return { startsAt: '', endsAt: '' };
 
@@ -336,8 +333,10 @@ export function validateSessionInputs(
   if (!cleanLabel) errors.label = 'Session name is required.';
   if (!input.startTime) errors.startTime = 'Start time is required.';
   if (!input.endTime) errors.endTime = 'End time is required.';
-  if (input.startTime && input.endTime && input.endTime <= input.startTime) {
-    errors.endTime = 'End time must be later than start time.';
+  // An end BEFORE the start is the next morning (a 10:30 PM show that ends at
+  // 12:30 AM) — see `endDateTimeFor`. Only an identical time is refused.
+  if (input.startTime && input.endTime && input.endTime === input.startTime) {
+    errors.endTime = 'End time cannot be the same as the start time.';
   }
   if (cleanLabel && input.startTime) {
     const dup = existingOnDate.some(

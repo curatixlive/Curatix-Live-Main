@@ -23,6 +23,7 @@ import {
   RadioGroupItem,
 } from '@/components/ui';
 import {
+  endDateTimeFor,
   joinDateTime,
   tempId,
   type Draft,
@@ -200,7 +201,7 @@ export function SchedulePanel({
       currentPending: PendingSlot[] = draft.pendingSlots,
     ): Promise<PendingSlot[] | null> => {
       const startsAt = joinDateTime(day, input.startTime);
-      const endsAt = joinDateTime(day, input.endTime);
+      const endsAt = endDateTimeFor(day, input.startTime, input.endTime);
       if (!eventId) {
         const created: PendingSlot = {
           tempId: tempId(),
@@ -390,7 +391,7 @@ export function SchedulePanel({
               if (s.source === 'server') {
                 await updateSlot(eventId, s.id, {
                   starts_at: new Date(joinDateTime(day, s.startTime)).toISOString(),
-                  ends_at: new Date(joinDateTime(day, s.endTime)).toISOString(),
+                  ends_at: new Date(endDateTimeFor(day, s.startTime, s.endTime)).toISOString(),
                   event_date: day,
                 });
               }
@@ -402,7 +403,7 @@ export function SchedulePanel({
             return {
               ...p,
               startsAt: joinDateTime(day, p.startsAt.slice(11, 16)),
-              endsAt: joinDateTime(day, p.endsAt.slice(11, 16)),
+              endsAt: endDateTimeFor(day, p.startsAt.slice(11, 16), p.endsAt.slice(11, 16)),
               eventDate: day,
             };
           });
@@ -484,7 +485,7 @@ export function SchedulePanel({
       setBusy(true);
       try {
         const startsAtLocal = joinDateTime(dateKey, input.startTime);
-        const endsAtLocal = joinDateTime(dateKey, input.endTime);
+        const endsAtLocal = endDateTimeFor(dateKey, input.startTime, input.endTime);
 
         if (!existing) {
           const nextPending = await createOneSession(dateKey, input, '');
@@ -577,7 +578,7 @@ export function SchedulePanel({
             const created: PendingSlot = {
               tempId: tempId(),
               startsAt: joinDateTime(day, input.startTime),
-              endsAt: joinDateTime(day, input.endTime),
+              endsAt: endDateTimeFor(day, input.startTime, input.endTime),
               label: input.label.trim(),
               eventDate: day,
               templateId: tpl,
@@ -586,7 +587,7 @@ export function SchedulePanel({
           } else {
             await addSlot(eventId, {
               starts_at: new Date(joinDateTime(day, input.startTime)).toISOString(),
-              ends_at: new Date(joinDateTime(day, input.endTime)).toISOString(),
+              ends_at: new Date(endDateTimeFor(day, input.startTime, input.endTime)).toISOString(),
               label: input.label.trim(),
               event_date: day,
               template_id: tpl,
@@ -673,7 +674,7 @@ export function SchedulePanel({
     setBusy(true);
     try {
       const startsAtLocal = joinDateTime(session.eventDate, input.startTime);
-      const endsAtLocal = joinDateTime(session.eventDate, input.endTime);
+      const endsAtLocal = endDateTimeFor(session.eventDate, input.startTime, input.endTime);
 
       if (session.source === 'pending') {
         const nextPending = draft.pendingSlots.map((p) =>
@@ -768,7 +769,7 @@ export function SchedulePanel({
             workingPending.push({
               tempId: tempId(),
               startsAt: joinDateTime(day, src.startTime),
-              endsAt: joinDateTime(day, src.endTime),
+              endsAt: endDateTimeFor(day, src.startTime, src.endTime),
               label: src.label,
               eventDate: day,
               templateId: tpl,
@@ -776,7 +777,7 @@ export function SchedulePanel({
           } else {
             await addSlot(eventId, {
               starts_at: new Date(joinDateTime(day, src.startTime)).toISOString(),
-              ends_at: new Date(joinDateTime(day, src.endTime)).toISOString(),
+              ends_at: new Date(endDateTimeFor(day, src.startTime, src.endTime)).toISOString(),
               label: src.label,
               event_date: day,
               template_id: tpl,
