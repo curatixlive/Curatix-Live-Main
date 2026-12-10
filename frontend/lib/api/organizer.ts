@@ -93,6 +93,8 @@ export type EventRow = {
   sold: number;
   revenue_minor: number;
   checkins: number;
+  /** Count of buyers waiting for tickets (`EventRowSerializer.waitlist`). */
+  waitlist?: number;
   from_price_minor: number | null;
   tickets_available: number | null;
   /** Needed by the optimistic-lock edit endpoint — send back what you read. */

@@ -26,6 +26,7 @@ import {
   fetchOrganizerRefunds,
   fetchOrganizerReviews,
   fetchOrganizerTimeseries,
+  fetchOwnerEventTiers,
   fetchSettlements,
   type AttendeeFilters,
   type BookingFilters,
@@ -33,6 +34,9 @@ import {
   type EventRowFilters,
   type SeriesMetric,
 } from '@/lib/api/organizer';
+import { fetchCoHostedEvents } from '@/lib/api/event-access-admin';
+import { fetchOrganizerRefundRequests } from '@/lib/api/refund-requests';
+import { fetchCampaignOverview } from '@/lib/api/campaigns';
 import { cursorFromNextLink } from '@/lib/api/events';
 
 /**
@@ -345,13 +349,50 @@ export function useEventAttendees(eventId: string | null, filters: AttendeeFilte
   });
 }
 
-export function useSettlements() {
+export function useSettlements(enabled = true) {
   return useInfiniteQuery({
     queryKey: KEY.settlements,
     queryFn: ({ pageParam }) => fetchSettlements({ cursor: pageParam ?? undefined }),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => cursorFromNextLink(last.meta.next),
+    enabled,
     staleTime: 0,
+  });
+}
+
+export function useOwnerEventTiers(eventId: string | null) {
+  return useQuery({
+    queryKey: ['organizer', 'owner-tiers', eventId ?? ''] as const,
+    queryFn: () => fetchOwnerEventTiers(eventId as string),
+    enabled: Boolean(eventId),
+    staleTime: 30_000,
+  });
+}
+
+export function useCoHostedEvents(enabled = true) {
+  return useQuery({
+    queryKey: ['organizer', 'cohosted-events'] as const,
+    queryFn: fetchCoHostedEvents,
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useOrganizerRefundRequests(status: string = 'pending', enabled = true) {
+  return useQuery({
+    queryKey: ['organizer', 'dashboard-refund-requests', status] as const,
+    queryFn: () => fetchOrganizerRefundRequests(status ? { status } : {}),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useCampaignOverview(enabled = true) {
+  return useQuery({
+    queryKey: ['organizer', 'campaigns', 'overview'] as const,
+    queryFn: fetchCampaignOverview,
+    enabled,
+    staleTime: 60_000,
   });
 }
 
