@@ -238,9 +238,7 @@ class UpdateTicketTypeRequestSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=100, required=False)
     ticket_kind = serializers.ChoiceField(choices=TICKET_KIND_CHOICES, required=False)
     description = serializers.CharField(max_length=280, required=False, allow_blank=True)
-    extended_description = serializers.CharField(
-        max_length=2000, required=False, allow_blank=True
-    )
+    extended_description = serializers.CharField(max_length=2000, required=False, allow_blank=True)
     #: Replaced wholesale; an empty list CLEARS them.
     perks = PerkListField(required=False)
     position = serializers.IntegerField(required=False, min_value=0)
@@ -252,12 +250,8 @@ class UpdateTicketTypeRequestSerializer(serializers.Serializer):
     min_per_order = serializers.IntegerField(min_value=1, required=False)
     max_per_order = serializers.IntegerField(min_value=1, required=False)
     access_scope = serializers.ChoiceField(choices=ACCESS_SCOPE_CHOICES, required=False)
-    selected_dates = serializers.ListField(
-        child=serializers.DateField(), required=False
-    )
-    selected_slot_ids = serializers.ListField(
-        child=serializers.UUIDField(), required=False
-    )
+    selected_dates = serializers.ListField(child=serializers.DateField(), required=False)
+    selected_slot_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
     group_options = GroupOptionWriteSerializer(many=True, required=False)
     buyer_info_config = BuyerInfoConfigSerializer(required=False)
     # The whole schedule, replaced wholesale; an empty list CLEARS it.

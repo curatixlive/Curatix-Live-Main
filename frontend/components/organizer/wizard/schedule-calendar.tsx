@@ -349,7 +349,7 @@ export function ScheduleDateSelector({
         </Popover>
 
         {error ? (
-          <p className="text-caption font-medium text-destructive" role="alert">
+          <p className="text-caption font-medium text-foreground" role="alert">
             {error}
           </p>
         ) : null}
@@ -382,7 +382,7 @@ export function ScheduleDateSelector({
                         {formatLongDate(day)}
                       </span>
                       {count > 0 ? (
-                        <Badge variant="outline" className="text-[11px]">
+                        <Badge variant="outline" className="text-caption">
                           {count} {count === 1 ? 'session' : 'sessions'}
                         </Badge>
                       ) : null}

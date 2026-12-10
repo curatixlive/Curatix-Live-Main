@@ -139,7 +139,7 @@ export function DetailsStep({ draft, update, issues }: Props) {
             describedBy={errorFor(issues, 'language') ? 'event-language-error' : undefined}
           />
           {errorFor(issues, 'language') ? (
-            <p id="event-language-error" className="text-caption font-medium text-destructive" role="alert">
+            <p id="event-language-error" className="text-caption font-medium text-foreground" role="alert">
               {errorFor(issues, 'language')}
             </p>
           ) : null}

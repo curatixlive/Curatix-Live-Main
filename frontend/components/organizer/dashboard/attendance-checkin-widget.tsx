@@ -104,7 +104,7 @@ export function AttendanceCheckinWidget({
           </div>
         ) : (
           <>
-            <dl className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-3 xs:grid-cols-2">
               <DashboardMetricTile
                 icon={<QrCode className="size-3.5" aria-hidden />}
                 label="Tickets sold"

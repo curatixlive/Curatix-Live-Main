@@ -121,7 +121,7 @@ export function EventOperationsWidget({
         ) : (
           <>
             {/* Quick Operational Counters */}
-            <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 xs:grid-cols-3">
               <Link
                 href="/dashboard/refunds"
                 className="flex h-full min-w-0 flex-col justify-between rounded-lg border border-border bg-sunken/40 p-3 transition-colors hover:bg-muted"

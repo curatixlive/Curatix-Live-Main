@@ -94,7 +94,7 @@ describe('the seven required pre-flight checks', () => {
     city: 'Mumbai',
     startsAt: future(),
     posterUrl: 'https://cdn.example.test/p.jpg',
-    tiers: [{ ...emptyDraft('org-1').tiers[0], name: 'GA', price: 49900, qty: 100 }] as never,
+    tiers: [{ ...emptyDraft('org-1').tiers[0], name: 'GA', price: '499', quantity: '100' }] as never,
   });
 
   it('counts none verified on an empty draft', () => {
@@ -104,14 +104,14 @@ describe('the seven required pre-flight checks', () => {
 
   it('counts all seven on a complete draft', () => {
     const draft = complete();
-    draft.tiers = [{ id: 't', name: 'GA', price: 499, qty: 100 }] as never;
+    draft.tiers = [{ id: 't', name: 'GA', price: '499', quantity: '100' }] as never;
     render(<ReviewStep {...props} draft={draft} />);
     expect(screen.getByText('7/7 verified')).toBeTruthy();
   });
 
   it('does not count a start date that has already passed', () => {
     const draft = { ...complete(), startsAt: '2020-01-01T19:00' };
-    draft.tiers = [{ id: 't', name: 'GA', price: 499, qty: 100 }] as never;
+    draft.tiers = [{ id: 't', name: 'GA', price: '499', quantity: '100' }] as never;
     render(<ReviewStep {...props} draft={draft} />);
     expect(screen.getByText('6/7 verified')).toBeTruthy();
   });

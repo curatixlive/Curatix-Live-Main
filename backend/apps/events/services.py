@@ -2057,9 +2057,7 @@ class EventContentService:
                 "Run a longer season as separate events."
             )
 
-        resolved_day = event_date or (
-            starts_at.date() if isinstance(starts_at, datetime) else None
-        )
+        resolved_day = event_date or (starts_at.date() if isinstance(starts_at, datetime) else None)
         clean_template = (template_id or "").strip()[:64]
 
         with UnitOfWork():
@@ -2124,7 +2122,11 @@ class EventContentService:
                 )
                 applied["event_date_id"] = event_date_row.id
                 slot.event_date = event_date_row
-            elif "starts_at" in applied and isinstance(merged_start, datetime) and slot.event_date_id is None:
+            elif (
+                "starts_at" in applied
+                and isinstance(merged_start, datetime)
+                and slot.event_date_id is None
+            ):
                 event_date_row = self._dates.get_or_create_for_date(
                     event_id=event.id, event_date=merged_start.date()
                 )

@@ -1000,9 +1000,8 @@ class EventSlotSerializer(serializers.ModelSerializer):
     event_date = serializers.SerializerMethodField()
 
     def get_event_date(self, obj: EventSlot) -> str | None:
-        if obj.event_date_id and getattr(obj, "event_date", None) is not None:
-            return obj.event_date.event_date.isoformat()
-        return None
+        event_date = getattr(obj, "event_date", None) if obj.event_date_id else None
+        return event_date.event_date.isoformat() if event_date is not None else None
 
     class Meta:
         model = EventSlot

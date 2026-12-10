@@ -42,7 +42,7 @@ import {
 } from './model';
 
 const NOW = new Date('2026-07-28T00:00:00Z');
-const FUTURE = '2026-12-01T19:00';
+const FUTURE = '2099-12-01T19:00'; // far enough that the real clock (canCreate) never overtakes it
 const PAST = '2026-01-01T19:00';
 
 /**

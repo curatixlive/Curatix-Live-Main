@@ -479,7 +479,7 @@ export function ScheduleSessionsSection({
             </div>
 
             {error ? (
-              <p className="text-caption font-medium text-destructive" role="alert">
+              <p className="text-caption font-medium text-foreground" role="alert">
                 {error}
               </p>
             ) : null}
@@ -1064,7 +1064,7 @@ function ScenarioASingleForm({
         </div>
 
         {anyMissingError ? (
-          <p className="text-caption font-medium text-destructive" role="alert">
+          <p className="text-caption font-medium text-foreground" role="alert">
             {validationError}
           </p>
         ) : null}

@@ -260,7 +260,10 @@ class RowLockReservationStrategy(ReservationStrategy):
             opt = options[target_idx]
             opt_reserved = int(opt.get("reserved", 0))
             people = int(opt.get("people") or 1)
-            bookings_released = min(quantity, opt_reserved) if group_option_id else min(quantity // people or quantity, opt_reserved)
+            bookings_released = min(
+                quantity if group_option_id else (quantity // people or quantity),
+                opt_reserved,
+            )
             attendees_released = min(bookings_released * people, tt.reserved)
             opt["reserved"] = max(0, opt_reserved - bookings_released)
             options[target_idx] = opt
@@ -312,7 +315,10 @@ class RowLockReservationStrategy(ReservationStrategy):
             opt = options[target_idx]
             opt_reserved = int(opt.get("reserved", 0))
             people = int(opt.get("people") or 1)
-            bookings_moved = min(quantity, opt_reserved) if group_option_id else min(quantity // people or quantity, opt_reserved)
+            bookings_moved = min(
+                quantity if group_option_id else (quantity // people or quantity),
+                opt_reserved,
+            )
             attendees_moved = min(bookings_moved * people, tt.reserved)
             opt["reserved"] = max(0, opt_reserved - bookings_moved)
             opt["sold"] = int(opt.get("sold", 0)) + bookings_moved

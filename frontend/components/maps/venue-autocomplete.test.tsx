@@ -15,11 +15,17 @@ vi.mock('@/lib/api/maps', () => ({
 
 import { VenueAutocomplete } from './venue-autocomplete';
 
-function renderBox(onChange = vi.fn(), props: { value?: string; placeId?: string } = {}) {
+function renderBox(onChange = vi.fn(), props: { value?: string; placeId?: string; city?: string } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <VenueAutocomplete value={props.value ?? ''} placeId={props.placeId} onChange={onChange} />
+      <VenueAutocomplete
+        value={props.value ?? ''}
+        placeId={props.placeId}
+        // The field is disabled until a city is chosen, so tests default to one.
+        city={props.city ?? 'Mumbai'}
+        onChange={onChange}
+      />
     </QueryClientProvider>,
   );
   return onChange;
@@ -131,5 +137,10 @@ describe('VenueAutocomplete', () => {
     expect(screen.queryByRole('option')).toBeNull();
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     expect(screen.getByRole('option', { name: /Prithvi Theatre/ })).toBeTruthy();
+  });
+
+  it('stays disabled until a city is chosen', () => {
+    renderBox(vi.fn(), { city: '' });
+    expect((screen.getByRole('combobox') as HTMLInputElement).disabled).toBe(true);
   });
 });

@@ -135,7 +135,8 @@ class TicketType(models.Model):
     #: the one thing a price sort cannot express. Ties fall back to price, so
     #: an organiser who never touches this sees exactly the old behaviour.
     position = models.PositiveIntegerField(default=0)
-    #: Ticket category selected on creation ("early_bird", "general", "vip", "group_pass", "free_entry", "custom").
+    #: Ticket category selected on creation ("early_bird", "general", "vip",
+    #: "group_pass", "free_entry", "custom").
     ticket_kind = models.CharField(max_length=24, blank=True, default="general")
     #: Longer optional description stored under Additional ticket settings.
     extended_description = models.TextField(blank=True, default="")
@@ -153,9 +154,11 @@ class TicketType(models.Model):
     max_per_order = models.PositiveIntegerField(default=10)
     #: Ticket access entitlement ("all_dates", "selected_dates", "selected_sessions").
     access_scope = models.CharField(max_length=24, blank=True, default="all_dates")
-    #: Selected YYYY-MM-DD dates when `access_scope == "selected_dates"` (also preserves prior choices).
+    #: Selected YYYY-MM-DD dates when `access_scope == "selected_dates"`
+    #: (also preserves prior choices).
     selected_dates = models.JSONField(default=list, blank=True)
-    #: Selected EventSlot UUIDs when `access_scope == "selected_sessions"` (also preserves prior choices).
+    #: Selected EventSlot UUIDs when `access_scope == "selected_sessions"`
+    #: (also preserves prior choices).
     selected_slot_ids = models.JSONField(default=list, blank=True)
     #: Group Pass options: list of {id, people, price_minor, quantity, sold, reserved}.
     group_options = models.JSONField(default=list, blank=True)

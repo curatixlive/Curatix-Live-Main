@@ -967,7 +967,7 @@ function CoverUploader({
       </div>
 
       {problem || missingPosterError ? (
-        <p role="alert" className="text-caption font-medium text-destructive">
+        <p role="alert" className="text-caption font-medium text-foreground">
           {problem ?? missingPosterError}
         </p>
       ) : null}

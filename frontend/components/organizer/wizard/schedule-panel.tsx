@@ -748,7 +748,7 @@ export function SchedulePanel({
       const otherDates = draft.schedule.selectedDates.filter((d) => d !== sourceDate);
       const toRemove = otherDates.flatMap((d) => sessionsByDate[d] ?? []);
       const pendingRm = new Set(toRemove.filter((s) => s.source === 'pending').map((s) => s.id));
-      let workingPending = draft.pendingSlots.filter((p) => !pendingRm.has(p.tempId));
+      const workingPending = draft.pendingSlots.filter((p) => !pendingRm.has(p.tempId));
       if (eventId) {
         for (const s of toRemove) {
           if (s.source === 'server') {
@@ -809,7 +809,7 @@ export function SchedulePanel({
       {actionError ? (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-body-sm text-destructive"
+          className="flex items-start gap-2.5 rounded-xl border border-border bg-muted p-3 text-body-sm text-foreground"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span className="min-w-0 flex-1">{actionError}</span>

@@ -731,8 +731,7 @@ class BookingService:
                         tally[key] = tally.get(key, 0) + 1
                     self._seating.record_genders(booking_id=booking_id, seat_genders=effective)
                     requested = [
-                        (tier_id, qty, gender, "", [])
-                        for (tier_id, gender), qty in tally.items()
+                        (tier_id, qty, gender, "", []) for (tier_id, gender), qty in tally.items()
                     ]
                 for tier_id, quantity, gender, group_option_id, attendee_details in requested:
                     outcome = self._ticketing.reserve(
@@ -1856,7 +1855,8 @@ class BookingService:
                 if pool:
                     match = next((i for i, s in enumerate(pool) if s.held_gender == item.gender), 0)
                     seat = pool.pop(match)
-                detail = details[seat_idx] if seat_idx < len(details) and isinstance(details[seat_idx], dict) else {}
+                raw_detail = details[seat_idx] if seat_idx < len(details) else {}
+                detail = raw_detail if isinstance(raw_detail, dict) else {}
                 ticket_id = uuid.uuid4()
                 token = sign_ticket(
                     ticket_id=ticket_id, event_id=booking.event_id, secret=self._qr_secret

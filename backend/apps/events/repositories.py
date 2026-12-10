@@ -1669,9 +1669,7 @@ class EventDateRepository(BaseRepository[EventDate]):
         for idx, day in enumerate(dates):
             row = existing.get(day)
             if row is None:
-                row = EventDate.objects.create(
-                    event_id=event_id, event_date=day, position=idx
-                )
+                row = EventDate.objects.create(event_id=event_id, event_date=day, position=idx)
             elif row.position != idx:
                 row.position = idx
                 row.save(update_fields=["position", "updated_at"])

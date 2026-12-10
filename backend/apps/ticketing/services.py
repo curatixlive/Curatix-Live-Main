@@ -175,11 +175,11 @@ def _validate_ticket_creation_rules(
         from apps.events.repositories import EventDateRepository, EventSlotRepository
 
         configured_dates = {
-            row.event_date.isoformat()
-            for row in EventDateRepository().list_for_event(event_id)
+            row.event_date.isoformat() for row in EventDateRepository().list_for_event(event_id)
         }
         if not configured_dates:
-            # Fallback to event slots or schedule_config when EventDate rows weren't materialized yet
+            # Fallback to event slots or schedule_config when EventDate rows
+            # weren't materialized yet
             slots = EventSlotRepository().list_for_event(event_id, active_only=False)
             for s in slots:
                 configured_dates.add(s.starts_at.date().isoformat())

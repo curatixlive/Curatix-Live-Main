@@ -19,7 +19,7 @@ import { ErrorState, Panel } from '@/components/organizer/primitives';
  *
  * Uses the unified `Panel` card header + 4 equal-height `StatCard`s so this top
  * band matches every downstream widget cleanly on desktop, tablet, and mobile
- * (1-col below 390px to avoid label truncation, 2-col on >=390px, 4-col on lg+).
+ * (1-col below 380px to avoid label truncation, 2-col on >=380px, 4-col on lg+).
  */
 export function BusinessOverviewWidget({
   overview,
@@ -122,14 +122,14 @@ export function BusinessOverviewWidget({
         {error ? (
           <ErrorState message="Could not load business overview." onRetry={onRetry} />
         ) : loading ? (
-          <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 xs:grid-cols-2 lg:grid-cols-4">
             <StatCardSkeleton />
             <StatCardSkeleton />
             <StatCardSkeleton />
             <StatCardSkeleton />
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 xs:grid-cols-2 lg:grid-cols-4">
             <StatCard
               emphasis="badge"
               label="Gross Revenue"

@@ -1053,7 +1053,7 @@ function TicketTierConfigBody({
       {problems.length > 0 ? (
         <ul
           role="alert"
-          className="flex flex-col gap-1 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-caption font-medium text-destructive"
+          className="flex flex-col gap-1 rounded-xl border border-border bg-muted p-3 text-caption font-medium text-foreground"
         >
           {problems.map((message) => (
             <li key={message}>{message}</li>
