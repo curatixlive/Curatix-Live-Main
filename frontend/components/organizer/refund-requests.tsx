@@ -115,6 +115,11 @@ export function RefundRequestQueue({ scope = 'organizer' }: { scope?: Scope }) {
     // thing that sends somebody back to an empty queue.
     void client.invalidateQueries({ queryKey: [scope, 'refund-requests'] });
     void client.invalidateQueries({ queryKey: [scope, 'attention'] });
+    // An approval issues a refund immediately, so the completed-refunds table
+    // below and the settlement totals are stale the moment it lands. Without
+    // this the card vanishes and the money it moved appears nowhere.
+    void client.invalidateQueries({ queryKey: [scope, 'refunds'] });
+    void client.invalidateQueries({ queryKey: [scope, 'settlements'] });
   }, [client, scope]);
 
   return (
