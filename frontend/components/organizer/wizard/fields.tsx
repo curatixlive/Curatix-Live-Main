@@ -42,6 +42,22 @@ import { timeFieldPointerHandlers } from '@/lib/utils/open-picker';
  * act and cannot drift apart.
  */
 
+/** Tab on an EMPTY field with a suggestion types the suggestion in. Anything
+ *  else — a non-empty field, Shift+Tab, no suggestion — keeps Tab's normal job
+ *  of moving focus, so keyboard navigation is never hijacked. */
+function acceptSuggestion(
+  value: string,
+  suggestion: string | undefined,
+  onChange: (value: string) => void,
+  max?: number,
+) {
+  return (event: React.KeyboardEvent) => {
+    if (event.key !== 'Tab' || event.shiftKey || value || !suggestion) return;
+    event.preventDefault();
+    onChange(max ? suggestion.slice(0, max) : suggestion);
+  };
+}
+
 export function TextField({
   id,
   label,
@@ -55,9 +71,12 @@ export function TextField({
   action,
   autoFocus,
   hideLabel,
+  suggestion,
 }: {
   id: string;
   label: string;
+  /** Ghost text from the last event: shown while empty, Tab fills it in. */
+  suggestion?: string;
   /** See `Label`: hide the visible label when the heading above repeats it. */
   hideLabel?: boolean;
   value: string;
@@ -98,7 +117,8 @@ export function TextField({
       <Input
         id={id}
         value={value}
-        placeholder={placeholder}
+        placeholder={!value && suggestion ? suggestion : placeholder}
+        onKeyDown={acceptSuggestion(value, suggestion, onChange, max)}
         autoFocus={autoFocus}
         maxLength={max}
         aria-invalid={Boolean(error)}
@@ -123,9 +143,12 @@ export function TextArea({
   action,
   hideLabel,
   rows = 6,
+  suggestion,
 }: {
   id: string;
   label: string;
+  /** Ghost text from the last event: shown while empty, Tab fills it in. */
+  suggestion?: string;
   /** See `Label`: hide the visible label when the heading above repeats it. */
   hideLabel?: boolean;
   value: string;
@@ -168,7 +191,8 @@ export function TextArea({
         id={id}
         rows={rows}
         value={value}
-        placeholder={placeholder}
+        placeholder={!value && suggestion ? suggestion : placeholder}
+        onKeyDown={acceptSuggestion(value, suggestion, onChange)}
         // `error` ONLY. An over-length description is not invalid — the server
         // takes it — so it must never mark the field, or a screen reader is
         // told a perfectly savable field is in error.

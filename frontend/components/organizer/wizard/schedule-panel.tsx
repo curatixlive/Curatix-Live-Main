@@ -22,7 +22,13 @@ import {
   RadioGroup,
   RadioGroupItem,
 } from '@/components/ui';
-import { joinDateTime, tempId, type Draft, type Issue, type PendingSlot } from '@/lib/organizer/wizard/model';
+import {
+  joinDateTime,
+  tempId,
+  type Draft,
+  type Issue,
+  type PendingSlot,
+} from '@/lib/organizer/wizard/model';
 import {
   computeWindowFromSessions,
   formatLongDate,
@@ -97,7 +103,7 @@ export function SchedulePanel({
   });
 
   const serverSlots: readonly EventSlot[] = React.useMemo(
-    () => (eventId ? slotsQuery.data ?? [] : []),
+    () => (eventId ? (slotsQuery.data ?? []) : []),
     [eventId, slotsQuery.data],
   );
 
@@ -129,8 +135,7 @@ export function SchedulePanel({
     const hasMultiPerDay = mergedDates.some(
       (d) => slotNorm.filter((s) => s.eventDate === d && s.isActive).length > 1,
     );
-    const nextDuration =
-      mergedDates.length > 1 ? 'several_days' : draft.schedule.durationType;
+    const nextDuration = mergedDates.length > 1 ? 'several_days' : draft.schedule.durationType;
     const nextSessionMode = hasMultiPerDay ? 'multiple' : draft.schedule.sessionMode;
 
     if (
@@ -297,8 +302,7 @@ export function SchedulePanel({
         recurrenceMode: nextMode,
         rangeStart: defaultStart,
         rangeEnd:
-          draft.schedule.selectedDates[draft.schedule.selectedDates.length - 1] ??
-          defaultStart,
+          draft.schedule.selectedDates[draft.schedule.selectedDates.length - 1] ?? defaultStart,
       });
       return;
     }
@@ -377,7 +381,7 @@ export function SchedulePanel({
       const currentDay = draft.schedule.selectedDates[0];
       if (currentDay === day) return;
       // Move any configured session(s) on the previous single date cleanly to the newly chosen date
-      const existing = currentDay ? sessionsByDate[currentDay] ?? [] : [];
+      const existing = currentDay ? (sessionsByDate[currentDay] ?? []) : [];
       if (existing.length > 0) {
         setBusy(true);
         try {
@@ -402,10 +406,7 @@ export function SchedulePanel({
               eventDate: day,
             };
           });
-          patchSchedule(
-            { ...draft.schedule, selectedDates: [day] },
-            updatedPending,
-          );
+          patchSchedule({ ...draft.schedule, selectedDates: [day] }, updatedPending);
         } catch (err) {
           setActionError(
             err instanceof ApiError ? err.message : 'Could not move sessions to the new date.',
@@ -528,15 +529,20 @@ export function SchedulePanel({
         setBusy(false);
       }
     },
-    [createOneSession, draft.pendingSlots, draft.schedule, eventId, invalidateSlots, patchSchedule, update],
+    [
+      createOneSession,
+      draft.pendingSlots,
+      draft.schedule,
+      eventId,
+      invalidateSlots,
+      patchSchedule,
+      update,
+    ],
   );
 
   // ── Add session(s) for one date or repeated across all dates ──────────────
   const executeAddRepeated = React.useCallback(
-    async (
-      mode: 'append' | 'replace',
-      input: SessionDraftInput,
-    ): Promise<boolean> => {
+    async (mode: 'append' | 'replace', input: SessionDraftInput): Promise<boolean> => {
       const dates = draft.schedule.selectedDates;
       const tpl = newTemplateId();
       setActionError(null);
@@ -545,7 +551,9 @@ export function SchedulePanel({
         let workingPending = [...draft.pendingSlots];
         if (mode === 'replace') {
           const toRemove = dates.flatMap((d) => sessionsByDate[d] ?? []);
-          const pendingRm = new Set(toRemove.filter((s) => s.source === 'pending').map((s) => s.id));
+          const pendingRm = new Set(
+            toRemove.filter((s) => s.source === 'pending').map((s) => s.id),
+          );
           workingPending = workingPending.filter((p) => !pendingRm.has(p.tempId));
           if (eventId) {
             for (const s of toRemove) {
@@ -557,10 +565,7 @@ export function SchedulePanel({
         }
 
         for (const day of dates) {
-          const currentOnDay =
-            mode === 'replace'
-              ? []
-              : (sessionsByDate[day] ?? []);
+          const currentOnDay = mode === 'replace' ? [] : (sessionsByDate[day] ?? []);
           const alreadyHasSame = currentOnDay.some(
             (s) =>
               s.startTime === input.startTime &&
@@ -796,13 +801,14 @@ export function SchedulePanel({
     }
   };
 
-  const datesError = issues.find((i) => i.step === 'schedule' && i.field === 'selectedDates')?.message;
-  const sessionsError =
-    issues.find(
-      (i) =>
-        i.step === 'schedule' &&
-        (i.field.startsWith('sessions.') || i.field === 'startsAt' || i.field === 'endsAt'),
-    )?.message;
+  const datesError = issues.find(
+    (i) => i.step === 'schedule' && i.field === 'selectedDates',
+  )?.message;
+  const sessionsError = issues.find(
+    (i) =>
+      i.step === 'schedule' &&
+      (i.field.startsWith('sessions.') || i.field === 'startsAt' || i.field === 'endsAt'),
+  )?.message;
 
   return (
     <div className="space-y-6">
@@ -974,9 +980,7 @@ export function SchedulePanel({
                       setDialog({ kind: 'none' });
                     } catch (err) {
                       setActionError(
-                        err instanceof ApiError
-                          ? err.message
-                          : 'Could not remove extra sessions.',
+                        err instanceof ApiError ? err.message : 'Could not remove extra sessions.',
                       );
                     } finally {
                       setBusy(false);
@@ -1109,7 +1113,8 @@ export function SchedulePanel({
                   {dialog.datesWithExisting.length === 1
                     ? `${formatLongDate(dialog.datesWithExisting[0])} already has`
                     : `${dialog.datesWithExisting.length} selected dates already have`}{' '}
-                  configured sessions. How would you like to apply &ldquo;{dialog.input.label}&rdquo;?
+                  configured sessions. How would you like to apply &ldquo;{dialog.input.label}
+                  &rdquo;?
                 </ModalDescription>
               </ModalHeader>
               <div className="space-y-2 text-caption text-muted-foreground">

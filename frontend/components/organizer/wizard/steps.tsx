@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useLastEventSuggestions } from '@/lib/organizer/last-event';
 import { CalendarDays, ExternalLink, MapPin } from 'lucide-react';
 import {
   DESCRIPTION_SOFT_MAX,
@@ -55,6 +56,7 @@ const errorFor = (issues: Issue[], field: string) =>
  * wizard hook adopts — see `activeOrganizationId` in `event-wizard.tsx`.
  */
 export function BasicsStep({ draft, update, issues }: StepProps) {
+  const last = useLastEventSuggestions();
   return (
     <div className="flex flex-col gap-block">
       <StepHeader title="Basics" step={1} />
@@ -86,6 +88,7 @@ export function BasicsStep({ draft, update, issues }: StepProps) {
           hideLabel
           value={draft.title}
           onChange={(title) => update({ title })}
+          suggestion={last.title}
           max={TITLE_MAX}
           error={errorFor(issues, 'title')}
         />
@@ -107,6 +110,7 @@ export function BasicsStep({ draft, update, issues }: StepProps) {
           hideLabel
           value={draft.description}
           onChange={(description) => update({ description })}
+          suggestion={last.description}
           softMax={DESCRIPTION_SOFT_MAX}
           overHint={`Past ${DESCRIPTION_SOFT_MAX} characters people stop reading — but this saves and publishes exactly as written.`}
         />

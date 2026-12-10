@@ -110,7 +110,9 @@ export function TagMatrix({
                       onClick={() => toggle(tag.value)}
                       disabled={locked}
                       aria-pressed={active}
-                      title={locked ? `You have picked ${MAX_TAGS} tags. Remove one first.` : undefined}
+                      title={
+                        locked ? `You have picked ${MAX_TAGS} tags. Remove one first.` : undefined
+                      }
                       className={cn(
                         'flex w-full items-center justify-between gap-2 px-4 py-2 text-left text-body-sm hover:bg-muted',
                         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
@@ -128,11 +130,7 @@ export function TagMatrix({
         </PopoverContent>
       </Popover>
 
-      <p
-        className="text-body-sm text-muted-foreground"
-        role="status"
-        aria-live="polite"
-      >
+      <p className="text-body-sm text-muted-foreground" role="status" aria-live="polite">
         {value.length === 0 ? (
           <>Optional — tags help people find this event. Pick up to {MAX_TAGS}.</>
         ) : (

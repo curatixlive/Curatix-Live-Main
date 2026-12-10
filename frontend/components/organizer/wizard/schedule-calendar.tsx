@@ -61,7 +61,10 @@ export function ScheduleDateSelector({
   const [cursor, setCursor] = React.useState<string>(() => firstSelected || today);
 
   React.useEffect(() => {
-    if (firstSelected && !schedule.selectedDates.some((d) => d.slice(0, 7) === cursor.slice(0, 7))) {
+    if (
+      firstSelected &&
+      !schedule.selectedDates.some((d) => d.slice(0, 7) === cursor.slice(0, 7))
+    ) {
       setCursor(firstSelected);
     }
   }, [firstSelected, schedule.selectedDates, cursor]);
@@ -359,8 +362,7 @@ export function ScheduleDateSelector({
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-body-sm font-semibold text-foreground">Selected event dates</h4>
             <Badge variant="default">
-              {schedule.selectedDates.length}{' '}
-              {schedule.selectedDates.length === 1 ? 'day' : 'days'}
+              {schedule.selectedDates.length} {schedule.selectedDates.length === 1 ? 'day' : 'days'}
             </Badge>
           </div>
           {schedule.selectedDates.length === 0 ? (

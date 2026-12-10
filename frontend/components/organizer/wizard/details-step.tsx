@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useLastEventSuggestions } from '@/lib/organizer/last-event';
 import { LanguageCombobox } from '@/components/ui/language-combobox';
 import {
   AGE_RESTRICTION_MAX,
@@ -108,6 +109,7 @@ function AgeRestrictionField({
 }
 
 export function DetailsStep({ draft, update, issues }: Props) {
+  const last = useLastEventSuggestions();
   return (
     <div className="flex flex-col gap-block">
       <StepHeader title="Details" step={6} />
@@ -119,6 +121,7 @@ export function DetailsStep({ draft, update, issues }: Props) {
           hideLabel
           value={draft.shortDescription}
           onChange={(shortDescription) => update({ shortDescription })}
+          suggestion={last.shortDescription}
           max={SHORT_DESCRIPTION_MAX}
           error={errorFor(issues, 'shortDescription')}
         />

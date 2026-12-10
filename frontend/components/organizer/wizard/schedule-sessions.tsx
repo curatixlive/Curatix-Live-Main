@@ -69,7 +69,11 @@ export function ScheduleSessionsSection({
   onSessionModeChange: (next: ScheduleSessionMode) => void;
   onArrangementChange: (next: ScheduleArrangementMode) => void;
   /** Scenario A: save/update the single session for the lone selected date. */
-  onSaveSingleSession: (dateKey: string, input: SessionDraftInput, existing?: NormalizedSession) => Promise<void> | void;
+  onSaveSingleSession: (
+    dateKey: string,
+    input: SessionDraftInput,
+    existing?: NormalizedSession,
+  ) => Promise<void> | void;
   /** Add session(s) for one date or repeat across all selected dates (triggers conflict prompt if needed). */
   onAddSession: (
     target: { scope: ScheduleApplyScope; dateKey?: string },
@@ -155,9 +159,7 @@ export function ScheduleSessionsSection({
     const resolvedDate = resolvedScope === 'selected_date' ? targetDate || dates[0] : undefined;
 
     const existingTarget =
-      resolvedScope === 'selected_date' && resolvedDate
-        ? sessionsByDate[resolvedDate] ?? []
-        : [];
+      resolvedScope === 'selected_date' && resolvedDate ? (sessionsByDate[resolvedDate] ?? []) : [];
 
     const errs = validateSessionInputs(
       { label: name, startTime, endTime },
@@ -184,9 +186,7 @@ export function ScheduleSessionsSection({
     }
   };
 
-  const totalConfigured = sessions.filter(
-    (s) => s.isActive && dates.includes(s.eventDate),
-  ).length;
+  const totalConfigured = sessions.filter((s) => s.isActive && dates.includes(s.eventDate)).length;
 
   return (
     <div className="space-y-6">
@@ -233,9 +233,7 @@ export function ScheduleSessionsSection({
           {/* Arrangement cards for Several days (Single or Multiple) */}
           {showRepeatCustomCards ? (
             <div className="space-y-2.5">
-              <h4 className="text-body-sm font-semibold text-foreground">
-                Session arrangement
-              </h4>
+              <h4 className="text-body-sm font-semibold text-foreground">Session arrangement</h4>
               <div
                 role="radiogroup"
                 aria-label="Session arrangement"
@@ -249,7 +247,7 @@ export function ScheduleSessionsSection({
                   className={cn(
                     'flex items-start gap-3 rounded-2xl border p-4 text-left transition',
                     schedule.arrangementMode === 'repeat'
-                      ? 'border-primary bg-primary/8 ring-1 ring-primary'
+                      ? 'bg-primary/8 border-primary ring-1 ring-primary'
                       : 'border-border bg-surface hover:border-border-strong',
                   )}
                 >
@@ -276,14 +274,11 @@ export function ScheduleSessionsSection({
                   className={cn(
                     'flex items-start gap-3 rounded-2xl border p-4 text-left transition',
                     schedule.arrangementMode === 'custom'
-                      ? 'border-primary bg-primary/8 ring-1 ring-primary'
+                      ? 'bg-primary/8 border-primary ring-1 ring-primary'
                       : 'border-border bg-surface hover:border-border-strong',
                   )}
                 >
-                  <SlidersHorizontal
-                    className="mt-0.5 size-4 shrink-0 text-primary"
-                    aria-hidden
-                  />
+                  <SlidersHorizontal className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
                   <div className="min-w-0">
                     <span className="block text-body-sm font-semibold text-foreground">
                       Customise each date
@@ -401,7 +396,8 @@ export function ScheduleSessionsSection({
                     </p>
                   ) : schedule.sessionMode === 'single' ? (
                     <p className="text-caption text-muted-foreground">
-                      Applies this single session to all {dates.length} selected dates. Edit any date individually below afterwards.
+                      Applies this single session to all {dates.length} selected dates. Edit any
+                      date individually below afterwards.
                     </p>
                   ) : (
                     <div className="space-y-3">
@@ -489,8 +485,7 @@ export function ScheduleSessionsSection({
                 const dateSessions = sessionsByDate[dateKey] ?? [];
                 const activeCount = dateSessions.filter((s) => s.isActive).length;
                 const expanded = expandedDates[dateKey] ?? true;
-                const canAddInline =
-                  schedule.sessionMode === 'multiple' || activeCount === 0;
+                const canAddInline = schedule.sessionMode === 'multiple' || activeCount === 0;
                 const missingThisDate = activeCount === 0;
 
                 return (
@@ -525,8 +520,7 @@ export function ScheduleSessionsSection({
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <Badge variant={activeCount > 0 ? 'outline' : 'warning'}>
-                          {dateSessions.length}{' '}
-                          {dateSessions.length === 1 ? 'session' : 'sessions'}
+                          {dateSessions.length} {dateSessions.length === 1 ? 'session' : 'sessions'}
                         </Badge>
                         {expanded ? (
                           <ChevronUp className="size-4 text-muted-foreground" aria-hidden />
@@ -557,7 +551,10 @@ export function ScheduleSessionsSection({
                                   {isEditing ? (
                                     <div className="space-y-3">
                                       <div className="min-w-0 space-y-1">
-                                        <Label htmlFor={`edit-name-${session.id}`} className="text-caption">
+                                        <Label
+                                          htmlFor={`edit-name-${session.id}`}
+                                          className="text-caption"
+                                        >
                                           Session name
                                         </Label>
                                         <Input
@@ -577,7 +574,10 @@ export function ScheduleSessionsSection({
                                       </div>
                                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                                         <div className="min-w-0 space-y-1">
-                                          <Label htmlFor={`edit-start-${session.id}`} className="text-caption">
+                                          <Label
+                                            htmlFor={`edit-start-${session.id}`}
+                                            className="text-caption"
+                                          >
                                             Starts
                                           </Label>
                                           <Input
@@ -599,7 +599,10 @@ export function ScheduleSessionsSection({
                                           ) : null}
                                         </div>
                                         <div className="min-w-0 space-y-1">
-                                          <Label htmlFor={`edit-end-${session.id}`} className="text-caption">
+                                          <Label
+                                            htmlFor={`edit-end-${session.id}`}
+                                            className="text-caption"
+                                          >
                                             Ends
                                           </Label>
                                           <Input
@@ -870,9 +873,7 @@ export function ScheduleSessionsSection({
                             ) : (
                               <span />
                             )}
-                            {hasMultipleDates &&
-                            dateSessions.length > 0 &&
-                            onApplyDateToAll ? (
+                            {hasMultipleDates && dateSessions.length > 0 && onApplyDateToAll ? (
                               <Button
                                 type="button"
                                 size="sm"
@@ -899,8 +900,7 @@ export function ScheduleSessionsSection({
                 {dates.length} {dates.length === 1 ? 'day' : 'days'}
               </span>
               <span className="font-medium text-foreground">
-                {totalConfigured}{' '}
-                {totalConfigured === 1 ? 'session' : 'sessions'} configured
+                {totalConfigured} {totalConfigured === 1 ? 'session' : 'sessions'} configured
               </span>
             </div>
           </div>
@@ -924,7 +924,11 @@ function ScenarioASingleForm({
   existing?: NormalizedSession;
   busy: boolean;
   validationError?: string;
-  onSave: (dateKey: string, input: SessionDraftInput, existing?: NormalizedSession) => Promise<void> | void;
+  onSave: (
+    dateKey: string,
+    input: SessionDraftInput,
+    existing?: NormalizedSession,
+  ) => Promise<void> | void;
 }) {
   const [label, setLabel] = React.useState(existing?.label ?? '');
   const [startTime, setStartTime] = React.useState(existing?.startTime ?? '');
@@ -978,7 +982,8 @@ function ScenarioASingleForm({
   const nameErr = fieldErrors?.label;
   const startErr = fieldErrors?.startTime;
   const endErr = fieldErrors?.endTime;
-  const anyMissingError = validationError && (!label.trim() || !startTime || !endTime || endTime <= startTime);
+  const anyMissingError =
+    validationError && (!label.trim() || !startTime || !endTime || endTime <= startTime);
 
   return (
     <div
@@ -1048,7 +1053,9 @@ function ScenarioASingleForm({
               id="single-session-end"
               type="time"
               value={endTime}
-              aria-invalid={Boolean(endErr || (validationError && (!endTime || (startTime && endTime <= startTime))))}
+              aria-invalid={Boolean(
+                endErr || (validationError && (!endTime || (startTime && endTime <= startTime))),
+              )}
               onChange={(e) => {
                 setEndTime(e.target.value);
                 setFieldErrors(null);
