@@ -10,6 +10,7 @@ import { ThemeToggle } from '@/components/shell/theme-toggle';
 import { useAuth } from '@/lib/auth/auth-provider';
 import { ADMIN_SECTIONS, adminBreadcrumbs } from '@/lib/admin/nav';
 import { BrandLockup } from '@/components/shell/brand-mark';
+import { OrganizerBackdrop } from '@/components/organizer/dashboard-shell';
 import { cn } from '@/lib/utils/cn';
 import { AdminCommandPalette } from './command-palette';
 import { useAdminAttentionBadge } from './attention-panel';
@@ -86,11 +87,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   if (!isAdmin) return <NotAuthorised signedIn={status === 'authenticated'} />;
 
   return (
-    <div className="flex min-h-dvh bg-background">
+    <div className="flex min-h-dvh overflow-x-clip bg-organizer-backdrop">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} pathname={pathname} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="glass sticky top-0 z-sticky flex h-header items-center gap-2 border-b border-border px-4 lg:px-6">
+        <header className="sticky top-0 z-sticky flex h-[4.5rem] items-center gap-2 border-b border-white/10 bg-organizer-chrome px-4 text-white lg:px-6">
           <Button
             variant="ghost"
             size="icon"
@@ -98,12 +99,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             aria-label="Open navigation"
             aria-expanded={sidebarOpen}
             aria-controls="admin-sidebar"
-            className="lg:hidden"
+            className="text-white hover:bg-white/10 hover:text-white lg:hidden"
           >
             <Menu className="size-5" aria-hidden />
           </Button>
 
-          <Breadcrumb items={adminBreadcrumbs(pathname)} className="hidden min-w-0 sm:block" />
+          <Breadcrumb
+            items={adminBreadcrumbs(pathname)}
+            className="hidden min-w-0 sm:block [&_a:hover]:text-white [&_a]:text-white/70 [&_li]:text-white/80 [&_ol]:text-white/70 [&_span]:text-white"
+          />
 
           {/* One control, two shapes: a 44px icon button below `md`, the
               labelled pill above it. Two elements would be two focus stops for
@@ -117,26 +121,32 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             onClick={() => setPaletteOpen(true)}
             aria-label="Search the console"
             aria-keyshortcuts="Meta+K Control+K"
-            className="ml-auto md:w-auto md:px-pill"
+            className="ml-auto border-white/15 bg-white/10 text-white hover:bg-white/15 hover:text-white md:w-auto md:px-pill"
           >
-            <Search className="size-4 shrink-0 text-primary" aria-hidden />
-            <span className="hidden font-normal text-muted-foreground md:inline">Search…</span>
-            <kbd className="hidden rounded-full border border-border px-1.5 py-0.5 text-caption text-muted-foreground md:inline">
+            <Search className="size-4 shrink-0 text-white" aria-hidden />
+            <span className="hidden font-normal text-white/80 md:inline">Search…</span>
+            <kbd className="hidden rounded-full border border-white/20 px-1.5 py-0.5 text-caption text-white/75 md:inline">
               ⌘K
             </kbd>
           </Button>
 
-          <NotificationBell />
-          <ThemeToggle />
+          <NotificationBell buttonClassName="border-white/15 bg-white/10 text-white hover:bg-white/15 hover:text-white focus-visible:ring-violet-400" />
+          <ThemeToggle className="text-white hover:bg-white/10 focus-visible:ring-violet-400" />
           <UserMenu />
         </header>
 
-        <main id="admin-main" className="min-w-0 flex-1 p-card lg:p-card-lg">
-          {/* The undo host wraps the console rather than each page, so a toast
+        <div className="relative flex flex-1 flex-col">
+          <OrganizerBackdrop />
+          <main
+            id="admin-main"
+            className="organizer-glass relative z-[1] min-w-0 flex-1 p-card lg:p-card-lg"
+          >
+            {/* The undo host wraps the console rather than each page, so a toast
               survives a navigation — an operator who suspends an account and
               immediately clicks through to another section can still undo. */}
-          <UndoProvider>{children}</UndoProvider>
-        </main>
+            <UndoProvider>{children}</UndoProvider>
+          </main>
+        </div>
       </div>
 
       <AdminCommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
@@ -190,7 +200,7 @@ function Sidebar({
       <aside
         id="admin-sidebar"
         className={cn(
-          'fixed inset-y-0 left-0 z-drawer flex w-64 shrink-0 flex-col border-r border-border bg-surface',
+          'fixed inset-y-0 left-0 z-drawer flex w-64 shrink-0 flex-col border-r border-white/10 bg-organizer-chrome text-white',
           'transition-transform duration-base ease-spring lg:static lg:translate-x-0',
           'motion-reduce:transition-none',
           open ? 'translate-x-0' : '-translate-x-full',
@@ -199,10 +209,10 @@ function Sidebar({
       >
         {/* `h-header` rather than a repeated number, so the brand block and the
             content header are the same height by token rather than by luck. */}
-        <div className="flex h-header shrink-0 items-center gap-2 border-b border-border px-3">
+        <div className="flex h-[4.5rem] shrink-0 items-center gap-2 border-b border-white/10 px-4">
           <Link
             href="/"
-            className="inline-flex min-w-0 items-center gap-2 rounded-full px-1 font-display text-body-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-w-0 items-center gap-2 rounded-lg px-1 font-display text-body-lg text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
           >
             {/* THE product mark, not a stand-in.
 
@@ -213,9 +223,9 @@ function Sidebar({
                 brand change under them. `BrandMark` is the one definition
                 (`components/shell/brand-mark.tsx`); it inherits `currentColor`,
                 so it takes the sidebar's ink without a second asset. */}
-            <BrandLockup />
+            <BrandLockup onDark />
           </Link>
-          <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-caption text-secondary-foreground">
+          <span className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-caption text-white">
             Console
           </span>
           <Button
@@ -223,13 +233,13 @@ function Sidebar({
             size="icon"
             onClick={onClose}
             aria-label="Close navigation"
-            className="ml-auto lg:hidden"
+            className="ml-auto text-white hover:bg-white/10 hover:text-white lg:hidden"
           >
             <PanelLeftClose className="size-4" aria-hidden />
           </Button>
         </div>
 
-        <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4">
           {ADMIN_SECTIONS.map((section) => {
             const active =
               section.href === '/admin' ? pathname === '/admin' : pathname.startsWith(section.href);
@@ -239,19 +249,19 @@ function Sidebar({
                 href={section.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex min-h-control items-center gap-3 rounded-full px-3 py-2 text-body-sm transition-colors duration-fast',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+                  'flex h-11 items-center gap-3 rounded-xl px-3 text-label transition-all duration-fast',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400',
                   // "You are here" is the warm butter pill, NOT the near-black
                   // CTA and NOT the brand violet: twelve near-black rows would
                   // put twelve primary actions in the frame, and a violet one
                   // would read as the thing to press rather than the thing you
                   // are already looking at.
                   active
-                    ? 'bg-nav-active font-semibold text-nav-active-foreground hover:bg-nav-active-hover'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                    ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-lg shadow-violet-500/40'
+                    : 'text-white/70 hover:bg-white/10 hover:text-white',
                 )}
               >
-                <section.icon className="size-4 shrink-0" aria-hidden />
+                <section.icon className="size-5 shrink-0" aria-hidden />
                 <span className="min-w-0 truncate">{section.label}</span>
                 {/* CRITICAL items only, and only on Overview. A badge on five
                     sections at once is a badge nobody reads, and one counting
@@ -263,10 +273,10 @@ function Sidebar({
           })}
         </nav>
 
-        <div className="border-t border-border p-2">
+        <div className="shrink-0 border-t border-white/10 p-3">
           <Link
             href="/"
-            className="flex min-h-control items-center gap-3 rounded-full px-3 py-2 text-caption text-muted-foreground transition-colors duration-fast hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+            className="flex h-11 items-center gap-3 rounded-xl px-3 text-label font-medium text-white/70 transition-colors duration-fast hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
           >
             <X className="size-3.5 shrink-0" aria-hidden />
             Leave the console

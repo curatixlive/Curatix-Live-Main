@@ -317,7 +317,7 @@ export function TopBar({
 }
 
 /** Ambient blurred colour fields behind the organizer workspace (fixed so it spans the full scroll height). */
-function OrganizerBackdrop() {
+export function OrganizerBackdrop() {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
       <div className="aurora-field aurora-field--one" />

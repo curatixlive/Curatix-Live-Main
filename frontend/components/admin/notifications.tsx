@@ -33,7 +33,7 @@ import { cn } from '@/lib/utils/cn';
 
 const POLL_MS = 30_000;
 
-export function NotificationBell() {
+export function NotificationBell({ buttonClassName }: { buttonClassName?: string } = {}) {
   const { data } = useQuery({
     queryKey: ['admin-overview'],
     queryFn: fetchOverview,
@@ -71,7 +71,7 @@ export function NotificationBell() {
           variant="ghost"
           size="icon"
           aria-label={total ? `Notifications, ${total} needing attention` : 'Notifications'}
-          className="shrink-0 text-muted-foreground hover:text-foreground"
+          className={cn('shrink-0 text-muted-foreground hover:text-foreground', buttonClassName)}
         >
           <Bell className="size-5" aria-hidden />
           {total ? (
