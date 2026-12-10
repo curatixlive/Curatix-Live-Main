@@ -192,7 +192,7 @@ export function TicketBuilder({
         ? [missingError, ...localProblems]
         : [];
     return (
-      <div className="flex flex-col gap-stack">
+      <div className="flex flex-col gap-stack" data-preview="tickets">
         <div
           data-invalid={showProblems.length > 0 ? 'true' : undefined}
           className={cn(
@@ -228,7 +228,7 @@ export function TicketBuilder({
   }
 
   return (
-    <div className="flex flex-col gap-stack">
+    <div className="flex flex-col gap-stack" data-preview="tickets">
       <ul className="flex flex-col gap-3">
         {tiers.map((tier, index) => {
           const problems = issues.get(tier.key) ?? [];

@@ -47,6 +47,37 @@ import type { Draft } from '@/lib/organizer/wizard/model';
  *  where the ticket rail becomes sticky, so the two-column page is what shows. */
 const PREVIEW_WIDTH = 1180;
 
+/** The tallest the pane gets while zoomed on one field's counterpart. */
+const ZOOM_HEIGHT = 420;
+/** Never magnify past this — beyond it the page's own text turns to mush. */
+const ZOOM_MAX = 1.5;
+
+/**
+ * Which part of the PREVIEW the focused form field changes. Returns a selector
+ * into the preview tree, or null for a field with no visible counterpart (the
+ * pane then shows the whole page again). The page is the real `EventPageBody`,
+ * so these are its own landmarks — nothing was added to it for this.
+ */
+function previewTargetFor(field: Element): string | null {
+  const zone = field.closest('[data-preview]')?.getAttribute('data-preview');
+  if (zone === 'tickets') return '#tickets';
+  if (zone === 'media') return '#scene-photos, img';
+  const id = field.id;
+  if (id === 'event-title' || id === 'event-seo-title') return 'h1';
+  if (id.startsWith('event-description') || id === 'event-short-description') {
+    return '#scene-about';
+  }
+  if (id === 'event-seo-description') return 'h1';
+  if (/^event-(venue|city|address|state|postal|maps-link|location)/.test(id)) {
+    return '#scene-venue, h1';
+  }
+  if (/^event-(age|language|accessibility|highlights|guidelines)/.test(id)) {
+    return '#scene-about';
+  }
+  if (id === 'event-category') return 'h1';
+  return null;
+}
+
 export function LivePreview({
   draft,
   organizationName,
@@ -97,6 +128,42 @@ export function LivePreview({
 
   const scale = width ? Math.min(1, width / PREVIEW_WIDTH) : null;
 
+  // ── ZOOM TO WHAT IS BEING EDITED ──────────────────────────────────────────
+  // Focus decides the target, so it follows the cursor with no wiring in any
+  // step. Positions are read from the DOM in UNSCALED space (offset from the
+  // inner root), so they are right at any pane width.
+  const [zoom, setZoom] = React.useState<{ z: number; x: number; y: number } | null>(null);
+  const [target, setTarget] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const onFocus = (event: FocusEvent) => {
+      const el = event.target as Element | null;
+      if (!el || !el.matches?.('input, textarea, select, [contenteditable], [role="combobox"]')) {
+        return;
+      }
+      if (frame.current?.contains(el)) return;
+      setTarget(previewTargetFor(el));
+    };
+    document.addEventListener('focusin', onFocus);
+    return () => document.removeEventListener('focusin', onFocus);
+  }, []);
+
+  React.useLayoutEffect(() => {
+    const root = inner.current;
+    if (!target || !root || !width || !scale) return setZoom(null);
+    const node = root.querySelector<HTMLElement>(target);
+    if (!node) return setZoom(null);
+    const a = root.getBoundingClientRect();
+    const b = node.getBoundingClientRect();
+    // Divide by the scale CURRENTLY applied (zoomed or not), read off the root.
+    const applied = a.width / PREVIEW_WIDTH || scale;
+    const left = (b.left - a.left) / applied;
+    const top = (b.top - a.top) / applied;
+    const w = Math.max(b.width / applied, 1);
+    const z = Math.min(ZOOM_MAX, Math.max(scale, (width * 0.9) / w));
+    setZoom({ z, x: -left * z + width * 0.05, y: -top * z + 16 });
+  }, [target, width, scale, event, tiers, content, innerHeight]);
+
   return (
     <div className="flex flex-col gap-2">
       <p className="inline-flex items-center gap-1.5 text-caption uppercase tracking-wide text-foreground-subtle">
@@ -116,7 +183,14 @@ export function LivePreview({
         role="img"
         aria-label={`Preview of the event page for ${event.title}`}
       >
-        <div style={scale ? { height: innerHeight * scale } : undefined}>
+        <div
+          style={
+            scale
+              ? { height: zoom ? ZOOM_HEIGHT : innerHeight * scale, transition: 'height 250ms' }
+              : undefined
+          }
+          className={zoom ? 'relative overflow-hidden' : undefined}
+        >
           <div
             // `inert` IS SET IMPERATIVELY, and that is not a style choice.
             //
@@ -136,8 +210,13 @@ export function LivePreview({
             }}
             style={{
               width: PREVIEW_WIDTH,
-              transform: scale ? `scale(${scale})` : undefined,
+              transform: zoom
+                ? `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.z})`
+                : scale
+                  ? `scale(${scale})`
+                  : undefined,
               transformOrigin: 'top left',
+              transition: 'transform 300ms ease-out',
             }}
           >
             <EventPageBody event={event} tiers={tiers} content={content} preview />

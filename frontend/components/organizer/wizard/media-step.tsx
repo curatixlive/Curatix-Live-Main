@@ -409,7 +409,7 @@ export function MediaStep({
   const unzoned = media.filter((item) => item.kind !== 'video' && !zoneFor(item.kind));
 
   return (
-    <div className="flex flex-col gap-block">
+    <div className="flex flex-col gap-block" data-preview="media">
       <StepHeader title="Media" step={5} />
 
       {/* THE COVER AND THE GALLERY ARE DIFFERENT THINGS, so they are different
