@@ -75,6 +75,35 @@ function previewTargetFor(field: Element): string | null {
     return '#scene-about';
   }
   if (id === 'event-category') return 'h1';
+  // Fields that live in the event-information rows (running order, FAQs and
+  // the policies) all render inside the page's "Event information" section.
+  if (/^(timeline-|faq-|question-)/.test(id) || /-(title|body)$/.test(id)) {
+    return /^question-/.test(id) ? '#tickets' : '#scene-venue';
+  }
+  // Date, time and session fields change the date line under the title.
+  if (
+    /^(schedule-|single-session|session-|builder-|apply-|recurrence-)/.test(id)
+  ) {
+    return 'h1';
+  }
+  if (/^(quick-crew|crew-)/.test(id)) return '#lineup-heading, #scene-about';
+  if (/^(coupon-|access-code|invite-)/.test(id)) return '#tickets';
+  if (/^video-/.test(id)) return '#scene-photos, img';
+  // Anything else: ask the card it sits in. The card carries its own title,
+  // so a control with no id (a chip, a switch, a button) still zooms to the
+  // part of the page it changes.
+  const card = field.closest('[data-card-title]')?.getAttribute('data-card-title') ?? '';
+  const t = card.toLowerCase();
+  if (/ticket|price|pricing|group|phase|coupon|access|buyer|question/.test(t)) return '#tickets';
+  if (/photo|gallery|cover|image|video|poster|media/.test(t)) return '#scene-photos, img';
+  if (/crew|stage|lineup|team/.test(t)) return '#lineup-heading, #scene-about';
+  if (/faq|schedule|running|timeline|polic|refund|term/.test(t)) return '#scene-venue';
+  if (/tag|categor|type|title/.test(t)) return 'h1';
+  if (/venue|location|map|address/.test(t)) return '#scene-venue, h1';
+  if (/date|time|session|when/.test(t)) return 'h1';
+  if (/description|about|detail|language|age|access|guideline|highlight|include/.test(t)) {
+    return '#scene-about';
+  }
   return null;
 }
 

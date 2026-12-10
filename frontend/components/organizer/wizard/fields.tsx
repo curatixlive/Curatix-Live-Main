@@ -925,7 +925,7 @@ export function AccordionCard({
 
   if (flat) {
     return (
-      <section className="flex flex-col gap-stack">
+      <section className="flex flex-col gap-stack" data-card-title={title}>
         <h3 className="flex items-center gap-2 text-body-sm font-semibold uppercase tracking-wide text-muted-foreground">
           {title}
           {required ? (
@@ -946,6 +946,7 @@ export function AccordionCard({
 
   return (
     <section
+      data-card-title={title}
       className={cn(
         // ── THE TICKET SHAPE ──────────────────────────────────────────
         // `rounded-2xl` and a hairline, with the perforation drawn as a
