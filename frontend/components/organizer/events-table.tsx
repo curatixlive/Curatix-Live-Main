@@ -4,8 +4,6 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  Archive,
-  BarChart3,
   CalendarPlus,
   CopyPlus,
   LayoutGrid,
@@ -13,8 +11,17 @@ import {
   Rows3,
   Send,
   Ticket,
+  Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  Modal,
+  ModalContent,
+  ModalDescription,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+} from '@/components/ui/modal';
 import { formatMoney } from '@/lib/discovery/format';
 import type { EventRow } from '@/lib/api/organizer';
 import { STATUS_FILTERS } from '@/lib/organizer/event-status';
@@ -135,6 +142,7 @@ export function EventsTable() {
 
   const [busy, setBusy] = React.useState(false);
   const [failure, setFailure] = React.useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
 
   const selectedRows = rows.filter((row) => table.isSelected(row.id));
   const { clone, cloning } = useCloneEvent();
@@ -406,13 +414,59 @@ export function EventsTable() {
             if (row) void clone(row.id);
           }}
         />
+        {/* DELETE. An event cannot be hard-deleted (bookings, tickets and a
+            settlement all PROTECT it), so this removes it from the organiser's
+            list by archiving — the only removal the platform allows — and says
+            so in the confirmation. Only drafts, rejected and finished events
+            qualify; a live event with sales is not something to remove. */}
         <BulkButton
-          icon={Archive}
-          label="Archive"
+          icon={Trash2}
+          label="Delete"
           disabled={busy || !selectedRows.some(canArchive)}
-          onClick={() => void runBulk('Archived', canArchive, (row) => archiveEvent(row.id))}
+          title={
+            selectedRows.some(canArchive)
+              ? undefined
+              : 'Only drafts and finished events can be deleted. Cancel a live event instead.'
+          }
+          onClick={() => setConfirmDelete(true)}
         />
       </BulkBar>
+
+      <Modal open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>
+              Delete {selectedRows.filter(canArchive).length}{' '}
+              {selectedRows.filter(canArchive).length === 1 ? 'event' : 'events'}?
+            </ModalTitle>
+            <ModalDescription>
+              {selectedRows.filter(canArchive).length === 1
+                ? 'It leaves your events list.'
+                : 'They leave your events list.'}{' '}
+              Bookings, payments and payouts already recorded against an event are kept for your
+              accounts, so it is archived rather than erased.
+              {selectedRows.some((row) => !canArchive(row))
+                ? ` ${selectedRows.filter((row) => !canArchive(row)).length} selected live or pending event(s) are not eligible and will be left alone.`
+                : ''}
+            </ModalDescription>
+          </ModalHeader>
+          <ModalFooter>
+            <Button variant="outline" onClick={() => setConfirmDelete(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              loading={busy}
+              onClick={() => {
+                setConfirmDelete(false);
+                void runBulk('Deleted', canArchive, (row) => archiveEvent(row.id));
+              }}
+            >
+              Delete
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
 
       {/* The panel takes the loaded ROW rather than an id, so opening it costs
           no request — the table already has every field it renders. A row that
@@ -455,7 +509,7 @@ function BulkButton({
   disabled,
   title,
 }: {
-  icon: typeof Archive;
+  icon: typeof Trash2;
   label: string;
   onClick: () => void;
   disabled?: boolean;
@@ -584,14 +638,6 @@ const COLUMNS: ColumnDef<EventRow>[] = [
     render: (row) => <span className="truncate text-muted-foreground">{row.venue}</span>,
   },
   {
-    key: 'city',
-    header: 'City',
-    width: 120,
-    defaultHidden: true,
-    sortValue: (row) => row.city,
-    render: (row) => <span className="truncate text-muted-foreground">{row.city}</span>,
-  },
-  {
     key: 'capacity',
     header: 'Capacity',
     width: 100,
@@ -644,8 +690,8 @@ const COLUMNS: ColumnDef<EventRow>[] = [
     // padding a side, which left a 44px column exactly 20px of content box —
     // and the icon button was 28px, so the only action in the table was being
     // CLIPPED. 64 gives a 40px box, which fits a 36px control with room.
-    width: 112,
-    minWidth: 112,
+    width: 64,
+    minWidth: 64,
     // Not sortable and not exportable — it is a door, not a value. Omitting
     // `sortValue` is what makes the header unsortable; `exportValue` returning
     // empty keeps a column of identical link text out of every CSV.
@@ -664,27 +710,6 @@ const COLUMNS: ColumnDef<EventRow>[] = [
           className="inline-flex size-control-sm items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Pencil className="size-4" aria-hidden />
-        </Link>
-        <Link
-          href={`/dashboard/events/${row.id}/analytics`}
-          onClick={(event) => event.stopPropagation()}
-          aria-label={`Analytics for ${row.title}`}
-          title="Analytics"
-          className="inline-flex size-control-sm items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <BarChart3 className="size-4" aria-hidden />
-        </Link>
-        {/* The third door: start a new event pre-filled from this one. It was
-            only reachable by selecting a row and finding "Duplicate" in the bulk
-            bar — an organiser looking at last month's show did not see it. */}
-        <Link
-          href={`/dashboard/events/new?from=${encodeURIComponent(row.id)}`}
-          onClick={(event) => event.stopPropagation()}
-          aria-label={`Clone ${row.title}`}
-          title={CLONE_HINT}
-          className="inline-flex size-control-sm items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <CopyPlus className="size-4" aria-hidden />
         </Link>
       </div>
     ),
