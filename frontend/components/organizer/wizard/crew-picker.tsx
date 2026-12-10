@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils/cn';
  *
  * ── IT ONLY CHOOSES. IT NEVER OWNS THE PEOPLE ────────────────────────────
  *
- * The roster lives at /dashboard/crew and is reused across every event; this
+ * The roster lives at /dashboard/team?tab=crew and is reused across every event; this
  * control picks from it. That split is the whole reason the feature is worth
  * building — a promoter running the same night monthly adds their resident
  * once, not twelve times.

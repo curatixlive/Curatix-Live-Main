@@ -251,7 +251,7 @@ export function CommunityEditor() {
               </p>
               <div>
                 <Button variant="outline" asChild className="gap-1.5">
-                  <Link href="/dashboard/crew">
+                  <Link href="/dashboard/team?tab=crew">
                     <Users className="size-4" aria-hidden />
                     Manage team members
                   </Link>

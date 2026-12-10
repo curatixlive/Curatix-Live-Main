@@ -39,7 +39,7 @@ describe('ORGANIZER_NAV_GROUPS', () => {
     ).toEqual([
       ['Event', ['All Events', 'Create Event', 'Community Page']],
       ['Business', ['Bookings', 'Customers', 'Promotions', 'Campaigns']],
-      ['Operations', ['Crew', 'Team', 'Check-in']],
+      ['Operations', ['Team & Crew', 'Check-in']],
       ['Finance', ['Payouts', 'Refunds']],
       ['Insights', ['Analytics', 'Reviews', 'Activity']],
     ]);

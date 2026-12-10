@@ -1,15 +1,6 @@
-import type { Metadata } from 'next';
-import { CrewRoster } from '@/components/organizer/crew';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'Crew' };
-
-/**
- * The people an organizer puts on stage.
- *
- * Its own section rather than a tab inside an event, because the roster is
- * REUSED: add a resident DJ once and pick them for every night. The event
- * wizard only chooses from this list; it never creates the people.
- */
+/** Crew moved into the Team tab. Old links and bookmarks land on the right half. */
 export default function OrganizerCrewPage() {
-  return <CrewRoster />;
+  redirect('/dashboard/team?tab=crew');
 }

@@ -14,7 +14,6 @@ import {
   Undo2,
   Users,
   UserCog,
-  UsersRound,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
@@ -85,16 +84,10 @@ export const ORGANIZER_SECTIONS: OrganizerSection[] = [
     hint: 'Orders across your events, by customer or payment reference',
   },
   {
-    href: '/dashboard/crew',
-    label: 'Crew',
-    icon: UsersRound,
-    hint: 'The people you put on stage, reusable across every event',
-  },
-  {
     href: '/dashboard/team',
-    label: 'Team',
+    label: 'Team & Crew',
     icon: UserCog,
-    hint: 'People who help run every event, and what each can see',
+    hint: 'People who help run your events, and the people you put on stage',
   },
   {
     href: '/dashboard/customers',
@@ -249,11 +242,7 @@ export const ORGANIZER_NAV_GROUPS: OrganizerNavGroup[] = [
     id: 'operations',
     label: 'Operations',
     icon: UserCog,
-    items: [
-      navItem('/dashboard/crew', 'Crew'),
-      navItem('/dashboard/team', 'Team'),
-      navItem('/dashboard/check-in', 'Check-in'),
-    ],
+    items: [navItem('/dashboard/team', 'Team & Crew'), navItem('/dashboard/check-in', 'Check-in')],
   },
   {
     id: 'finance',
