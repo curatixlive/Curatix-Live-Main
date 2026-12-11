@@ -470,3 +470,15 @@
   color: rgb(var(--muted-foreground) / 0.56);
   opacity: 0.62;
 }
+
+/* iOS Safari zooms the whole page when a field under 16px takes focus, and
+   leaves it zoomed. The organiser tables and filters use 12-14px fields on
+   purpose on a desktop; on a touch screen they are floored at 16px. Outside
+   @layer so a Tailwind `text-caption` on the field cannot win. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
