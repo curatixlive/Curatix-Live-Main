@@ -321,7 +321,7 @@ function AttendeeRowView({ row }: { row: AttendeeRow }) {
             <Mail className="size-4 shrink-0" aria-hidden />
             <a
               href={`mailto:${row.holder_email}`}
-              className="truncate underline decoration-border underline-offset-4 hover:text-foreground"
+              className="block truncate py-3 underline decoration-border underline-offset-4 hover:text-foreground sm:py-0"
             >
               {row.holder_email}
             </a>
@@ -336,7 +336,7 @@ function AttendeeRowView({ row }: { row: AttendeeRow }) {
             <Phone className="size-4 shrink-0" aria-hidden />
             <a
               href={`tel:${row.phone}`}
-              className="underline decoration-border underline-offset-4 hover:text-foreground"
+              className="block py-3 underline decoration-border underline-offset-4 hover:text-foreground sm:py-0"
             >
               {row.phone}
             </a>
