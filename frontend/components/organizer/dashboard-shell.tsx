@@ -300,7 +300,7 @@ export function TopBar({
         type="button"
         onClick={onOpenSearch}
         aria-label="Search events, bookings and customers"
-        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white transition-colors duration-fast hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 sm:hidden"
+        className="inline-flex size-control shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white transition-colors duration-fast hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 sm:hidden"
       >
         <Search className="size-4" aria-hidden />
       </button>

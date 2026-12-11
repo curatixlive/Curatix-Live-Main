@@ -200,7 +200,7 @@ export function Customers() {
               title={entry.hint}
               onClick={() => setParam('segment', entry.id)}
               className={cn(
-                'inline-flex h-control-sm items-center rounded-full border px-pill text-label transition-colors duration-fast',
+                'inline-flex h-control items-center rounded-full border px-pill text-label transition-colors duration-fast sm:h-control-sm',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 active
                   ? 'border-nav-active bg-nav-active text-nav-active-foreground hover:bg-nav-active-hover'

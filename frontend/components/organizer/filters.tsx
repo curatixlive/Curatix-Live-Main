@@ -338,7 +338,7 @@ export function DateRangeFilter({
                     onCustom({ from: '', to: '' });
                     setOpen(false);
                   }}
-                  className="flex min-h-control-sm w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-body-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  className="flex min-h-control w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-body-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-control-sm"
                 >
                   <span
                     className="inline-flex size-4 shrink-0 items-center justify-center text-primary"
@@ -366,7 +366,7 @@ export function DateRangeFilter({
                   onPreset('');
                   onCustom({ ...custom, from: fromDateInput(event.target.value, 'start') });
                 }}
-                className="h-control-sm min-w-0 flex-1 rounded-full border border-input bg-surface px-3 text-caption text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-control min-w-0 flex-1 rounded-full border border-input bg-surface px-3 text-caption text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-control-sm"
               />
             </label>
             <label className="flex items-center gap-2 px-2 text-caption">
@@ -379,7 +379,7 @@ export function DateRangeFilter({
                   onPreset('');
                   onCustom({ ...custom, to: fromDateInput(event.target.value, 'end') });
                 }}
-                className="h-control-sm min-w-0 flex-1 rounded-full border border-input bg-surface px-3 text-caption text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-control min-w-0 flex-1 rounded-full border border-input bg-surface px-3 text-caption text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-control-sm"
               />
             </label>
           </div>
@@ -392,7 +392,7 @@ export function DateRangeFilter({
                 onCustom({ from: '', to: '' });
                 setOpen(false);
               }}
-              className="mt-1 flex min-h-control-sm w-full items-center rounded-md px-2 py-1.5 text-left text-caption text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="mt-1 flex min-h-control w-full items-center rounded-md px-2 py-1.5 text-left text-caption text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-control-sm"
             >
               Clear date filter
             </button>
@@ -447,7 +447,7 @@ export function FilterChips({
       {chips.map((chip) => (
         <span
           key={chip.key}
-          className="inline-flex h-control-sm items-center gap-1 rounded-full bg-nav-active pl-3 pr-1 text-caption font-medium text-nav-active-foreground animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none sm:h-8"
+          className="inline-flex h-control items-center gap-1 rounded-full bg-nav-active pl-3 pr-1 text-caption font-medium text-nav-active-foreground animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none sm:h-8"
         >
           {chip.label}
           <button
@@ -464,7 +464,7 @@ export function FilterChips({
         <button
           type="button"
           onClick={onClearAll}
-          className="inline-flex h-control-sm items-center rounded-full px-2 text-caption text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8"
+          className="inline-flex h-control items-center rounded-full px-2 text-caption text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8"
         >
           Clear all
         </button>

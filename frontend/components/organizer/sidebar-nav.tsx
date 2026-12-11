@@ -96,7 +96,7 @@ export function SidebarNav({
                 onClick={() => toggle(group.id)}
                 aria-expanded={open}
                 aria-controls={panelId}
-                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-caption font-semibold uppercase tracking-wider text-white/50 transition-colors duration-fast hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+                className="flex min-h-control w-full items-center justify-between rounded-lg px-3 py-2 text-caption font-semibold uppercase tracking-wider text-white/50 transition-colors duration-fast hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 lg:min-h-0"
               >
                 {group.label}
                 <ChevronDown
