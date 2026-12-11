@@ -68,7 +68,17 @@ describe('DataGrid sticky header and pinned columns', () => {
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
     const spy = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockReturnValue({ top: 180, left: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) });
+      .mockReturnValue({
+        top: 180,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        width: 0,
+        height: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
 
     function HeightHarness({ hasFooter }: { hasFooter: boolean }) {
       const table = useDataTable({

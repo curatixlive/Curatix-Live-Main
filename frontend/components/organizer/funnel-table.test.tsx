@@ -82,14 +82,14 @@ describe('the funnel table never invents a measurement', () => {
     funnelState.rows = [row({ bookings_started: 8, bookings_paid: 6, conversion_pct: 75 })];
     render(<FunnelTable />);
 
-    expect(screen.getByText('75.0%')).toBeTruthy();
+    expect(screen.getAllByText('75.0%').length).toBeGreaterThan(0);
   });
 
   it('says an event has no tickets set up rather than drawing a 0% ring', () => {
     funnelState.rows = [row({ capacity: 0, quota_fill_pct: null })];
     render(<FunnelTable />);
 
-    expect(screen.getByText(/no tickets set up/i)).toBeTruthy();
+    expect(screen.getAllByText(/no tickets set up/i).length).toBeGreaterThan(0);
   });
 
   it('does not carry an impressions, views, cart or CTR column', () => {

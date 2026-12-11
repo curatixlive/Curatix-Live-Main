@@ -6,6 +6,7 @@ import { Button, ProgressRing } from '@/components/ui';
 import { EmptyState, ErrorState, Skeleton } from '@/components/organizer/primitives';
 import { StatusBadge } from '@/components/organizer/status-badge';
 import { formatMoney } from '@/lib/discovery/format';
+import { exportFunnel } from '@/lib/organizer/analytics-csv';
 import { useOrganizerFunnel } from '@/lib/organizer/queries';
 import type { OrganizerFunnelRow } from '@/lib/api/organizer';
 
@@ -55,15 +56,47 @@ export function FunnelTable() {
     <section className="flex flex-col gap-stack">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-body font-semibold text-foreground">Conversion by event</h2>
-        <p className="text-caption text-muted-foreground">
-          Every figure is a count of real bookings and tickets
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="hidden text-caption text-muted-foreground sm:block">
+            Every figure is a count of real bookings and tickets
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={rows.length === 0}
+            onClick={() => exportFunnel(rows)}
+            className="shrink-0 text-muted-foreground"
+          >
+            CSV
+          </Button>
+        </div>
       </div>
+
+      {/* Phones get one card per event: eight numeric columns scrolled sideways
+          hide the figure you came for. The table is the same data from md up. */}
+      <ul className="flex flex-col gap-stack md:hidden" aria-label="Conversion by event">
+        {query.isPending
+          ? Array.from({ length: 3 }, (_, index) => (
+              <li key={index}>
+                <Skeleton className="h-28 w-full rounded-xl" />
+              </li>
+            ))
+          : rows.map((row) => <FunnelCard key={row.id} row={row} />)}
+        {!query.isPending && rows.length === 0 ? (
+          <li>
+            <EmptyState
+              title="No events yet"
+              body="Conversion appears here once an event has taken its first booking."
+            />
+          </li>
+        ) : null}
+      </ul>
 
       {/* The table scrolls INSIDE its own container rather than letting the
           page scroll sideways — eight numeric columns do not fit a phone, and
           a dashboard whose body scrolls horizontally loses the sidebar. */}
-      <div className="relative overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
+      <div className="relative hidden overflow-x-auto rounded-xl border border-border bg-surface shadow-sm md:block">
         <table className="w-full min-w-[52rem] border-collapse text-body-sm">
           <caption className="sr-only">
             Conversion, quota fill and repeat-attendee share for each of your events
@@ -222,5 +255,45 @@ function SkeletonRow() {
         </td>
       ))}
     </tr>
+  );
+}
+
+function FunnelCard({ row }: { row: OrganizerFunnelRow }) {
+  const fact = (label: string, value: React.ReactNode) => (
+    <div className="min-w-0">
+      <dt className="text-caption text-muted-foreground">{label}</dt>
+      <dd className="truncate text-body-sm font-medium tabular-nums text-foreground">{value}</dd>
+    </div>
+  );
+  return (
+    <li className="rounded-xl border border-border bg-surface p-card shadow-sm">
+      <div className="flex items-start justify-between gap-2">
+        <Link
+          href={`/dashboard/events/${row.id}/analytics`}
+          className="min-w-0 rounded font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {row.title}
+        </Link>
+        <StatusBadge status={row.status} />
+      </div>
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+        {fact('Started', row.bookings_started.toLocaleString('en-IN'))}
+        {fact('Paid', row.bookings_paid.toLocaleString('en-IN'))}
+        {fact('Conversion', <Percent value={row.conversion_pct} />)}
+        {fact(
+          'Sold',
+          `${row.tickets_sold.toLocaleString('en-IN')} / ${row.capacity.toLocaleString('en-IN')}`,
+        )}
+        {fact(
+          'Quota fill',
+          row.quota_fill_pct === null ? (
+            <NotMeasured hint="No tickets set up" />
+          ) : (
+            `${Math.round(row.quota_fill_pct)}%`
+          ),
+        )}
+        {fact('Revenue', formatMoney(row.revenue_minor))}
+      </dl>
+    </li>
   );
 }

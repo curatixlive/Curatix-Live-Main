@@ -10,13 +10,15 @@ import type { SeriesMetric } from '@/lib/api/organizer';
 import {
   useAudience,
   useBreakdown,
-  useEventRows,
+  useOrganizerFunnel,
   useOverview,
   useTimeseries,
 } from '@/lib/organizer/queries';
 import { EmptyState, ErrorState, Panel, Percent, Skeleton } from './primitives';
 import { cn } from '@/lib/utils/cn';
 import { FunnelTable } from './funnel-table';
+import { Download } from 'lucide-react';
+import { exportBreakdown, exportSeries } from '@/lib/organizer/analytics-csv';
 import { openPicker } from '@/lib/utils/open-picker';
 
 /**
@@ -99,93 +101,6 @@ export function Analytics() {
     <div className="flex flex-col gap-stack-lg">
       <div className="flex flex-wrap items-center gap-stack">
         <h1 className="text-h3 md:text-h2">Analytics</h1>
-        <div
-          role="radiogroup"
-          aria-label="Date range"
-          className="ml-auto flex rounded-full border border-border bg-surface p-0.5"
-        >
-          {RANGES.map((preset) => (
-            <Button
-              key={preset.days}
-              type="button"
-              variant="ghost"
-              size="sm"
-              role="radio"
-              aria-checked={!range && days === preset.days}
-              onClick={() => {
-                setDays(preset.days);
-                setRange(null);
-              }}
-              className={cn(
-                'px-3',
-                // The applied filter wears the warm "you are here" pill, never
-                // a second filled action.
-                !range && days === preset.days
-                  ? 'bg-nav-active text-nav-active-foreground hover:bg-nav-active-hover'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {preset.label}
-            </Button>
-          ))}
-        </div>
-
-        {/* A chosen range, beside the named ones rather than hidden behind a
-            toggle: an organizer reconciling a payout or a month's takings
-            wants specific dates, and making them open a menu first is a step
-            for no reason. Two native date inputs — the platform's own picker
-            is keyboard-accessible, localised and understood, and a bespoke
-            calendar here would be a second, worse one to maintain. */}
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-          <label className="sr-only" htmlFor="analytics-from">
-            From
-          </label>
-          <input
-            id="analytics-from"
-            type="date"
-            onClick={openPicker}
-            max={range?.to ?? istToday()}
-            value={range?.from ?? ''}
-            onChange={(event) => {
-              const from = event.target.value;
-              if (!from) return setRange(null);
-              setRange({ from, to: range?.to && range.to >= from ? range.to : istToday() });
-            }}
-            className="h-control min-w-0 flex-1 rounded-full border border-border bg-surface px-3 text-body-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none"
-          />
-          <span aria-hidden className="text-caption text-muted-foreground">
-            to
-          </span>
-          <label className="sr-only" htmlFor="analytics-to">
-            To
-          </label>
-          <input
-            id="analytics-to"
-            type="date"
-            onClick={openPicker}
-            min={range?.from}
-            max={istToday()}
-            value={range?.to ?? ''}
-            onChange={(event) => {
-              const to = event.target.value;
-              if (!to || !range?.from) return;
-              setRange({ from: range.from, to });
-            }}
-            disabled={!range?.from}
-            className="h-control min-w-0 flex-1 rounded-full border border-border bg-surface px-3 text-body-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:flex-none"
-          />
-          {range ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setRange(null)}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              Clear
-            </Button>
-          ) : null}
-        </div>
       </div>
 
       {/* Six KPIs. Every rate renders a dash rather than 0% when its
@@ -231,13 +146,113 @@ export function Analytics() {
         </ul>
       )}
 
-      <div className="grid grid-cols-1 gap-stack-lg xl:grid-cols-3">
-        {METRICS.map((metric) => (
-          <Trend key={metric.id} metric={metric} days={effectiveDays} end={effectiveEnd} />
-        ))}
-      </div>
+      <section aria-labelledby="sales-revenue-heading" className="flex flex-col gap-stack">
+        <div className="flex flex-wrap items-center gap-stack">
+          <h2 id="sales-revenue-heading" className="text-h4 font-semibold text-foreground">
+            Sales &amp; Revenue
+          </h2>
+          <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center gap-stack">
+            <div
+              role="radiogroup"
+              aria-label="Date range"
+              className="flex rounded-full border border-border bg-surface p-0.5"
+            >
+              {RANGES.map((preset) => (
+                <Button
+                  key={preset.days}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  role="radio"
+                  aria-checked={!range && days === preset.days}
+                  onClick={() => {
+                    setDays(preset.days);
+                    setRange(null);
+                  }}
+                  className={cn(
+                    'px-3',
+                    // The applied filter wears the warm "you are here" pill, never
+                    // a second filled action.
+                    !range && days === preset.days
+                      ? 'bg-nav-active text-nav-active-foreground hover:bg-nav-active-hover'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {preset.label}
+                </Button>
+              ))}
+            </div>
 
-      <div className="grid grid-cols-1 gap-stack-lg lg:grid-cols-2 xl:grid-cols-3">
+            {/* A chosen range, beside the named ones rather than hidden behind a
+            toggle: an organizer reconciling a payout or a month's takings
+            wants specific dates, and making them open a menu first is a step
+            for no reason. Two native date inputs — the platform's own picker
+            is keyboard-accessible, localised and understood, and a bespoke
+            calendar here would be a second, worse one to maintain. */}
+            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+              <label className="sr-only" htmlFor="analytics-from">
+                From
+              </label>
+              <input
+                id="analytics-from"
+                type="date"
+                onClick={openPicker}
+                max={range?.to ?? istToday()}
+                value={range?.from ?? ''}
+                onChange={(event) => {
+                  const from = event.target.value;
+                  if (!from) return setRange(null);
+                  setRange({ from, to: range?.to && range.to >= from ? range.to : istToday() });
+                }}
+                className="h-control min-w-0 flex-1 rounded-full border border-border bg-surface px-3 text-body-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none"
+              />
+              <span aria-hidden className="text-caption text-muted-foreground">
+                to
+              </span>
+              <label className="sr-only" htmlFor="analytics-to">
+                To
+              </label>
+              <input
+                id="analytics-to"
+                type="date"
+                onClick={openPicker}
+                min={range?.from}
+                max={istToday()}
+                value={range?.to ?? ''}
+                onChange={(event) => {
+                  const to = event.target.value;
+                  if (!to || !range?.from) return;
+                  setRange({ from: range.from, to });
+                }}
+                disabled={!range?.from}
+                className="h-control min-w-0 flex-1 rounded-full border border-border bg-surface px-3 text-body-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:flex-none"
+              />
+              {range ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setRange(null)}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  Clear
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+        <p className="text-caption text-muted-foreground">
+          Controls the daily trend window below; KPIs are today vs yesterday and breakdowns reflect
+          all-time totals.
+        </p>
+        <div className="grid grid-cols-1 gap-stack-lg xl:grid-cols-3">
+          {METRICS.map((metric) => (
+            <Trend key={metric.id} metric={metric} days={effectiveDays} end={effectiveEnd} />
+          ))}
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-stack-lg md:grid-cols-2 xl:grid-cols-3">
         <Breakdown
           by="revenue_by_event"
           title="Revenue by event"
@@ -250,7 +265,7 @@ export function Analytics() {
           subtitle="Where your buyers are"
           money
         />
-        <BookingStatuses />
+        <BookingStatuses className="md:col-span-2 xl:col-span-1" />
       </div>
 
       <FunnelTable />
@@ -312,6 +327,19 @@ function Trend({
       // Says WHICH window, not just how long. "Last 30 days" under a chart of
       // a chosen range would be a caption contradicting the control above it.
       subtitle={end ? `${days} days to ${end}` : `Last ${days} days`}
+      actions={
+        <CsvButton
+          disabled={!series.data?.points.length}
+          onClick={() =>
+            exportSeries(
+              metric.id,
+              metric.money,
+              series.data?.points ?? [],
+              end ? `${days}d-to-${end}` : `last-${days}d`,
+            )
+          }
+        />
+      }
     >
       <div className="p-card">
         {series.isError ? (
@@ -343,7 +371,23 @@ function Breakdown({
 }) {
   const breakdown = useBreakdown(by, 8);
   return (
-    <Panel title={title} subtitle={subtitle}>
+    <Panel
+      title={title}
+      subtitle={subtitle}
+      actions={
+        <CsvButton
+          disabled={!breakdown.data?.items.length}
+          onClick={() =>
+            exportBreakdown(
+              title,
+              by === 'revenue_by_city' ? 'City' : 'Event',
+              Boolean(money),
+              breakdown.data?.items ?? [],
+            )
+          }
+        />
+      }
+    >
       <div className="p-card">
         {breakdown.isError ? (
           <ErrorState onRetry={() => void breakdown.refetch()} className="px-0 py-0" />
@@ -368,10 +412,22 @@ function Breakdown({
  * cancellation is destructive. Four closed values, four distinct tones — the
  * only shape the donut is safe for (see `charts.tsx`).
  */
-function BookingStatuses() {
+function BookingStatuses({ className }: { className?: string }) {
   const breakdown = useBreakdown('bookings_by_status', 8);
   return (
-    <Panel title="Bookings by status" subtitle="Paid, reserved, expired and cancelled">
+    <Panel
+      title="Bookings by status"
+      subtitle="Paid, reserved, expired and cancelled"
+      className={className}
+      actions={
+        <CsvButton
+          disabled={!breakdown.data?.items.length}
+          onClick={() =>
+            exportBreakdown('bookings-by-status', 'Status', false, breakdown.data?.items ?? [])
+          }
+        />
+      }
+    >
       <div className="p-card">
         {breakdown.isError ? (
           <ErrorState onRetry={() => void breakdown.refetch()} className="px-0 py-0" />
@@ -405,7 +461,9 @@ function BookingStatuses() {
  * them. BACKLOG item 26.
  */
 function TopEvents() {
-  const query = useEventRows({});
+  // The conversion table's own query — one cache entry, one request, where this
+  // used to issue a second list read for the same events.
+  const query = useOrganizerFunnel();
   const rows = query.data?.pages.flatMap((page) => page.data) ?? [];
   const ranked = [...rows].sort((a, b) => b.revenue_minor - a.revenue_minor).slice(0, 6);
 
@@ -435,7 +493,7 @@ function TopEvents() {
           <ol className="divide-y divide-border">
             {ranked.map((row, index) => {
               const sellThrough =
-                row.capacity > 0 ? Math.round((row.sold / row.capacity) * 100) : null;
+                row.capacity > 0 ? Math.round((row.tickets_sold / row.capacity) * 100) : null;
               return (
                 <li key={row.id}>
                   <Link
@@ -450,7 +508,7 @@ function TopEvents() {
                         {row.title}
                       </span>
                       <span className="block text-caption tabular-nums text-muted-foreground">
-                        {row.sold} sold
+                        {row.tickets_sold} sold
                         {sellThrough !== null ? ` · ${sellThrough}% of capacity` : ''}
                       </span>
                       {sellThrough !== null ? (
@@ -474,5 +532,21 @@ function TopEvents() {
         </>
       )}
     </Panel>
+  );
+}
+
+function CsvButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      onClick={onClick}
+      disabled={disabled}
+      className="shrink-0 text-muted-foreground"
+    >
+      <Download className="size-3.5" aria-hidden />
+      CSV
+    </Button>
   );
 }

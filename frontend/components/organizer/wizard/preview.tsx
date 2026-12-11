@@ -81,9 +81,7 @@ function previewTargetFor(field: Element): string | null {
     return /^question-/.test(id) ? '#tickets' : '#scene-venue';
   }
   // Date, time and session fields change the date line under the title.
-  if (
-    /^(schedule-|single-session|session-|builder-|apply-|recurrence-)/.test(id)
-  ) {
+  if (/^(schedule-|single-session|session-|builder-|apply-|recurrence-)/.test(id)) {
     return 'h1';
   }
   if (/^(quick-crew|crew-)/.test(id)) return '#lineup-heading, #scene-about';

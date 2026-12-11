@@ -55,10 +55,11 @@ export function SidebarNav({
     const owner = ORGANIZER_NAV_GROUPS.find((group) =>
       group.items.some((item) => isSectionActive(pathname, item.href)),
     );
-    if (owner) setClosed((current) => (current[owner.id] ? { ...current, [owner.id]: false } : current));
+    if (owner)
+      setClosed((current) => (current[owner.id] ? { ...current, [owner.id]: false } : current));
   }, [pathname]);
 
-  const renderLink = (item: (typeof ORGANIZER_NAV_HOME)) => {
+  const renderLink = (item: typeof ORGANIZER_NAV_HOME) => {
     const active = isSectionActive(pathname, item.href);
     return (
       <Link

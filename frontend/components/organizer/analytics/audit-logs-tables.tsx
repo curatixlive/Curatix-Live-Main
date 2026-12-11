@@ -559,7 +559,7 @@ function CouponUsage({ data, eventId }: { data: EventAnalytics; eventId: string 
       <div
         role="group"
         aria-label="Coupon statistics"
-        className="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2 sm:gap-4"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4"
       >
         <StatCard
           icon={TicketPercent}

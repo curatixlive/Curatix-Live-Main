@@ -110,7 +110,7 @@ function Feedback({ data, eventId }: { data: EventAnalytics; eventId: string }) 
       <div
         role="group"
         aria-label="Audience and feedback cards"
-        className="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2 sm:gap-4"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4"
       >
         <div className={cn(CARD, CARD_PAD, 'flex min-w-0 flex-col gap-3')}>
           <span className="flex items-center gap-2 text-body-sm text-muted-foreground">
