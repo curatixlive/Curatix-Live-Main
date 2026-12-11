@@ -8,6 +8,7 @@ import { useLastEventSuggestions } from '@/lib/organizer/last-event';
 import { CalendarDays, ExternalLink, MapPin } from 'lucide-react';
 import {
   DESCRIPTION_SOFT_MAX,
+  clampDescription,
   CITY_MAX,
   TITLE_MAX,
   VENUE_MAX,
@@ -112,10 +113,10 @@ export function BasicsStep({ draft, update, issues }: StepProps) {
           label="Description"
           hideLabel
           value={draft.description}
-          onChange={(description) => update({ description })}
+          onChange={(description) => update({ description: clampDescription(description) })}
           suggestion={last.description}
           softMax={DESCRIPTION_SOFT_MAX}
-          overHint={`Past ${DESCRIPTION_SOFT_MAX} characters people stop reading — but this saves and publishes exactly as written.`}
+          hint={`Up to ${DESCRIPTION_SOFT_MAX} characters. Anything longer is trimmed automatically.`}
         />
       </AccordionCard>
 

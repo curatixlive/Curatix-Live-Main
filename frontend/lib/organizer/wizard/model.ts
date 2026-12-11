@@ -893,6 +893,18 @@ export const CITY_MAX = 120;
  */
 export const DESCRIPTION_SOFT_MAX = 1200;
 
+/**
+ * THE DESCRIPTION IS TRIMMED TO THE LIMIT, NOT JUST WARNED ABOUT.
+ *
+ * The note above records why it used to be advisory: drafts saved between the
+ * old 2000 and 1200 would have been silently cut. Organisers asked for the
+ * opposite — type or paste past the limit and have it trimmed for them rather
+ * than chased by a warning. So the field trims as you type or paste, and the
+ * create/patch payloads trim again, which also covers an older, longer draft
+ * the moment it is next saved.
+ */
+export const clampDescription = (value: string): string => value.slice(0, DESCRIPTION_SOFT_MAX);
+
 /* Content-field caps. Every one is the column's own `max_length`, so the
  * counter turns red at exactly the point the API would refuse. */
 export const SHORT_DESCRIPTION_MAX = 200;
@@ -2098,7 +2110,7 @@ export function toCreateInput(draft: Draft): CreateEventInput {
   return {
     organization_id: draft.organizationId,
     title: draft.title.trim(),
-    description: draft.description,
+    description: clampDescription(draft.description),
     venue: draft.venue.trim(),
     city: draft.city.trim(),
     // OMITTED when blank rather than sent as `''`. The server's field is a
@@ -2137,7 +2149,7 @@ export function toPatchInput(draft: Draft): UpdateEventInput {
   return {
     version: draft.version,
     title: draft.title.trim(),
-    description: draft.description,
+    description: clampDescription(draft.description),
     venue: draft.venue.trim(),
     city: draft.city.trim(),
     address: draft.address.trim(),

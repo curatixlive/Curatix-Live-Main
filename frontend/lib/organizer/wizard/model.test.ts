@@ -99,6 +99,17 @@ describe('validate', () => {
     expect(issues.find((issue) => issue.field === 'startsAt')?.message).toMatch(/future/);
   });
 
+  it('does not judge a SAVED event on its start time, so a price change is not blocked', () => {
+    const issues = validate(draftWith({ startsAt: PAST, eventId: 'evt-1' }), NOW);
+    expect(issues.find((issue) => issue.field === 'startsAt')).toBeUndefined();
+  });
+
+  it('trims a description to the limit on the way out', () => {
+    const long = 'x'.repeat(DESCRIPTION_SOFT_MAX + 300);
+    const body = toPatchInput(draftWith({ description: long }));
+    expect(body.description).toHaveLength(DESCRIPTION_SOFT_MAX);
+  });
+
   it('rejects an end before the start', () => {
     const issues = validate(draftWith({ endsAt: '2026-11-30T19:00' }), NOW);
     expect(issues.find((issue) => issue.field === 'endsAt')?.message).toMatch(/after the start/);
@@ -552,7 +563,7 @@ describe('content fields', () => {
  * the server would ever have done: `description` has no `max_length` on either
  * serializer.
  */
-describe('the description cap is a guideline, not a limit', () => {
+describe('the description is trimmed to the 1200 limit', () => {
   const OVER = 'x'.repeat(DESCRIPTION_SOFT_MAX + 800);
 
   it('is 1200, the product number', () => {
@@ -575,11 +586,12 @@ describe('the description cap is a guideline, not a limit', () => {
     expect(publishBlockers(draft)).toEqual([]);
   });
 
-  it('sends the whole description, never a truncated one', () => {
-    // Truncating at the boundary would destroy work the organizer can still
-    // see on screen — the single worst outcome available on this field.
-    expect(toPatchInput(draftWith({ description: OVER })).description).toBe(OVER);
-    expect(toCreateInput(draftWith({ description: OVER })).description).toBe(OVER);
+  it('trims an over-length description to the limit when it is sent', () => {
+    // Organisers asked for this: anything past the limit is cut for them, which
+    // also covers an older draft saved when the limit was 2000.
+    const trimmed = OVER.slice(0, DESCRIPTION_SOFT_MAX);
+    expect(toPatchInput(draftWith({ description: OVER })).description).toBe(trimmed);
+    expect(toCreateInput(draftWith({ description: OVER })).description).toBe(trimmed);
   });
 });
 
