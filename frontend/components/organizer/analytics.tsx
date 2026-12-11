@@ -20,6 +20,7 @@ import { FunnelTable } from './funnel-table';
 import { Download } from 'lucide-react';
 import { exportBreakdown, exportSeries } from '@/lib/organizer/analytics-csv';
 import { openPicker } from '@/lib/utils/open-picker';
+import { rangeCaption } from '@/lib/organizer/range-caption';
 
 /**
  * Analytics.
@@ -326,7 +327,7 @@ function Trend({
       title={metric.label}
       // Says WHICH window, not just how long. "Last 30 days" under a chart of
       // a chosen range would be a caption contradicting the control above it.
-      subtitle={end ? `${days} days to ${end}` : `Last ${days} days`}
+      subtitle={end ? rangeCaption(days, end) : `Last ${days} days`}
       actions={
         <CsvButton
           disabled={!series.data?.points.length}
