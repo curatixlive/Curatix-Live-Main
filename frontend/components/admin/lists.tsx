@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ExternalLink, ShieldCheck, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -31,6 +31,7 @@ import {
   fetchPaymentGateway,
 } from '@/lib/api/admin';
 import { errorMessage } from '@/lib/api/errors';
+import { cursorFromNextLink } from '@/lib/api/events';
 import { formatEventDate, formatMoney } from '@/lib/discovery/format';
 import { cn } from '@/lib/utils/cn';
 import { useDebouncedValue } from '@/lib/utils/use-debounced-value';
@@ -201,14 +202,18 @@ export function OrganizationsList() {
   const search = useDebouncedValue(term.trim(), 250);
   const dates = useConsoleDateWindow();
 
-  const { data, isPending } = useQuery({
+  const query = useInfiniteQuery({
     // SERVER-side, not the table's own box. This list is cursor-paginated, so
     // searching the loaded page looks exactly like searching the platform and
     // silently is not — which is how an operator concludes an organisation
     // does not exist.
     queryKey: ['admin-organizations', { search, dates: dates.key }],
-    queryFn: () => fetchAdminOrganizations({ q: search || undefined, ...dates.window }),
+    queryFn: ({ pageParam }) =>
+      fetchAdminOrganizations({ q: search || undefined, ...dates.window, cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => cursorFromNextLink(last.meta.next),
   });
+  const rows = query.data?.pages.flatMap((page) => page.data) ?? [];
 
   const columns: Column<AdminOrganization>[] = [
     {
@@ -271,10 +276,11 @@ export function OrganizationsList() {
   return (
     <ListPage title="Organizations" description="Every organization on the platform.">
       <DataTable
-        rows={data?.data ?? []}
+        rows={rows}
         columns={columns}
-        loading={isPending}
-        hasMore={Boolean(data?.meta.next)}
+        loading={query.isPending}
+        hasMore={query.hasNextPage}
+        onLoadMore={() => void query.fetchNextPage()}
         highlightId={highlight}
         search={term}
         onSearchChange={setTerm}
@@ -362,10 +368,13 @@ export function SettlementsList() {
   const client = useQueryClient();
   const { toast } = useToast();
 
-  const { data, isPending } = useQuery({
+  const query = useInfiniteQuery({
     queryKey: ['admin-settlements', status],
-    queryFn: () => fetchAdminSettlements({ status }),
+    queryFn: ({ pageParam }) => fetchAdminSettlements({ status, cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => cursorFromNextLink(last.meta.next),
   });
+  const rows = query.data?.pages.flatMap((page) => page.data) ?? [];
 
   // Which gateways can actually PAY an organizer — configured on the server AND
   // supported by the adapter. Cashfree takes payments but cannot pay out yet, so
@@ -480,10 +489,11 @@ export function SettlementsList() {
       description="Organizer payouts. Nothing is paid until you approve it and pick the gateway; approving never pays twice."
     >
       <DataTable
-        rows={data?.data ?? []}
+        rows={rows}
         columns={columns}
-        loading={isPending}
-        hasMore={Boolean(data?.meta.next)}
+        loading={query.isPending}
+        hasMore={query.hasNextPage}
+        onLoadMore={() => void query.fetchNextPage()}
         searchPlaceholder="Search by event…"
         emptyTitle={status === 'failed' ? 'No failed payouts' : 'No settlements yet'}
         emptyBody={

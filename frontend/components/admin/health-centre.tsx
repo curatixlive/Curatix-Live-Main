@@ -266,7 +266,10 @@ function Banner({ degraded, fakes }: { degraded: HealthCheck[]; fakes: HealthChe
           </p>
           <p className="text-caption text-destructive-subtle-foreground">
             {degraded.map((check) => LABELS[check.name] ?? check.name).join(', ')} failed a live
-            probe just now. The platform is affected.
+            probe just now.{' '}
+            {degraded.every((check) => check.name === 'cache')
+              ? 'Pages are served from the database, so it is slower rather than wrong.'
+              : 'The platform is affected.'}
           </p>
         </div>
       </div>

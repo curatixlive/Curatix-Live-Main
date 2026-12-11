@@ -14,7 +14,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import { Modal, ModalContent } from '@/components/ui/modal';
+import { Modal, ModalContent, ModalDescription, ModalTitle } from '@/components/ui/modal';
 import {
   fetchAdminOrganizations,
   fetchAdminPayments,
@@ -239,9 +239,14 @@ export function AdminCommandPalette({
       <ModalContent
         ref={panelRef}
         onKeyDown={onKeyDown}
-        aria-label="Console search"
         className="top-24 max-w-xl translate-y-0 gap-0 p-0"
       >
+        {/* Radix names the dialog from its title; an aria-label alone left it
+            unnamed and logged a console error on every open. */}
+        <ModalTitle className="sr-only">Console search</ModalTitle>
+        <ModalDescription className="sr-only">
+          Jump to a section, organization, user, payment or event.
+        </ModalDescription>
         {/* `pr-12` clears the ModalContent close button, which sits at
             `right-4 top-4` and otherwise lands on top of the input's own text
             and the fetching spinner. */}

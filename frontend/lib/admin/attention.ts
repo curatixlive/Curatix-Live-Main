@@ -95,11 +95,20 @@ export function useAdminAttention() {
     // alarm — see `apps/console/health.py`.
     for (const check of health.data?.checks ?? []) {
       if (check.status !== 'degraded') continue;
+      // The cache never decides readiness: every read path is cache-ASIDE and
+      // falls through to the database, so a degraded cache is slower, not
+      // wrong. Saying "the platform is affected" about it is an overstatement
+      // an operator would learn to discount on the one banner that matters.
+      const isCache = check.name === 'cache';
       items.push({
         id: `health:${check.name}`,
-        severity: 'critical',
+        severity: isCache ? 'warning' : 'critical',
         title: `${check.name} is degraded`,
-        detail: `${check.detail}. This was probed just now, not inferred — the platform is affected.`,
+        detail: `${check.detail.replace(/[.\s]+$/, '')}. This was probed just now, not inferred — ${
+          isCache
+            ? 'pages are served from the database, so it is slower rather than wrong.'
+            : 'the platform is affected.'
+        }`,
         href: '/admin/health',
         action: 'Open health',
         weight: 100,

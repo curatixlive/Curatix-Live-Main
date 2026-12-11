@@ -25,6 +25,14 @@ const twMerge = extendTailwindMerge({
           ],
         },
       ],
+      // The control-height tokens. tailwind-merge only knows numeric and
+      // arbitrary `h-*` values, so `h-control` passed to a `size="sm"` Button
+      // did NOT replace the size's `h-control-sm` — both classes shipped and the
+      // stylesheet's order decided. On a phone that left every "44px" override in
+      // the console at 36px.
+      h: [{ h: ['control', 'control-sm', 'control-lg'] }],
+      'min-h': [{ 'min-h': ['control', 'control-sm', 'control-lg'] }],
+      w: [{ w: ['control', 'control-sm', 'control-lg'] }],
       shadow: [{ shadow: ['sm', 'md', 'lg', 'xl', 'glow', 'none'] }],
       // The named layers. Without them `z-drawer z-popover` kept BOTH classes
       // and the stylesheet's order, not the className, decided which applied.

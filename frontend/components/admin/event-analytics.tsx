@@ -66,7 +66,7 @@ export function AdminEventAnalytics({ eventId }: { eventId: string }) {
         <div className="flex min-w-0 flex-col gap-1">
           <Link
             href="/admin/events"
-            className="inline-flex w-fit items-center gap-1.5 rounded-full text-caption text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-control w-fit items-center gap-1.5 rounded-full text-caption text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
           >
             <ArrowLeft className="size-3.5" aria-hidden />
             All events
@@ -109,7 +109,7 @@ export function AdminEventAnalytics({ eventId }: { eventId: string }) {
                 aria-checked={days === option}
                 onClick={() => setDays(option)}
                 className={cn(
-                  'inline-flex h-control-sm items-center rounded-full border px-3 text-caption font-medium transition-colors',
+                  'inline-flex h-control items-center rounded-full border px-3 text-caption font-medium transition-colors sm:h-control-sm',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   days === option
                     ? 'border-nav-active bg-nav-active text-nav-active-foreground'
@@ -121,11 +121,11 @@ export function AdminEventAnalytics({ eventId }: { eventId: string }) {
             ))}
           </div>
           {header ? (
-            <Button variant="outline" size="sm" asChild>
+            <Button variant="outline" size="sm" className="h-control sm:h-control-sm" asChild>
               <Link href={`/admin/events/${eventId}`}>Open event</Link>
             </Button>
           ) : null}
-          <Button variant="ghost" size="sm" asChild>
+          <Button variant="ghost" size="sm" className="h-control sm:h-control-sm" asChild>
             <a href={`/events/${eventId}`} target="_blank" rel="noreferrer">
               <ExternalLink className="size-3.5" aria-hidden />
               Public page

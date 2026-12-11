@@ -100,6 +100,7 @@ export function AdminOverview() {
         <Button
           variant="outline"
           size="sm"
+          className="h-control sm:h-control-sm"
           onClick={() => void overview.refetch()}
           loading={overview.isFetching}
         >
@@ -429,7 +430,7 @@ function HealthPanel() {
         // Violet as a LINK — the wayfinding accent's job. Not a button.
         <Link
           href="/admin/health"
-          className="rounded-full text-label text-primary hover:text-primary-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          className="inline-flex min-h-control items-center rounded-full px-2 text-label text-primary hover:text-primary-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:min-h-0 sm:px-0"
         >
           Full health
         </Link>

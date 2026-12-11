@@ -205,7 +205,7 @@ export function DataTable<Row extends { id: string }>({
 
         <Popover>
           <PopoverTrigger
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-md border border-border bg-surface px-3 text-body-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-control shrink-0 items-center gap-2 rounded-md border border-border bg-surface px-3 text-body-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10"
             aria-label="Choose visible columns"
           >
             <Columns3 className="size-4" aria-hidden />
@@ -473,7 +473,13 @@ export function DataTable<Row extends { id: string }>({
           {hasMore ? ' · sorting and search apply to the rows loaded so far' : ''}
         </p>
         {hasMore && onLoadMore ? (
-          <Button variant="outline" size="sm" onClick={onLoadMore} loading={loading}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-control sm:h-control-sm"
+            onClick={onLoadMore}
+            loading={loading}
+          >
             {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
             Load more
           </Button>
