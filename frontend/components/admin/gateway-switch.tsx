@@ -112,6 +112,7 @@ export function GatewaySwitch() {
       <div className="mt-4 flex justify-end">
         <Button
           size="sm"
+          className="h-control sm:h-control-sm"
           disabled={!dirty}
           loading={save.isPending}
           onClick={() => save.mutate(selected)}

@@ -243,7 +243,7 @@ function ModerationRow({ row }: { row: ModerationEntry }) {
             <Link
               href={`/admin/events/${row.id}`}
               title="Analytics, edit, take down or remove with a reason"
-              className="inline-flex w-fit items-center gap-1.5 text-caption text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-control w-fit items-center gap-1.5 text-caption text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
             >
               Open in console
               <ArrowUpRight className="size-3" aria-hidden />
@@ -254,7 +254,7 @@ function ModerationRow({ row }: { row: ModerationEntry }) {
                 href={`/events/${row.id}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex w-fit items-center gap-1.5 text-caption text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-control w-fit items-center gap-1.5 text-caption text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
               >
                 View the public page
                 <ExternalLink className="size-3" aria-hidden />

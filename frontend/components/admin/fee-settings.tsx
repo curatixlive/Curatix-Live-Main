@@ -160,7 +160,12 @@ function FeeEditor({
               )} extra.`
             : 'Enter numbers of zero or more.'}
         </p>
-        <Button type="submit" size="sm" disabled={!parsed || save.isPending}>
+        <Button
+          type="submit"
+          size="sm"
+          className="h-control sm:h-control-sm"
+          disabled={!parsed || save.isPending}
+        >
           {save.isPending ? 'Saving…' : 'Save'}
         </Button>
       </div>
@@ -203,6 +208,7 @@ function Overrides({ overrides, onChanged }: { overrides: FeeOverride[]; onChang
               type="button"
               variant="ghost"
               size="sm"
+              className="h-control sm:h-control-sm"
               aria-label={`Remove the override for ${row.name}`}
               onClick={() => remove.mutate(row)}
             >

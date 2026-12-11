@@ -244,14 +244,14 @@ function EnquiryCard({
           {row.contact_name || row.customer_email}
         </span>
         {row.contact_phone ? (
-          <Button variant="outline" size="sm" asChild>
+          <Button variant="outline" size="sm" className="h-control sm:h-control-sm" asChild>
             <a href={`tel:${row.contact_phone.replace(/\s+/g, '')}`}>
               <Phone className="size-3.5" aria-hidden />
               {row.contact_phone}
             </a>
           </Button>
         ) : null}
-        <Button variant="ghost" size="sm" asChild>
+        <Button variant="ghost" size="sm" className="h-control sm:h-control-sm" asChild>
           <a href={`mailto:${row.contact_email || row.customer_email}`}>
             <Mail className="size-3.5" aria-hidden />
             Email
@@ -323,6 +323,7 @@ function EnquiryCard({
               <Button
                 variant="outline"
                 size="sm"
+                className="h-control sm:h-control-sm"
                 disabled={busy}
                 onClick={() => onMove('in_progress', note)}
               >
@@ -332,6 +333,7 @@ function EnquiryCard({
             <Button
               variant="outline"
               size="sm"
+              className="h-control sm:h-control-sm"
               disabled={busy}
               onClick={() => onMove('closed_won', note)}
             >
@@ -340,6 +342,7 @@ function EnquiryCard({
             <Button
               variant="ghost"
               size="sm"
+              className="h-control sm:h-control-sm"
               disabled={busy}
               onClick={() => onMove('closed_lost', note)}
             >
