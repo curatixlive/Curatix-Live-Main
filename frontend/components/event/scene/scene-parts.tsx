@@ -177,7 +177,7 @@ export function SceneTabs({ tabs }: { tabs: SceneTab[] }) {
           onClick={() => go(tab.id)}
           aria-current={active === tab.id ? 'true' : undefined}
           className={cn(
-            'min-h-10 flex-1 rounded-full px-3 text-body-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'min-h-control flex-1 rounded-full px-3 text-body-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             active === tab.id
               ? 'bg-foreground text-background'
               : 'text-muted-foreground hover:text-foreground',

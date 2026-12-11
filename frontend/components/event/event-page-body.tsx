@@ -254,7 +254,7 @@ export function EventPageBody({
                   <p className="text-body text-muted-foreground">
                     {event.venue}, {event.city}
                   </p>
-                  <DirectionsButton event={event} className="size-9 rounded-lg" />
+                  <DirectionsButton event={event} className="size-11 rounded-lg sm:size-9" />
                 </div>
               </div>
             </div>
