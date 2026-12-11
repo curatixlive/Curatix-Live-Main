@@ -141,7 +141,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const wizardRoute = isOrganizerWizardRoute(pathname);
 
   return (
-    <div className="flex min-h-dvh overflow-x-clip bg-organizer-backdrop">
+    <div className="flex min-h-dvh overflow-x-clip bg-organizer-backdrop max-sm:[&_.h-control-sm]:h-control">
       <Sidebar collapsed={collapsed} ready={ready} pathname={pathname} onToggle={toggle} />
 
       <div className="relative flex min-w-0 flex-1 flex-col">
