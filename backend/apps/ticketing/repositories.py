@@ -192,16 +192,20 @@ class TicketTypeRepository(BaseRepository[TicketType]):
         authoritative tier rows: cheapest active FACE price + total remaining.
         Phases deliberately don't feed this — a "from ₹X" that lapses with a
         phase deadline would go stale on every event card at once."""
-        agg = (
-            self.get_queryset()
-            .filter(event_id=event_id, deleted_at__isnull=True)
-            .aggregate(
-                from_price_minor=Min("price_minor"),
-                tickets_available=Sum(F("quantity") - F("sold") - F("reserved")),
-            )
+        tiers = self.get_queryset().filter(event_id=event_id, deleted_at__isnull=True)
+        agg = tiers.aggregate(
+            from_price_minor=Min("price_minor"),
+            tickets_available=Sum(F("quantity") - F("sold") - F("reserved")),
         )
+        # "From" quotes the cheapest tier somebody can still BUY. A sold-out
+        # tier is not an offer: the card said "from ₹499" for a tier with no
+        # seats left while the cheapest seat on sale cost more. Once nothing is
+        # left the cheapest face price is all there is to show.
+        buyable = tiers.filter(quantity__gt=F("sold") + F("reserved")).aggregate(
+            price=Min("price_minor")
+        )["price"]
         return {
-            "from_price_minor": agg["from_price_minor"],  # None when no tiers
+            "from_price_minor": buyable if buyable is not None else agg["from_price_minor"],
             "tickets_available": agg["tickets_available"] or 0,
         }
 

@@ -180,3 +180,10 @@ def test_get_with_event_owner_loads_owner_without_walking_the_fks(
         assert list(loaded.phases.all()) == []  # prefetched, not lazily fetched
 
     assert str(owner_id) == str(owner.id)
+
+
+@pytest.mark.django_db
+def test_from_price_ignores_a_sold_out_tier(repo, event, make_ticket_type):
+    make_ticket_type(name="Early", price_minor=500, quantity=2, sold=2)
+    make_ticket_type(name="General", price_minor=1500, quantity=10)
+    assert repo.aggregate_event_availability(event.id)["from_price_minor"] == 1500

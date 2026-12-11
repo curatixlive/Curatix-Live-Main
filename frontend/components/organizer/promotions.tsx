@@ -219,7 +219,7 @@ function CouponTable({ rows, onEdit }: { rows: Coupon[]; onEdit: (coupon: Coupon
                             default, so a row only says what is unusual. */}
                         <span className="truncate text-caption text-muted-foreground">
                           {[
-                            coupon.visible_at_checkout ? 'Shown at checkout' : null,
+                            coupon.visible_at_checkout ? 'Code shown to customers' : null,
                             coupon.event_id ? 'One event' : null,
                           ]
                             .filter(Boolean)
@@ -540,11 +540,12 @@ function CouponSheet({
               />
               <span className="flex flex-col gap-0.5">
                 <span className="text-body-sm font-medium text-foreground">
-                  Show this code on the checkout
+                  Show this coupon code to customers
                 </span>
                 <span className="text-caption text-muted-foreground">
-                  Off by default. A code given to one partner stops being worth anything the moment
-                  everybody can see it — turn this on only for a public offer.
+                  When on, customers see the code on the event page and the checkout and can apply
+                  it in one tap. Off by default: a code meant for one partner stops being worth
+                  anything once everybody can see it.
                 </span>
               </span>
             </label>
