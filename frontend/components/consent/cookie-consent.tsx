@@ -65,12 +65,10 @@ export function CookieConsent() {
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
-          <Button variant="outline" size="sm" onClick={() => accept('essential')}>
+          <Button variant="outline" onClick={() => accept('essential')}>
             Essential only
           </Button>
-          <Button size="sm" onClick={() => accept('all')}>
-            Accept all
-          </Button>
+          <Button onClick={() => accept('all')}>Accept all</Button>
         </div>
       </div>
     </div>
