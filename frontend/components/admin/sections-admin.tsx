@@ -1,5 +1,6 @@
 'use client';
 
+import { Input } from '@/components/ui/input';
 import * as React from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -83,7 +84,7 @@ export function SectionsAdmin() {
         <Link
           href="/"
           target="_blank"
-          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+          className="inline-flex min-h-control items-center gap-1 text-sm font-medium text-primary hover:underline sm:min-h-0"
         >
           View homepage <ExternalLink className="size-3.5" aria-hidden />
         </Link>
@@ -139,7 +140,7 @@ function SectionRow({
             aria-label={`Move ${row.label} up`}
             disabled={first || busy}
             onClick={() => onMove(-1)}
-            className="rounded-md p-2 text-muted-foreground hover:bg-muted disabled:opacity-40"
+            className="inline-flex size-control items-center justify-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-40 sm:size-9"
           >
             <ArrowUp className="size-4" aria-hidden />
           </button>
@@ -148,12 +149,12 @@ function SectionRow({
             aria-label={`Move ${row.label} down`}
             disabled={last || busy}
             onClick={() => onMove(1)}
-            className="rounded-md p-2 text-muted-foreground hover:bg-muted disabled:opacity-40"
+            className="inline-flex size-control items-center justify-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-40 sm:size-9"
           >
             <ArrowDown className="size-4" aria-hidden />
           </button>
         </div>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex min-h-control items-center gap-2 text-sm sm:min-h-0">
           <Switch
             checked={row.visible}
             disabled={busy}
@@ -252,7 +253,7 @@ function NumberSetting({
       <label htmlFor={id} className="text-sm font-medium text-foreground">
         {spec.label}
       </label>
-      <input
+      <Input
         id={id}
         type="number"
         inputMode="numeric"
@@ -264,7 +265,7 @@ function NumberSetting({
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && commit()}
-        className="mt-1 block w-28 rounded-md border border-input bg-surface px-3 py-2 text-sm"
+        className="mt-1 w-28"
       />
       <p id={`${id}-help`} className="mt-1 text-xs text-muted-foreground">
         {spec.help}

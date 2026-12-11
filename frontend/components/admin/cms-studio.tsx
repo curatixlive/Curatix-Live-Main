@@ -447,7 +447,7 @@ function DeviceToggle({
           aria-label={option.label}
           title={option.label}
           className={cn(
-            'inline-flex size-control-sm items-center justify-center rounded-full transition-colors duration-fast',
+            'inline-flex size-control items-center justify-center rounded-full transition-colors duration-fast sm:size-control-sm',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
             device === option.value
               ? 'bg-nav-active text-nav-active-foreground'
@@ -536,7 +536,7 @@ function Preview({
         <button
           type="button"
           onClick={() => setPurges((n) => n + 1)}
-          className="text-caption text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-control items-center text-caption text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
         >
           Reload
         </button>
