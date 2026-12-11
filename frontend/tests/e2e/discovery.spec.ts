@@ -467,6 +467,9 @@ test.describe('browse and results', () => {
   test('cursor-based infinite scroll pulls the next page', async ({ page }) => {
     await page.goto('/events');
     const cards = page.locator('main ul li a[href^="/events/"]');
+    // The list is fetched client-side: counting straight after `goto` read 0 on
+    // a slow runner. Wait for the first card before taking the baseline.
+    await expect(cards.first()).toBeVisible({ timeout: 15_000 });
     const first = await cards.count();
     expect(first).toBeGreaterThan(0);
 
@@ -810,6 +813,11 @@ test.describe('layout and navigation', () => {
       const header = page.getByRole('banner');
       const items = header.getByRole('navigation', { name: 'Primary' }).locator('a, button');
 
+      // Wait for the nav to be painted before measuring it; `all()` is a
+      // snapshot and returned nothing visible when taken before hydration.
+      await expect(items.first()).toBeVisible({ timeout: 15_000 });
+      await page.waitForLoadState('networkidle');
+
       const boxes = [];
       for (const item of await items.all()) {
         if (!(await item.isVisible())) continue;
@@ -955,9 +963,16 @@ test.describe('the sort dropdown floats above everything', () => {
 
   test('is operable by keyboard alone', async ({ page }) => {
     await page.goto('/events');
-    await page.getByLabel('Sort results').focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('listbox')).toBeVisible();
+    const sort = page.getByLabel('Sort results');
+    await expect(sort).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    // A keypress before hydration is dropped silently, so retry the open until
+    // the handler is attached rather than asserting once and failing.
+    await expect(async () => {
+      await sort.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('listbox')).toBeVisible({ timeout: 1_500 });
+    }).toPass({ timeout: 15_000 });
     // `End`, not `ArrowDown`: the list opens with the current value highlighted,
     // so one ArrowDown can land back on the default — which is omitted from the
     // URL, and the assertion then fails for a reason that isn't a bug.
