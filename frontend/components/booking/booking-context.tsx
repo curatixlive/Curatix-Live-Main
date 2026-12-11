@@ -31,6 +31,7 @@ import {
   standingSeatIds,
   serialiseSelection,
   setQuantity as setQuantityIn,
+  quantityFor,
   totalsFor,
 } from '@/lib/booking/selection';
 import {
@@ -69,7 +70,12 @@ type BookingContextValue = {
   selection: Selection;
   totals: SelectionTotals;
   /** Takes an updater, like `setState` — see `liveSelection` for why. */
-  setQuantity: (tierId: string, update: (current: number) => number, gender?: Gender) => void;
+  setQuantity: (
+    tierId: string,
+    update: (current: number) => number,
+    gender?: Gender,
+    optionId?: string,
+  ) => void;
   /** The access code typed for a pre-sale / invite-only event (in the URL as `access=`). */
   accessCode: string;
   setAccessCode: (code: string) => void;
@@ -350,11 +356,10 @@ export function BookingProvider({
   );
 
   const setQuantity = React.useCallback(
-    (tierId: string, update: (current: number) => number, gender?: Gender) => {
+    (tierId: string, update: (current: number) => number, gender?: Gender, optionId?: string) => {
       const current = liveSelection();
-      const existing =
-        current.find((line) => line.tierId === tierId && line.gender === gender)?.quantity ?? 0;
-      writeSelection(setQuantityIn(current, tierId, update(existing), gender));
+      const existing = quantityFor(current, tierId, gender, optionId);
+      writeSelection(setQuantityIn(current, tierId, update(existing), gender, optionId));
     },
     [liveSelection, writeSelection],
   );

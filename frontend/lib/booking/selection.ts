@@ -28,7 +28,15 @@ export type Selection = {
   seatIds?: string[];
   /** Absent for the standard price. One line per (tier, gender). */
   gender?: Gender;
+  /**
+   * Which pass of a GROUP PASS tier ("Group of 2", "Group of 5"). On such a
+   * tier `quantity` counts PASSES, not people. Absent on every other tier; the
+   * server falls back to the first option when it is missing.
+   */
+  optionId?: string;
 }[];
+
+const OPTION_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 const GENDER_CODES: Record<string, Gender> = { m: 'male', f: 'female' };
 const genderCode = (gender: Gender | undefined): string =>
@@ -78,16 +86,22 @@ export function parseSelection(value: string | null | undefined): Selection {
   const seen = new Set<string>();
   const lines: Selection = [];
   for (const part of value.split(',')) {
-    const [tierId, rawQuantity, rawGender] = part.split(':');
+    const [tierId, rawQuantity, rawGender, rawOption] = part.split(':');
     const quantity = Number(rawQuantity);
     if (!tierId || !Number.isInteger(quantity) || quantity < 1) continue;
     // An unknown gender code is dropped to the standard price rather than
     // trusted: the server re-checks it, but a hand-edited link should degrade.
     const gender = rawGender ? GENDER_CODES[rawGender] : undefined;
-    const key = `${tierId}:${genderCode(gender)}`;
+    const optionId = rawOption && OPTION_ID.test(rawOption) ? rawOption : undefined;
+    const key = `${tierId}:${genderCode(gender)}:${optionId ?? ''}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    lines.push(gender ? { tierId, quantity, gender } : { tierId, quantity });
+    lines.push({
+      tierId,
+      quantity,
+      ...(gender ? { gender } : {}),
+      ...(optionId ? { optionId } : {}),
+    });
   }
   return lines;
 }
@@ -96,9 +110,11 @@ export const serialiseSelection = (selection: Selection): string =>
   selection
     .filter((line) => line.quantity > 0)
     .map((line) =>
-      line.gender
-        ? `${line.tierId}:${line.quantity}:${genderCode(line.gender)}`
-        : `${line.tierId}:${line.quantity}`,
+      line.optionId
+        ? `${line.tierId}:${line.quantity}:${genderCode(line.gender)}:${line.optionId}`
+        : line.gender
+          ? `${line.tierId}:${line.quantity}:${genderCode(line.gender)}`
+          : `${line.tierId}:${line.quantity}`,
     )
     .join(',');
 
@@ -107,14 +123,32 @@ export function setQuantity(
   tierId: string,
   quantity: number,
   gender?: Gender,
+  optionId?: string,
 ): Selection {
-  const without = selection.filter((line) => !(line.tierId === tierId && line.gender === gender));
+  const without = selection.filter(
+    (line) => !(line.tierId === tierId && line.gender === gender && line.optionId === optionId),
+  );
   if (quantity <= 0) return without;
-  return [...without, gender ? { tierId, quantity, gender } : { tierId, quantity }];
+  return [
+    ...without,
+    {
+      tierId,
+      quantity,
+      ...(gender ? { gender } : {}),
+      ...(optionId ? { optionId } : {}),
+    },
+  ];
 }
 
-export const quantityFor = (selection: Selection, tierId: string, gender?: Gender): number =>
-  selection.find((line) => line.tierId === tierId && line.gender === gender)?.quantity ?? 0;
+export const quantityFor = (
+  selection: Selection,
+  tierId: string,
+  gender?: Gender,
+  optionId?: string,
+): number =>
+  selection.find(
+    (line) => line.tierId === tierId && line.gender === gender && line.optionId === optionId,
+  )?.quantity ?? 0;
 
 /** Every ticket of this tier in the basket, whatever price each was chosen at. */
 export const tierQuantityFor = (selection: Selection, tierId: string): number =>
@@ -139,6 +173,10 @@ export type SelectionLine = {
   phaseName: string | null;
   /** The gender this line is priced at, when the tier prices by gender. */
   gender?: Gender;
+  /** The group pass chosen, when the tier sells passes for a party. */
+  optionId?: string;
+  /** People admitted per unit of `quantity` — 1 except for a group pass. */
+  people: number;
 };
 
 export type SelectionTotals = {
@@ -286,8 +324,13 @@ export function totalsFor(
     // and then be corrected downward by the reserve — an estimate that is
     // wrong in the buyer's favour is still an estimate that does not match the
     // screen after it.
-    const unitPrice = genderUnitPrice(tier, line.quantity, line.gender);
+    const option = groupOptionFor(tier, line.optionId);
+    const unitPrice = option
+      ? option.price_minor
+      : genderUnitPrice(tier, line.quantity, line.gender);
     lines.push({
+      people: option ? option.people : 1,
+      ...(option ? { optionId: option.id } : {}),
       tier,
       quantity: line.quantity,
       subtotal: unitPrice * line.quantity,
@@ -301,7 +344,7 @@ export function totalsFor(
         : {}),
     });
   }
-  const ticketCount = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const ticketCount = lines.reduce((sum, line) => sum + line.quantity * line.people, 0);
   const total = lines.reduce((sum, line) => sum + line.subtotal, 0);
   const platformFee = buyerFeeFor(lines, options.fees);
   return {
@@ -319,7 +362,7 @@ export function totalsFor(
       (line) =>
         lines
           .filter((other) => other.tier.id === line.tier.id)
-          .reduce((s, o) => s + o.quantity, 0) > line.tier.available,
+          .reduce((s, o) => s + o.quantity * o.people, 0) > line.tier.available,
     ),
     crossSession: spansTwoSessions(lines),
     notOnSale: lines.some(
@@ -370,6 +413,20 @@ export function genderUnitPrice(tier: TicketTier, quantity: number, gender?: Gen
   return discounted ? Math.min(own, base) : own;
 }
 
+/**
+ * The pass a line of a GROUP PASS tier refers to — the chosen one, else the
+ * first, which is what the server charges when no id is sent. Null for every
+ * other tier.
+ */
+export function groupOptionFor(
+  tier: TicketTier,
+  optionId?: string,
+): NonNullable<TicketTier['group_options']>[number] | null {
+  if (tier.ticket_kind !== 'group_pass') return null;
+  const options = tier.group_options ?? [];
+  return options.find((option) => option.id === optionId) ?? options[0] ?? null;
+}
+
 /** The API shape `POST /bookings` expects. */
 export const toBookingItems = (
   selection: Selection,
@@ -380,6 +437,7 @@ export const toBookingItems = (
     ticket_type_id: line.tierId,
     quantity: line.quantity,
     ...(line.gender ? { gender: line.gender } : {}),
+    ...(line.optionId ? { group_option_id: line.optionId } : {}),
     ...(attendees[line.tierId]?.length ? { attendee_details: attendees[line.tierId] } : {}),
   }));
 
@@ -441,14 +499,16 @@ export function selectionSignature(selection: Selection): string {
       .filter((line) => line.quantity > 0)
       .sort(
         (a, b) =>
-          a.tierId.localeCompare(b.tierId) || (a.gender ?? '').localeCompare(b.gender ?? ''),
+          a.tierId.localeCompare(b.tierId) ||
+          (a.gender ?? '').localeCompare(b.gender ?? '') ||
+          (a.optionId ?? '').localeCompare(b.optionId ?? ''),
       )
       // The SEATS are part of the identity: two baskets with one VIP seat each are
       // different purchases, and sharing a signature would share an idempotency key
       // and replay the first buyer's choice of seat. The GENDER is too: the same
       // tickets at a different price are a different order.
       .map((line) => {
-        const base = `${line.tierId}:${line.quantity}${line.gender ? `:${genderCode(line.gender)}` : ''}`;
+        const base = `${line.tierId}:${line.quantity}${line.gender ? `:${genderCode(line.gender)}` : ''}${line.optionId ? `~${line.optionId}` : ''}`;
         return line.seatIds?.length ? `${base}[${[...line.seatIds].sort().join('+')}]` : base;
       })
       .join(',')

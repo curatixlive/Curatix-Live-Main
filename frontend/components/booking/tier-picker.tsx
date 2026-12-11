@@ -111,6 +111,8 @@ export function TierPicker({ className }: { className?: string }) {
             onChange={(update) => setQuantity(tier.id, update)}
             onGenderChange={(gender, update) => setQuantity(tier.id, update, gender)}
             genderQuantity={(gender) => quantityFor(selection, tier.id, gender)}
+            onOptionChange={(optionId, update) => setQuantity(tier.id, update, undefined, optionId)}
+            optionQuantity={(optionId) => quantityFor(selection, tier.id, undefined, optionId)}
           />
         </li>
       ))}
@@ -126,6 +128,8 @@ function TierRow({
   onChange,
   onGenderChange,
   genderQuantity,
+  onOptionChange,
+  optionQuantity,
 }: {
   tier: TicketTier;
   bestValue: boolean;
@@ -134,11 +138,14 @@ function TierRow({
   onChange: (next: (current: number) => number) => void;
   onGenderChange: (gender: Gender | undefined, next: (current: number) => number) => void;
   genderQuantity: (gender: Gender | undefined) => number;
+  onOptionChange: (optionId: string, next: (current: number) => number) => void;
+  optionQuantity: (optionId: string) => number;
 }) {
   const soldOut = tier.available <= 0;
   const buyable = tierBuyable(tier, hasAccess);
   const disabled = soldOut || !buyable;
   const pre = presaleState(tier);
+  const groupPass = tier.ticket_kind === 'group_pass' && (tier.group_options?.length ?? 0) > 0;
   const genderPriced =
     tier.gender_prices?.male !== undefined || tier.gender_prices?.female !== undefined;
   const selected = quantity > 0;
@@ -298,6 +305,15 @@ function TierRow({
           </TierDetails>
         ) : null}
 
+        {groupPass ? (
+          <GroupPassChoices
+            tier={tier}
+            disabled={disabled}
+            quantityOf={optionQuantity}
+            onChange={onOptionChange}
+          />
+        ) : null}
+
         {genderPriced ? (
           <GenderChoices
             tier={tier}
@@ -311,7 +327,7 @@ function TierRow({
       </div>
 
       <div className="shrink-0 pt-0.5">
-        {genderPriced ? null : selected ? (
+        {genderPriced || groupPass ? null : selected ? (
           <Stepper
             label={tier.name}
             value={quantity}
@@ -448,6 +464,73 @@ function TierDetails({ children }: { children: React.ReactNode }) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * One row per pass of a GROUP PASS tier — "Group of 2 · ₹450", "Group of 5 ·
+ * ₹1,000". The price is for the whole party, so the row says so rather than
+ * quoting the tier's own face price, which is not what anybody pays.
+ */
+function GroupPassChoices({
+  tier,
+  disabled,
+  quantityOf,
+  onChange,
+}: {
+  tier: TicketTier;
+  disabled: boolean;
+  quantityOf: (optionId: string) => number;
+  onChange: (optionId: string, next: (current: number) => number) => void;
+}) {
+  return (
+    <ul aria-label={`${tier.name} passes`} className="mt-2 flex flex-col gap-2">
+      {(tier.group_options ?? []).map((option) => {
+        const quantity = quantityOf(option.id);
+        const left = Math.max(option.quantity - (option.sold ?? 0) - (option.reserved ?? 0), 0);
+        const name = `${tier.name} — group of ${option.people}`;
+        return (
+          <li
+            key={option.id}
+            className="flex items-center justify-between gap-3 rounded-2xl border border-border px-3 py-2"
+          >
+            <span className="flex flex-col">
+              <span className="text-body-sm font-semibold text-foreground">
+                Group of {option.people}
+              </span>
+              <span className="text-caption tabular-nums text-muted-foreground">
+                {formatFromPrice(option.price_minor)} for the group
+                {left > 0 ? '' : ' · sold out'}
+              </span>
+            </span>
+            {quantity > 0 ? (
+              <Stepper
+                label={name}
+                value={quantity}
+                max={left}
+                disabled={disabled}
+                onChange={(update) => onChange(option.id, update)}
+              />
+            ) : (
+              <button
+                type="button"
+                disabled={disabled || left < 1}
+                onClick={() => onChange(option.id, () => 1)}
+                aria-label={`Add ${name}`}
+                className={cn(
+                  'inline-flex h-10 min-w-20 items-center justify-center rounded-xl border border-border-strong px-4',
+                  'text-body-sm font-semibold text-foreground transition-colors duration-fast',
+                  'hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent',
+                )}
+              >
+                Add
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
