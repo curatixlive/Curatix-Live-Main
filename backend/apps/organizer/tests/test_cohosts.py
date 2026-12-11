@@ -132,6 +132,31 @@ class TestWhatACoHostSees:
         assert body["finance_hidden"] is False
         assert body["revenue_minor"] > 0
 
+    def test_analytics_says_what_the_viewer_may_open(self, world, helper) -> None:
+        url = f"/api/v1/organizer/events/{world.event.id}/analytics"
+        host = auth(world.owner).get(url).json()["permissions"]
+        assert host == {"can_view_attendees": True, "can_view_finance": True}
+
+        add(world, helper, permissions={"attendees": False, "finance": False})
+        limited = auth(helper).get(url).json()["permissions"]
+        assert limited == {"can_view_attendees": False, "can_view_finance": False}
+
+    def test_a_finance_cohost_may_open_the_settlement_but_a_plain_one_may_not(
+        self, world, helper
+    ) -> None:
+        from apps.settlements.repositories import SettlementRepository
+
+        SettlementRepository().ensure_for_event(world.event.id, releasable_at=None)
+        url = f"/api/v1/organizer/settlements/{world.event.id}"
+        row = add(world, helper).json()  # finance is off by default
+        assert auth(helper).get(url).status_code == 403
+        auth(world.owner).patch(
+            f"{cohosts_url(world.event.id)}/{row['id']}",
+            {"permissions": {"finance": True}},
+            format="json",
+        )
+        assert auth(helper).get(url).status_code == 200
+
     def test_the_cohosted_list_names_the_event_and_the_rights(self, world, helper) -> None:
         add(world, helper)
         rows = auth(helper).get("/api/v1/organizer/cohosted-events").json()["data"]

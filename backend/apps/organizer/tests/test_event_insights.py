@@ -27,6 +27,7 @@ from apps.accounts.models import User
 from apps.booking.models import Booking, BookingItem, BookingStatus
 from apps.events.models import Event, EventEngagementDay, SavedEvent
 from apps.organizer.selectors import PLATFORM_TZ
+from apps.payments.models import Payment
 from apps.reviews.models import EventReview, ReviewStatus
 from apps.ticketing.models import PricingChangeKind, SalePhase, TicketPriceChange, TicketType
 from config.di import cache_port
@@ -190,10 +191,45 @@ class TestEngagement:
         assert engagement["views"] == 100
         assert engagement["impressions"] == 50
         assert engagement["tracked_since"] == today().isoformat()
-        # 1 seat sold since tracking began, over 100 views — NOT all 3 seats.
+        # 1 paid ORDER since tracking began, over 100 views — NOT all 3 seats.
+        assert engagement["tracked_orders"] == 1
         assert engagement["view_cvr_pct"] == 1.0
         assert engagement["ctr_pct"] == 20.0
         assert engagement["local_pct"] == 25.0
+
+
+@pytest.mark.django_db
+class TestViewConversionNumerator:
+    def test_it_counts_paid_orders_not_seats(self, world: World):
+        EventEngagementDay.objects.create(event=world.event, date=today(), views=200)
+        engagement = analytics(world)["engagement"]
+        assert engagement["tracked_orders"] == 2
+        assert engagement["view_cvr_pct"] == 1.0  # 2 / 200, not 3 / 200
+
+    def test_the_ratio_is_never_capped_at_100(self, world: World):
+        EventEngagementDay.objects.create(event=world.event, date=today(), views=1)
+        engagement = analytics(world)["engagement"]
+        assert engagement["view_cvr_pct"] == 200.0
+
+    def test_no_views_is_null_not_zero(self, world: World):
+        EventEngagementDay.objects.create(event=world.event, date=today(), views=0)
+        assert analytics(world)["engagement"]["view_cvr_pct"] is None
+
+
+@pytest.mark.django_db
+class TestSalesTimelineIsInIST:
+    def test_a_payment_after_midnight_IST_lands_on_that_IST_day(self, world: World):
+        day = today() - dt.timedelta(days=3)
+        # 01:00 IST is 19:30 UTC the day BEFORE: the UTC bucket got this wrong.
+        stamp = dt.datetime.combine(day, dt.time(1, 0), tzinfo=PLATFORM_TZ)
+        payment = Payment.objects.filter(booking=world.booking).first()
+        assert payment is not None
+        Payment.objects.filter(pk=payment.pk).update(created_at=stamp)
+
+        points = {p["date"]: p["value"] for p in analytics(world)["sales_timeline"]}
+
+        assert points[day.isoformat()] == payment.amount_minor
+        assert points[(day - dt.timedelta(days=1)).isoformat()] == 0
 
 
 @pytest.mark.django_db

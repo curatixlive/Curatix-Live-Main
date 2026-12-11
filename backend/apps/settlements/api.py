@@ -51,8 +51,17 @@ class OrganizerSettlementDetailView(APIView):
         settlement = get_settlement(event_id)
         if settlement is None:
             raise SettlementNotFoundError(str(event_id))
-        if str(settlement.event.organization.owner_id) != str(cast(User, request.user).id):
-            raise NotSettlementOwnerError()
+        user_id = cast(User, request.user).id
+        if str(settlement.event.organization.owner_id) != str(user_id):
+            # A co-host the host gave `finance` may read it too — the permission
+            # that already lets them see revenue on the analytics page.
+            from apps.events.repositories import EventCoHostRepository
+
+            perms = EventCoHostRepository().permissions_for(
+                event_id=settlement.event_id, user_id=user_id
+            )
+            if not (perms and perms.get("finance")):
+                raise NotSettlementOwnerError()
         return _no_store(Response(SettlementSerializer(settlement).data))
 
 

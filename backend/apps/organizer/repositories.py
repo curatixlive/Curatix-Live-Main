@@ -1800,17 +1800,23 @@ class OrganizerRepository:
         return [(row[field], int(row["total"] or 0), int(row["payments"])) for row in rows]
 
 
+#: IST — the same anchor `selectors` uses; defined here because `selectors`
+#: imports this module, and re-exported there under the same name.
+PLATFORM_TZ = dt.timezone(dt.timedelta(hours=5, minutes=30))
+
+
 def _group_by_day(queryset, aggregate) -> list[tuple[dt.date, int]]:
     """GROUP BY calendar day, computed in Postgres.
 
     Four call sites wanted the identical chain — revenue, bookings and tickets
     per day, plus one event's sales timeline. The day bucket is `TruncDate` on
-    a UTC column; the window passed in is already anchored to the platform
-    timezone by `selectors.day_bounds`, so "day" means the same thing here as
-    it does on the KPI tiles.
+    a UTC column, truncated IN THE PLATFORM TIMEZONE (IST): the window passed in
+    is anchored to IST by `selectors.day_bounds`, so bucketing by the UTC day would
+    put anything captured between 00:00 and 05:29 IST on the PREVIOUS day. "Day"
+    means the same thing here as it does on the KPI tiles.
     """
     rows = (
-        queryset.annotate(day=TruncDate("created_at"))
+        queryset.annotate(day=TruncDate("created_at", tzinfo=PLATFORM_TZ))
         .values("day")
         .annotate(total=aggregate)
         .order_by("day")

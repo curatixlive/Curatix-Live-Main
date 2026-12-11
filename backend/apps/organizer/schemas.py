@@ -244,6 +244,8 @@ class EngagementSerializer(serializers.Serializer):
     feed_views = serializers.IntegerField(allow_null=True)
     located_views = serializers.IntegerField(allow_null=True)
     local_views = serializers.IntegerField(allow_null=True)
+    #: Paid orders since `tracked_since` — the numerator of `view_cvr_pct`.
+    tracked_orders = serializers.IntegerField(allow_null=True)
     view_cvr_pct = serializers.FloatField(allow_null=True)
     ctr_pct = serializers.FloatField(allow_null=True)
     local_pct = serializers.FloatField(allow_null=True)
@@ -359,6 +361,11 @@ class EventFeedbackSerializer(serializers.Serializer):
     breakdown = RatingCountSerializer(many=True)
 
 
+class AnalyticsPermissionsSerializer(serializers.Serializer):
+    can_view_attendees = serializers.BooleanField()
+    can_view_finance = serializers.BooleanField()
+
+
 class EventAnalyticsSerializer(serializers.Serializer):
     event_id = serializers.CharField()
     event = EventAnalyticsHeaderSerializer(allow_null=True)
@@ -379,6 +386,8 @@ class EventAnalyticsSerializer(serializers.Serializer):
     #: True when the viewer is a co-host without the finance permission: every money
     #: figure above is zeroed and the page must not draw a money section.
     finance_hidden = serializers.BooleanField(required=False, default=False)
+    #: What the viewer may open from this page (host: everything).
+    permissions = AnalyticsPermissionsSerializer(required=False)
     generated_at = serializers.CharField()
     #: Every booking ever started, lapsed holds included.
     add_to_cart = serializers.IntegerField()

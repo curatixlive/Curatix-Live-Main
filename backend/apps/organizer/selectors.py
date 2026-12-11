@@ -39,6 +39,7 @@ from core.errors import NotFoundError
 from core.ports.cache_port import CachePort
 
 from .event_insights import build_event_insights
+from .repositories import PLATFORM_TZ as _PLATFORM_TZ
 from .repositories import OrganizerRepository
 
 OVERVIEW_TTL_SECONDS = 30
@@ -77,7 +78,7 @@ BREAKDOWN_KINDS = ("revenue_by_event", "revenue_by_city", "bookings_by_status")
 #: the Indian day; disagreeing with the operator console about when today
 #: starts would make the two dashboards report different revenue for the same
 #: hour.
-PLATFORM_TZ = dt.timezone(dt.timedelta(hours=5, minutes=30))
+PLATFORM_TZ = _PLATFORM_TZ
 
 
 def _default_cache() -> CachePort:

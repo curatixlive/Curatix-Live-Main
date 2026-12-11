@@ -23,9 +23,10 @@ this module is the read half of those changes:
 
 A rate whose denominator is zero is `None`, as everywhere on this dashboard.
 And a figure whose RECORDING began after the event did is scoped to the window
-it covers: conversion over views divides the seats sold SINCE the first
-recorded view by those views, because dividing an event's lifetime sales by a
-week of views is a conversion rate many times higher than the truth.
+it covers: conversion over views divides the PAID ORDERS made SINCE the first
+recorded view by those views (orders, not seats: one order of five seats is one
+decision to buy), because dividing an event's lifetime sales by a week of views is
+a conversion rate many times higher than the truth.
 
 ── NO QUERY LIVES HERE ─────────────────────────────────────────────────────
 
@@ -369,11 +370,12 @@ def _engagement(totals: dict, by_day: list[tuple[dt.date, int, int]]) -> dict[st
     feed_views = figure("feed_views")
     located = figure("located_views")
     local = figure("local_views")
-    # Seats booked on or after the first recorded day, over the views recorded
-    # in the same window — see the module docstring.
-    tracked_seats = sum(
-        seats
-        for day, _orders, seats in by_day
+    # Paid orders made on or after the first recorded day, over the views
+    # recorded in the same window. NOT clamped to 100: views are anonymous counts,
+    # so orders can exceed them, and the honest answer is to show both figures.
+    tracked_orders = sum(
+        orders
+        for day, orders, _seats in by_day
         if tracked_since is not None and day >= tracked_since
     )
     return {
@@ -383,7 +385,8 @@ def _engagement(totals: dict, by_day: list[tuple[dt.date, int, int]]) -> dict[st
         "feed_views": feed_views,
         "located_views": located,
         "local_views": local,
-        "view_cvr_pct": pct(tracked_seats, views, places=2) if recorded else None,
+        "tracked_orders": tracked_orders if recorded else None,
+        "view_cvr_pct": pct(tracked_orders, views, places=2) if recorded else None,
         "ctr_pct": pct(feed_views or 0, impressions, places=2) if recorded else None,
         "local_pct": pct(local or 0, located) if recorded else None,
     }

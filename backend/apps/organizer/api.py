@@ -382,6 +382,15 @@ class EventAnalyticsView(OrganizerView):
         )
         if perms is not None and not perms.get("finance"):
             payload = redact_finance(payload)
+        # What THIS viewer may open from the page, so the UI never fires a request
+        # certain to 404. Added after the cached payload is read: it is per viewer.
+        payload = {
+            **payload,
+            "permissions": {
+                "can_view_attendees": perms is None or bool(perms.get("attendees")),
+                "can_view_finance": perms is None or bool(perms.get("finance")),
+            },
+        }
         return _no_store(Response(EventAnalyticsSerializer(payload).data))
 
 
