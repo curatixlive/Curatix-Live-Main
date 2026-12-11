@@ -35,6 +35,7 @@ import {
   type DraftSave,
 } from './fields';
 import { CATEGORIES } from '@/lib/discovery/categories';
+import { cityByName } from '@/lib/discovery/cities';
 import { SchedulePanel } from './schedule-panel';
 import { CrewPicker } from './crew-picker';
 import { StartFromEvent } from './start-from-event';
@@ -255,17 +256,25 @@ export function VenueStep({ draft, update, issues }: StepProps) {
         draft.latitude !== null ||
         draft.longitude !== null)
     ) {
-      autoFilledRef.current = { address: '', state: '', postalCode: '' };
+      const cityState = (cityByName(nextCity)?.state ?? '').slice(0, 120);
+      autoFilledRef.current = { address: '', state: cityState, postalCode: '' };
       update({
         city: nextCity,
         venue: '',
         placeId: '',
         address: '',
-        state: '',
+        state: cityState,
         postalCode: '',
         latitude: null,
         longitude: null,
       });
+      return;
+    }
+    // Choosing a city fills its state, unless somebody has typed their own.
+    const cityState = (cityByName(nextCity)?.state ?? '').slice(0, 120);
+    if (cityState && (!draft.state.trim() || draft.state === autoFilledRef.current.state)) {
+      autoFilledRef.current.state = cityState;
+      update({ city: nextCity, state: cityState });
       return;
     }
     update({ city: nextCity });
@@ -287,7 +296,13 @@ export function VenueStep({ draft, update, issues }: StepProps) {
     };
     if (selection.place_id) {
       const nextAddress = (selection.address ?? '').slice(0, 255);
-      const nextState = (selection.state ?? '').slice(0, 120);
+      // The curated city's state is a known fact; Google's address is parsed
+      // from free text, so it is only the fallback.
+      const nextState = (
+        (cityByName(selection.city || draft.city)?.state ?? '') ||
+        selection.state ||
+        ''
+      ).slice(0, 120);
       const nextPostal = (selection.postal_code ?? '').slice(0, 12);
       if (
         nextAddress &&
@@ -383,6 +398,21 @@ export function VenueStep({ draft, update, issues }: StepProps) {
             />
           </div>
         </div>
+
+        {pin ? (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="event-map-link" className="text-body-sm font-medium">
+              Map link{' '}
+              <span className="font-normal text-muted-foreground">(filled in automatically)</span>
+            </label>
+            <Input
+              id="event-map-link"
+              readOnly
+              value={directionsUrl(draft.venue, draft.city, pin)}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          </div>
+        ) : null}
 
         <UseCurrentLocation draft={draft} update={update} />
       </Section>
