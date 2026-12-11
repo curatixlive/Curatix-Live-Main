@@ -72,7 +72,7 @@ export function AudienceBuilder({
               key={preset.id}
               type="button"
               onClick={() => onRules(preset.rules(), preset.match)}
-              className="inline-flex h-control-sm items-center rounded-full border border-border bg-surface px-3 text-caption font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-control items-center rounded-full border border-border bg-surface px-3 text-caption font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-control-sm"
             >
               {preset.label}
             </button>

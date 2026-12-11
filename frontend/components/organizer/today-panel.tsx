@@ -192,7 +192,7 @@ function MetricSwitch({
             aria-checked={selected}
             onClick={() => onChange(entry.key)}
             className={cn(
-              'rounded-full px-3 py-1.5 text-label transition-colors duration-fast motion-reduce:transition-none',
+              'min-h-control rounded-full px-3 py-1.5 text-label transition-colors duration-fast motion-reduce:transition-none sm:min-h-0',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               selected
                 ? 'bg-surface text-foreground shadow-sm'

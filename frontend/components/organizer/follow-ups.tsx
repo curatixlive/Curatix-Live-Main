@@ -103,11 +103,17 @@ function Waitlist({ eventId }: { eventId: string }) {
 function ContactLine({ email, phone }: { email: string; phone: string }) {
   return (
     <span className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground">
-      <a href={`mailto:${email}`} className="inline-flex items-center gap-1 hover:underline">
+      <a
+        href={`mailto:${email}`}
+        className="inline-flex min-h-control items-center gap-1 hover:underline sm:min-h-0"
+      >
         <Mail className="size-3.5" aria-hidden /> {email}
       </a>
       {phone ? (
-        <a href={`tel:${phone}`} className="inline-flex items-center gap-1 hover:underline">
+        <a
+          href={`tel:${phone}`}
+          className="inline-flex min-h-control items-center gap-1 hover:underline sm:min-h-0"
+        >
           <Phone className="size-3.5" aria-hidden /> {phone}
         </a>
       ) : null}

@@ -73,10 +73,10 @@ export function AnalyticsDashboard({ eventId }: { eventId: string }) {
         </p>
       ) : null}
       <SectionNav sections={sections} />
-      <div id="overview" className="scroll-mt-28">
+      <div id="overview" className="scroll-mt-36">
         <CoreMetricsGrid data={data} />
       </div>
-      <div id="sales" className="flex scroll-mt-28 flex-col gap-8">
+      <div id="sales" className="flex scroll-mt-36 flex-col gap-8">
         <RevenueAndAttendance data={data} eventId={eventId} />
         {data.finance_hidden ? null : (
           <SalesTimeline
@@ -87,18 +87,18 @@ export function AnalyticsDashboard({ eventId }: { eventId: string }) {
           />
         )}
       </div>
-      <div id="booking" className="scroll-mt-28">
+      <div id="booking" className="scroll-mt-36">
         <BookingTrendsChart data={data} />
       </div>
-      <div id="pricing" className="scroll-mt-28">
+      <div id="pricing" className="scroll-mt-36">
         <AuditLogsTables data={data} eventId={eventId} />
       </div>
-      <div id="audience" className="scroll-mt-28">
+      <div id="audience" className="scroll-mt-36">
         <AudienceAndFeedback data={data} eventId={eventId} />
       </div>
       {/* Not mounted for a co-host without the attendees right: the request would 404. */}
       {showAttendees ? (
-        <div id="attendees" className="scroll-mt-28">
+        <div id="attendees" className="scroll-mt-36">
           <AttendeeCheckinsList eventId={eventId} mode="embedded" />
         </div>
       ) : null}
@@ -127,7 +127,7 @@ function SectionNav({ sections }: { sections: { id: string; label: string }[] })
   return (
     <nav
       aria-label="Analytics sections"
-      className="sticky top-0 z-10 -mx-1 overflow-x-auto bg-background/95 px-1 py-2 backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="sticky top-[4.5rem] z-10 -mx-1 overflow-x-auto bg-background/95 px-1 py-2 backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       <ul className="flex w-max gap-2">
         {sections.map((section) => (

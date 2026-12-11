@@ -79,7 +79,7 @@ export function StepTracker({
                   state === 'error' ? ', needs attention' : state === 'done' ? ', complete' : ''
                 }`}
                 className={cn(
-                  'group/step flex min-w-0 flex-col items-center gap-1.5 rounded-lg px-0 py-0.5',
+                  'group/step flex w-full min-w-0 flex-col items-center gap-1.5 rounded-lg px-0 py-0.5',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 )}
               >

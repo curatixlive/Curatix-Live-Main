@@ -321,7 +321,7 @@ function AttendeeRowView({ row }: { row: AttendeeRow }) {
             <Mail className="size-4 shrink-0" aria-hidden />
             <a
               href={`mailto:${row.holder_email}`}
-              className="truncate underline decoration-border underline-offset-4 hover:text-foreground"
+              className="block truncate py-3 underline decoration-border underline-offset-4 hover:text-foreground sm:py-0"
             >
               {row.holder_email}
             </a>
@@ -336,7 +336,7 @@ function AttendeeRowView({ row }: { row: AttendeeRow }) {
             <Phone className="size-4 shrink-0" aria-hidden />
             <a
               href={`tel:${row.phone}`}
-              className="underline decoration-border underline-offset-4 hover:text-foreground"
+              className="block py-3 underline decoration-border underline-offset-4 hover:text-foreground sm:py-0"
             >
               {row.phone}
             </a>
@@ -427,12 +427,42 @@ function State({ row }: { row: AttendeeRow }) {
  * spelled as words: a CSV is read by a person, and "used" against somebody's
  * name reads like an accusation.
  */
-const EXPORT_COLUMNS: ColumnDef<AttendeeRow>[] = [
-  { key: 'holder_name', header: 'Name', width: 200, render: (row) => row.holder_name },
-  { key: 'holder_email', header: 'Email', width: 220, render: (row) => row.holder_email },
-  { key: 'phone', header: 'Phone', width: 140, render: (row) => row.phone },
-  { key: 'ticket_type', header: 'Ticket type', width: 140, render: (row) => row.ticket_type },
-  { key: 'seat_label', header: 'Seat', width: 100, render: (row) => row.seat_label ?? '' },
+export const EXPORT_COLUMNS: ColumnDef<AttendeeRow>[] = [
+  {
+    key: 'holder_name',
+    header: 'Name',
+    width: 200,
+    render: (row) => row.holder_name,
+    exportValue: (row) => row.holder_name,
+  },
+  {
+    key: 'holder_email',
+    header: 'Email',
+    width: 220,
+    render: (row) => row.holder_email,
+    exportValue: (row) => row.holder_email,
+  },
+  {
+    key: 'phone',
+    header: 'Phone',
+    width: 140,
+    render: (row) => row.phone,
+    exportValue: (row) => row.phone,
+  },
+  {
+    key: 'ticket_type',
+    header: 'Ticket type',
+    width: 140,
+    render: (row) => row.ticket_type,
+    exportValue: (row) => row.ticket_type,
+  },
+  {
+    key: 'seat_label',
+    header: 'Seat',
+    width: 100,
+    render: (row) => row.seat_label ?? '',
+    exportValue: (row) => row.seat_label ?? '',
+  },
   {
     key: 'gender',
     header: 'Gender (as chosen)',
@@ -441,7 +471,13 @@ const EXPORT_COLUMNS: ColumnDef<AttendeeRow>[] = [
     exportValue: (row) =>
       row.gender === 'male' ? 'Male' : row.gender === 'female' ? 'Female' : '',
   },
-  { key: 'seat_section', header: 'Section', width: 120, render: (row) => row.seat_section ?? '' },
+  {
+    key: 'seat_section',
+    header: 'Section',
+    width: 120,
+    render: (row) => row.seat_section ?? '',
+    exportValue: (row) => row.seat_section ?? '',
+  },
   {
     key: 'status',
     header: 'Status',
@@ -457,7 +493,13 @@ const EXPORT_COLUMNS: ColumnDef<AttendeeRow>[] = [
     render: (row) => row.used_at ?? '',
     exportValue: (row) => row.used_at ?? '',
   },
-  { key: 'gate', header: 'Gate', width: 120, render: (row) => row.gate },
+  {
+    key: 'gate',
+    header: 'Gate',
+    width: 120,
+    render: (row) => row.gate,
+    exportValue: (row) => row.gate,
+  },
   {
     key: 'booked_by',
     header: 'Booked by',
@@ -465,7 +507,13 @@ const EXPORT_COLUMNS: ColumnDef<AttendeeRow>[] = [
     render: (row) => row.buyer_email,
     exportValue: (row) => (row.is_reassigned ? row.buyer_email : ''),
   },
-  { key: 'ticket_id', header: 'Ticket ID', width: 300, render: (row) => row.ticket_id },
+  {
+    key: 'ticket_id',
+    header: 'Ticket ID',
+    width: 300,
+    render: (row) => row.ticket_id,
+    exportValue: (row) => row.ticket_id,
+  },
 ];
 
 function exportAttendees(rows: AttendeeRow[]) {

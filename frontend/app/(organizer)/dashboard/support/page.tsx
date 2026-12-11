@@ -13,7 +13,7 @@ export default function OrganizerSupportPage() {
   return (
     <div className="flex flex-col gap-block-lg">
       <header className="flex flex-col gap-1">
-        <h1 className="text-h3 md:text-h2">Support</h1>
+        <h2 className="text-h3 md:text-h2">Support</h2>
         <p className="text-body-sm text-muted-foreground">
           Answer your customers, or get help from the Curatix team.
         </p>

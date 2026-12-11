@@ -172,7 +172,7 @@ function Row({ row }: { row: OrganizerFunnelRow }) {
       <td className="px-card py-stack">
         <Link
           href={`/dashboard/events/${row.id}/analytics`}
-          className="rounded font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-control items-center rounded font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
         >
           {row.title}
         </Link>
@@ -270,7 +270,7 @@ function FunnelCard({ row }: { row: OrganizerFunnelRow }) {
       <div className="flex items-start justify-between gap-2">
         <Link
           href={`/dashboard/events/${row.id}/analytics`}
-          className="min-w-0 rounded font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-control min-w-0 items-center rounded font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
         >
           {row.title}
         </Link>

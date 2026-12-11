@@ -297,7 +297,7 @@ beforeEach(() => {
 describe('the header', () => {
   it('names the event and offers the scanner and the settings', () => {
     mount();
-    expect(screen.getByRole('heading', { level: 1, name: /EIRA THE BAND/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: /EIRA THE BAND/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Scan Tickets/ }).getAttribute('href')).toBe(
       '/dashboard/check-in?event=evt-1',
     );
@@ -309,7 +309,9 @@ describe('the header', () => {
   it('says Ended once the show is over, whatever the stored status', () => {
     mount();
     // In the HEADER: a finished price period also reads "Ended" further down.
-    const header = screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement;
+    const header = screen
+      .getByRole('heading', { level: 2, name: /EIRA THE BAND/ })
+      .closest('header') as HTMLElement;
     expect(within(header).getByText('Ended')).toBeTruthy();
   });
 });

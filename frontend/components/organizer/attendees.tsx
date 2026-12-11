@@ -69,10 +69,10 @@ function LiveCount({ eventId }: { eventId: string }) {
   return (
     <header className={cn(GLASS_PANEL, 'flex flex-col gap-4 rounded-2xl p-4 shadow-sm sm:p-5')}>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="inline-flex items-center gap-2 text-h4">
+        <h2 className="inline-flex items-center gap-2 text-h4">
           <Users className="size-5 shrink-0 text-primary" aria-hidden />
           Attendees
-        </h1>
+        </h2>
         <div className="text-right">
           <p className="text-h3 tabular-nums leading-none text-foreground" aria-live="polite">
             {admitted === null ? '—' : admitted}

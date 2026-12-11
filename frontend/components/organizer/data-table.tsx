@@ -71,9 +71,9 @@ import { Skeleton } from './primitives';
  * things — so the breakpoint decides rather than a single compromise height
  * that is wrong twice.
  */
-export const TOOLBAR_CONTROL = 'sm:h-control-sm';
+export const TOOLBAR_CONTROL = 'h-control sm:h-control-sm';
 /** The same rule for a square icon control. */
-export const TOOLBAR_ICON = 'sm:size-control-sm';
+export const TOOLBAR_ICON = 'size-control sm:size-control-sm';
 
 /**
  * The row of controls above a list.
@@ -148,7 +148,7 @@ export function TableCard({
  *  full-width list rows, and a pill per row would turn a compact menu into a
  *  scrolling column of lozenges. 36px tall so a thumb can still hit one. */
 const menuItemClass =
-  'flex min-h-control-sm w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-body-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
+  'flex min-h-control sm:min-h-control-sm w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-body-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 
 /** The floating surface of a toolbar popover. `bg-elevated` so it reads as
  *  above the card in dark, where value — not shadow — carries elevation. */
@@ -380,7 +380,7 @@ export function SavedViews<Row>({
               onChange={(event) => setName(event.target.value)}
               placeholder="Name this view"
               aria-label="Name this view"
-              className="h-control-sm min-w-0 flex-1 rounded-full border border-input bg-surface px-3 text-caption outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-control min-w-0 flex-1 rounded-full border border-input bg-surface px-3 text-caption outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-control-sm"
             />
             {/* The one filled action in this popover — its own context, so it
                 does not compete with the surface's primary action. */}
@@ -624,13 +624,16 @@ export function DataGrid<Row>({
                   child: a control nested inside `role="button"` is invalid and
                   assistive tech announces neither reliably. */}
               {selectable ? (
-                <input
-                  type="checkbox"
-                  checked={chosen}
-                  onChange={() => table.toggleRow(id)}
-                  aria-label={chosen ? 'Deselect row' : 'Select row'}
-                  className="absolute left-3 top-3.5 z-10 size-5 cursor-pointer accent-primary"
-                />
+                // The box is 20px; the label around it is the 44px target.
+                <label className="absolute left-0 top-0.5 z-10 flex size-control cursor-pointer items-center justify-center">
+                  <input
+                    type="checkbox"
+                    checked={chosen}
+                    onChange={() => table.toggleRow(id)}
+                    aria-label={chosen ? 'Deselect row' : 'Select row'}
+                    className="size-5 cursor-pointer accent-primary"
+                  />
+                </label>
               ) : null}
               <div
                 role={onOpen ? 'button' : undefined}

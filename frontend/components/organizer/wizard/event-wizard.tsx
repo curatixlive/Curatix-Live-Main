@@ -876,7 +876,7 @@ export function EventWizard({
   if (organizationsQuery.isError) {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-center gap-stack-lg py-section text-center">
-        <h1 className="text-h3">Could not load your organisations</h1>
+        <h2 className="text-h3">Could not load your organisations</h2>
         <p className="text-body-sm text-muted-foreground">Your draft is safe on this device.</p>
         <Button
           onClick={() => void organizationsQuery.refetch()}
@@ -899,7 +899,7 @@ export function EventWizard({
   if (needsSource && (eventQuery.isError || editTiersQuery.isError)) {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-center gap-stack-lg py-section text-center">
-        <h1 className="text-h3">That event is not available</h1>
+        <h2 className="text-h3">That event is not available</h2>
         <p className="text-body-sm text-muted-foreground">
           It may have been removed, or it belongs to another organiser.
         </p>
@@ -917,7 +917,7 @@ export function EventWizard({
   if (orgs.length === 0) {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-center gap-stack-lg py-section text-center">
-        <h1 className="text-h3">You need an organisation first</h1>
+        <h2 className="text-h3">You need an organisation first</h2>
         <p className="text-body-sm text-muted-foreground">It is what receives the payouts.</p>
         <Button asChild>
           <Link href="/dashboard">Back to the dashboard</Link>
@@ -955,9 +955,9 @@ export function EventWizard({
           </div>
 
           <header className="flex flex-col items-center gap-1 text-center">
-            <h1 className="text-h1 font-extrabold tracking-tight">
+            <h2 className="text-h1 font-extrabold tracking-tight">
               {editing ? 'Edit event' : 'Create event'}
-            </h1>
+            </h2>
             <p className="text-body-sm text-muted-foreground">
               Everything for your event on one page. Your draft saves as you go.
             </p>
@@ -1092,7 +1092,7 @@ export function EventWizard({
                 </span>
                 <span className="text-muted-foreground">{current.label}</span>
               </p>
-              <h1 className="text-h2 font-bold tracking-tight">{current.title}</h1>
+              <h2 className="text-h2 font-bold tracking-tight">{current.title}</h2>
               <p className="text-body-sm text-muted-foreground">{current.hint}</p>
             </header>
 

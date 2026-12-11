@@ -356,10 +356,10 @@ export function ScanDesk() {
         {/* ── THE SCANNER, AT THE TOP ────────────────────────────────────── */}
         <section aria-labelledby="scan-desk-heading" className="flex flex-col gap-stack">
           <header className="flex items-center gap-2">
-            <h1 id="scan-desk-heading" className="inline-flex items-center gap-2 text-h4">
+            <h2 id="scan-desk-heading" className="inline-flex items-center gap-2 text-h4">
               <ScanLine className="size-5 text-primary" aria-hidden />
               Scan desk
-            </h1>
+            </h2>
             <button
               type="button"
               onClick={() => {
@@ -372,7 +372,7 @@ export function ScanDesk() {
               aria-label={sound ? 'Sound on' : 'Sound off'}
               title={sound ? 'Sound on' : 'Sound off'}
               className={cn(
-                'ml-auto inline-flex size-10 items-center justify-center rounded-full border border-border bg-surface text-muted-foreground',
+                'ml-auto inline-flex size-control items-center justify-center rounded-full border border-border bg-surface text-muted-foreground',
                 'transition-colors duration-fast hover:text-foreground motion-reduce:transition-none',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               )}
@@ -901,7 +901,7 @@ function ManualEntry({
         aria-expanded={open}
         aria-controls={regionId}
         className={cn(
-          'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-body-sm font-medium text-primary',
+          'inline-flex min-h-control items-center gap-1.5 rounded-full px-3 py-1.5 text-body-sm font-medium text-primary',
           'transition-colors duration-fast hover:bg-primary/10 motion-reduce:transition-none',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         )}
@@ -1134,7 +1134,7 @@ function Attendance({
         </p>
         <Link
           href={`/dashboard/events/${eventId}/attendees`}
-          className="shrink-0 rounded-full text-caption font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-control shrink-0 items-center rounded-full text-caption font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           See everyone
         </Link>
