@@ -298,7 +298,7 @@ const Trigger = React.forwardRef<
       type="button"
       aria-label={label ? `Dates: ${label}. Change` : 'Pick dates'}
       className={cn(
-        'inline-flex h-10 items-center gap-2 rounded-full border px-4 text-label shadow-sm transition duration-fast',
+        'inline-flex h-11 items-center gap-2 rounded-full border px-4 text-label shadow-sm transition duration-fast md:h-10',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         // Set = the warm cream "this is on" pill, the same vocabulary the
         // toolbar's applied-filter chips use. Unset = a plain white control

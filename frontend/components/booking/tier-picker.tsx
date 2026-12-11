@@ -365,7 +365,7 @@ function Stepper({
     // The one filled control in the list, and the reason it is filled: a chosen
     // tier has to be identifiable at a glance in a list of rows that otherwise
     // look identical. It is the ink of the CTA, not a brand colour on a state.
-    <div className="flex h-11 items-center gap-1 rounded-xl border border-border bg-background px-1 text-success">
+    <div className="flex h-12 items-center rounded-xl border border-border bg-background px-0.5 text-success">
       <StepButton
         label={`Remove one ${label} ticket`}
         disabled={disabled || value <= 0}
@@ -408,7 +408,7 @@ function StepButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'inline-flex size-9 items-center justify-center rounded-lg transition-colors duration-fast',
+        'inline-flex size-11 items-center justify-center rounded-lg transition-colors duration-fast',
         'hover:bg-success/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         'disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent',
       )}

@@ -175,7 +175,7 @@ export function PartnerCarousel() {
                 onClick={() => go(firstPositionOf(id))}
                 aria-label={`Show: ${PARTNER_CARDS[id].eyebrow}`}
                 aria-current={active.id === id ? 'true' : undefined}
-                className="flex size-9 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex size-11 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span
                   className={cn(
