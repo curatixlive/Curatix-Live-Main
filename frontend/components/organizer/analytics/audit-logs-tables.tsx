@@ -75,7 +75,7 @@ export function AuditLogsTables({ data, eventId }: { data: EventAnalytics; event
   if (data.finance_hidden) {
     // Prices, discounts and takings are money; the host has not shared them with
     // this co-host. What remains is the sales count by tier.
-    return <TierSales tiers={data.tiers} eventTitle={data.event?.title ?? 'event'} />;
+    return <TierSales tiers={data.tiers} eventTitle={data.event?.title ?? 'event'} financeHidden />;
   }
   return (
     <>
@@ -354,7 +354,16 @@ function GroupOffers({ data }: { data: EventAnalytics }) {
 
 /* -------------------------------------------------------------- tier table */
 
-function TierSales({ tiers, eventTitle }: { tiers: TierAnalytics[]; eventTitle: string }) {
+function TierSales({
+  tiers,
+  eventTitle,
+  financeHidden = false,
+}: {
+  tiers: TierAnalytics[];
+  eventTitle: string;
+  /** A co-host without `finance`: no price, per-person or billed figure, on screen or in the CSV. */
+  financeHidden?: boolean;
+}) {
   return (
     <Section
       icon={Ticket}
@@ -365,7 +374,7 @@ function TierSales({ tiers, eventTitle }: { tiers: TierAnalytics[]; eventTitle: 
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => exportTiers(tiers, eventTitle)}
+            onClick={() => exportTiers(tiers, eventTitle, financeHidden)}
             className="shrink-0 text-muted-foreground"
           >
             <Download className="size-3.5" aria-hidden />
@@ -382,17 +391,27 @@ function TierSales({ tiers, eventTitle }: { tiers: TierAnalytics[]; eventTitle: 
                 <th scope="col" className={TH}>
                   Tier
                 </th>
-                <th scope="col" className={TH}>
-                  Price
-                </th>
-                <th scope="col" className={TH}>
-                  Per Person
-                </th>
+                {financeHidden ? null : (
+                  <>
+                    <th scope="col" className={TH}>
+                      Price
+                    </th>
+                    <th scope="col" className={TH}>
+                      Per Person
+                    </th>
+                  </>
+                )}
                 <th scope="col" className={TH}>
                   Orders
                 </th>
                 <th scope="col" className={TH}>
                   Spots
+                </th>
+                <th scope="col" className={TH}>
+                  Capacity
+                </th>
+                <th scope="col" className={TH}>
+                  Sell-through
                 </th>
               </tr>
             </thead>
@@ -405,12 +424,22 @@ function TierSales({ tiers, eventTitle }: { tiers: TierAnalytics[]; eventTitle: 
                       {tier.is_past ? <StatusPill tone="warning">Past Tier</StatusPill> : null}
                     </span>
                   </td>
-                  <td className={cn(TD, 'tabular-nums')}>{formatMoney(tier.price_minor)}</td>
-                  <td className={cn(TD, 'tabular-nums text-muted-foreground')}>
-                    {formatMoney(tier.per_person_minor)}
-                  </td>
+                  {financeHidden ? null : (
+                    <>
+                      <td className={cn(TD, 'tabular-nums')}>{formatMoney(tier.price_minor)}</td>
+                      <td className={cn(TD, 'tabular-nums text-muted-foreground')}>
+                        {formatMoney(tier.per_person_minor)}
+                      </td>
+                    </>
+                  )}
                   <td className={cn(TD, 'tabular-nums')}>{formatCount(tier.orders)}</td>
                   <td className={cn(TD, 'tabular-nums')}>{formatCount(tier.seats)}</td>
+                  <td className={cn(TD, 'tabular-nums')}>{formatCount(tier.quantity)}</td>
+                  <td className={cn(TD, 'tabular-nums text-muted-foreground')}>
+                    {tier.quantity > 0
+                      ? formatPct(Math.round((tier.sold / tier.quantity) * 1000) / 10)
+                      : '—'}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -497,9 +526,15 @@ const TIER_EXPORT_COLUMNS: ColumnDef<TierAnalytics>[] = [
   },
 ];
 
-function exportTiers(tiers: TierAnalytics[], eventTitle: string) {
+/** Columns a co-host without `finance` must never receive, even in a file. */
+const MONEY_COLUMN_KEYS = new Set(['price', 'per_person', 'charged']);
+
+function exportTiers(tiers: TierAnalytics[], eventTitle: string, financeHidden = false) {
   const slug = eventTitle.replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'event';
-  downloadCsv(`${slug}-tiers.csv`, toCsv(TIER_EXPORT_COLUMNS, tiers));
+  const columns = financeHidden
+    ? TIER_EXPORT_COLUMNS.filter((column) => !MONEY_COLUMN_KEYS.has(column.key))
+    : TIER_EXPORT_COLUMNS;
+  downloadCsv(`${slug}-tiers.csv`, toCsv(columns, tiers));
 }
 
 /* ------------------------------------------------------------------ coupons */
@@ -522,24 +557,21 @@ function CouponUsage({ data, eventId }: { data: EventAnalytics; eventId: string 
           see the same scroller in `audience-and-feedback.tsx` for the 552px
           page that taught this. */}
       <div
-        tabIndex={0}
-        role="region"
-        aria-label="Coupon statistics, scrollable"
-        className="relative -mx-4 flex touch-manipulation snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
+        role="group"
+        aria-label="Coupon statistics"
+        className="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2 sm:gap-4"
       >
         <StatCard
           icon={TicketPercent}
           label="Coupons Used"
           value={formatCount(coupons.orders)}
           caption={`${formatPct(coupons.pct_of_orders)} of bookings`}
-          className="w-[75%] shrink-0 snap-start sm:w-auto"
         />
         <StatCard
           icon={IndianRupee}
           label="Total Discount"
           value={formatMoney(coupons.discount_minor)}
           caption="Revenue discounted"
-          className="w-[75%] shrink-0 snap-start sm:w-auto"
         />
       </div>
       <CouponCodes eventId={eventId} />

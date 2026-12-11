@@ -108,18 +108,11 @@ function Feedback({ data, eventId }: { data: EventAnalytics; eventId: string }) 
           whole page to 552px at a 390px viewport and a phone zoomed out to
           fit it. Measured, then fixed here. */}
       <div
-        tabIndex={0}
-        role="region"
-        aria-label="Audience and feedback cards, scrollable"
-        className="relative -mx-4 flex touch-manipulation snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
+        role="group"
+        aria-label="Audience and feedback cards"
+        className="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2 sm:gap-4"
       >
-        <div
-          className={cn(
-            CARD,
-            CARD_PAD,
-            'flex w-[75%] shrink-0 snap-start flex-col gap-3 sm:w-auto',
-          )}
-        >
+        <div className={cn(CARD, CARD_PAD, 'flex min-w-0 flex-col gap-3')}>
           <span className="flex items-center gap-2 text-body-sm text-muted-foreground">
             <Star className="size-5 shrink-0 text-warning" aria-hidden />
             Average Rating
@@ -137,13 +130,7 @@ function Feedback({ data, eventId }: { data: EventAnalytics; eventId: string }) 
           </span>
         </div>
 
-        <div
-          className={cn(
-            CARD,
-            CARD_PAD,
-            'flex w-[75%] shrink-0 snap-start flex-col gap-3 sm:w-auto',
-          )}
-        >
+        <div className={cn(CARD, CARD_PAD, 'flex min-w-0 flex-col gap-3')}>
           <span className="text-body-sm text-muted-foreground">Rating Breakdown</span>
           {/* Always all five: "no 1-stars" is a fact about the event, and a
               breakdown that dropped empty buckets would hide it. */}

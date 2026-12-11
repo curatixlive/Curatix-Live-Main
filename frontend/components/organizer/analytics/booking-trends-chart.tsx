@@ -129,11 +129,16 @@ function BookingWindow({ series }: { series: BookingWindowDay[] }) {
   }, [series, range]);
 
   const totalSeats = visible.reduce((sum, day) => sum + day.seats, 0);
+  // Peak and average follow the metric the line is showing, so the sentence under
+  // a chart of orders never quotes spots.
+  const unitOf = (day: BookingWindowDay) => (metric === 'orders' ? day.orders : day.seats);
+  const total = visible.reduce((sum, day) => sum + unitOf(day), 0);
   const peak = visible.reduce<BookingWindowDay | null>(
-    (best, day) => (day.seats > 0 && (!best || day.seats > best.seats) ? day : best),
+    (best, day) => (unitOf(day) > 0 && (!best || unitOf(day) > unitOf(best)) ? day : best),
     null,
   );
-  const average = visible.length ? totalSeats / visible.length : null;
+  const average = visible.length ? total / visible.length : null;
+  const unitName = metric === 'orders' ? 'order' : 'spot';
   const first = visible[0];
   const last = visible[visible.length - 1];
 
@@ -196,19 +201,21 @@ function BookingWindow({ series }: { series: BookingWindowDay[] }) {
           {peak ? (
             <>
               <span className="font-semibold">{formatDay(peak.date)}</span>{' '}
-              <span className="text-muted-foreground">({plural(peak.seats, 'spot')})</span>
+              <span className="text-muted-foreground">({plural(unitOf(peak), unitName)})</span>
             </>
           ) : (
             <span className="text-muted-foreground">nothing booked in this range</span>
           )}
         </p>
         <p className="rounded-xl border border-border bg-sunken px-4 py-3 text-body-sm text-foreground">
-          Average Spots/Day:{' '}
+          Average {metric === 'orders' ? 'Orders' : 'Spots'}/Day:{' '}
           {average === null ? (
             <span className="text-muted-foreground">—</span>
           ) : (
             <>
-              <span className="font-semibold">{average.toFixed(1)} spots/day</span>{' '}
+              <span className="font-semibold">
+                {average.toFixed(1)} {unitName}s/day
+              </span>{' '}
               <span className="text-muted-foreground">across {plural(visible.length, 'day')}</span>
             </>
           )}

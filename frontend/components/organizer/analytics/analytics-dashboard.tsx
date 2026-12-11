@@ -8,6 +8,7 @@ import { AudienceAndFeedback } from './audience-and-feedback';
 import { AuditLogsTables } from './audit-logs-tables';
 import { BookingTrendsChart } from './booking-trends-chart';
 import { CoreMetricsGrid, EventHeader } from './core-metrics-grid';
+import { SalesTimeline, type TimelineWindow } from './sales-timeline';
 import { RevenueAndAttendance } from './revenue-and-attendance';
 
 /**
@@ -33,7 +34,8 @@ import { RevenueAndAttendance } from './revenue-and-attendance';
  * for what they actually measure rather than faked (see each section).
  */
 export function AnalyticsDashboard({ eventId }: { eventId: string }) {
-  const analytics = useEventAnalytics(eventId);
+  const [days, setDays] = React.useState<TimelineWindow>(30);
+  const analytics = useEventAnalytics(eventId, days);
 
   if (analytics.isError) {
     return (
@@ -63,10 +65,21 @@ export function AnalyticsDashboard({ eventId }: { eventId: string }) {
       ) : null}
       <CoreMetricsGrid data={data} />
       <RevenueAndAttendance data={data} eventId={eventId} />
+      {data.finance_hidden ? null : (
+        <SalesTimeline
+          data={data}
+          days={days}
+          onDaysChange={setDays}
+          loading={analytics.isFetching}
+        />
+      )}
       <BookingTrendsChart data={data} />
       <AuditLogsTables data={data} eventId={eventId} />
       <AudienceAndFeedback data={data} eventId={eventId} />
-      <AttendeeCheckinsList eventId={eventId} mode="embedded" />
+      {/* Not mounted for a co-host without the attendees right: the request would 404. */}
+      {data.permissions?.can_view_attendees === false ? null : (
+        <AttendeeCheckinsList eventId={eventId} mode="embedded" />
+      )}
     </div>
   );
 }

@@ -297,6 +297,8 @@ export function useEventAnalytics(eventId: string | null, days = 30) {
     queryFn: () => fetchEventAnalytics(eventId as string, days),
     enabled: Boolean(eventId),
     staleTime: 60_000,
+    // Changing the window keeps the page on screen instead of a skeleton.
+    placeholderData: keepPreviousData,
   });
 }
 

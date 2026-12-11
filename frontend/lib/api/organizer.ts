@@ -216,6 +216,8 @@ export type EventEngagement = {
   feed_views: number | null;
   located_views: number | null;
   local_views: number | null;
+  /** Paid orders since `tracked_since` — the numerator of `view_cvr_pct`. */
+  tracked_orders: number | null;
   view_cvr_pct: number | null;
   ctr_pct: number | null;
   local_pct: number | null;
@@ -272,6 +274,8 @@ export type EventAnalytics = {
    * figure in this payload is zero and the page must not draw a money section.
    */
   finance_hidden?: boolean;
+  /** What this viewer may open from the page. Absent on older payloads: treat as allowed. */
+  permissions?: { can_view_attendees: boolean; can_view_finance: boolean };
   /** Null only if the event was soft-deleted between the two reads. */
   event: EventAnalyticsHeader | null;
   revenue_minor: number;

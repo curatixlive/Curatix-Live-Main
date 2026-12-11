@@ -208,7 +208,7 @@ export function CoreMetricsGrid({ data }: { data: EventAnalytics }) {
           icon={TrendingUp}
           label="Total View CVR"
           value={formatPct(engagement.view_cvr_pct)}
-          caption={recorded ? 'Bookings / total event views' : notRecordedCaption}
+          caption={recorded ? 'Paid orders / page views' : notRecordedCaption}
         />
         <StatCard
           icon={ScanEye}
