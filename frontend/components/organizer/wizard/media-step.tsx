@@ -116,22 +116,35 @@ const KIND_LABEL: Record<MediaKind, string> = {
 };
 
 /**
- * One file waiting for its alt text.
- *
- * It carries its own `kind` now. It used to be a bare `File` plus a single
- * `kind` held in step state, which meant the kind was read at FLUSH time — so
- * a batch described while the selector said "Gallery" and uploaded after it
- * had been changed went up as something else. Zones removed the selector, and
- * the kind travels with the file from the moment it is dropped.
+ * A measured crop advisory for a file that has already gone up, computed once
+ * at drop time. Advice rather than a refusal — the server took the file.
  */
-type Staged = {
+type Advice = {
   key: string;
-  file: File;
   kind: ImageZone['kind'];
-  /** A measured crop advisory, computed once at drop time. Null when the
-   *  picture fits the zone's frame, or when the browser could not measure it. */
-  note: string | null;
+  fileName: string;
+  text: string;
 };
+
+/**
+ * What a screen reader says about a picture the organiser did not describe.
+ *
+ * Nobody is asked to name a photo any more — it uploads the moment it is
+ * chosen. The description is made from the file name, falling back to the
+ * event's own title, so the image is never announced as nothing.
+ */
+export function autoAlt(file: File, eventTitle: string): string {
+  const base = file.name
+    .replace(/\.[^.]+$/, '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const named = /[a-z]{3}/i.test(base) && !/^(img|dsc|image|photo|screenshot)\b/i.test(base);
+  return (named ? base : eventTitle.trim() ? `${eventTitle.trim()} photo` : 'Event photo').slice(
+    0,
+    200,
+  );
+}
 
 export function MediaStep({
   draft,
@@ -150,8 +163,7 @@ export function MediaStep({
   const eventId = draft.eventId;
   const client = useQueryClient();
   const [pending, setPending] = React.useState<Pending[]>([]);
-  const [staged, setStaged] = React.useState<Staged[]>([]);
-  const [altDraft, setAltDraft] = React.useState<Record<string, string>>({});
+  const [advice, setAdvice] = React.useState<Advice[]>([]);
 
   const content = useQuery({
     queryKey: ['event-content', eventId],
@@ -223,7 +235,8 @@ export function MediaStep({
   // have already gone up.
   const stage = async (files: File[], forKind: ImageZone['kind']) => {
     const zone = zoneFor(forKind);
-    const accepted: Staged[] = [];
+    const accepted: { file: File; kind: ImageZone['kind'] }[] = [];
+    const notes: Advice[] = [];
     const rejected: Pending[] = [];
     for (const file of files) {
       // The SERVER's rule, mirrored: type, size, then shape against THIS
@@ -250,15 +263,29 @@ export function MediaStep({
         continue;
       }
       const size = zone ? await measureImage(file) : null;
-      accepted.push({
-        key: `${file.name}-${Date.now()}-${Math.random()}`,
-        file,
-        kind: forKind,
-        note: zone && size ? cropAdvice(file, size, zone) : null,
-      });
+      accepted.push({ file, kind: forKind });
+      const text = zone && size ? cropAdvice(file, size, zone) : null;
+      if (text) {
+        notes.push({
+          key: `${file.name}-${Date.now()}-${Math.random()}`,
+          kind: forKind,
+          fileName: file.name,
+          text,
+        });
+      }
     }
     if (rejected.length) setPending((current) => [...rejected, ...current]);
-    if (accepted.length) setStaged((current) => [...current, ...accepted]);
+    if (notes.length) setAdvice((current) => [...current, ...notes]);
+    // Straight to the uploader — no "describe this image" step.
+    if (accepted.length) {
+      flush(
+        accepted.map((item) => ({
+          file: item.file,
+          altText: autoAlt(item.file, draft.title),
+          kind: item.kind,
+        })),
+      );
+    }
   };
 
   /**
@@ -373,29 +400,6 @@ export function MediaStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId, queued.length]);
 
-  /** Hand a zone's described files to the uploader and clear its staging. */
-  const uploadZone = (forKind: ImageZone['kind']) => {
-    const rows = staged.filter((row) => row.kind === forKind);
-    flush(
-      rows.map((row) => ({
-        file: row.file,
-        altText: (altDraft[row.key] ?? '').trim(),
-        kind: row.kind,
-      })),
-    );
-    forget(rows);
-  };
-
-  const forget = (rows: Staged[]) => {
-    const keys = new Set(rows.map((row) => row.key));
-    setStaged((current) => current.filter((row) => !keys.has(row.key)));
-    setAltDraft((current) => {
-      const next = { ...current };
-      for (const key of keys) delete next[key];
-      return next;
-    });
-  };
-
   const media = content.data?.media ?? [];
   /**
    * Rows whose kind has no zone.
@@ -457,7 +461,7 @@ export function MediaStep({
 
       {IMAGE_ZONES.map((zone) => {
         const rows = media.filter((item) => item.kind === zone.kind);
-        const zoneStaged = staged.filter((row) => row.kind === zone.kind);
+        const zoneAdvice = advice.filter((row) => row.kind === zone.kind);
         const zonePending = pending.filter((row) => row.kind === zone.kind);
         const zoneQueued = queued.filter((item) => item.kind === zone.kind);
         // Everything that has claimed a slot, wherever it is on its way there.
@@ -465,14 +469,10 @@ export function MediaStep({
         // server, so counting it would lock somebody out of a slot that is
         // demonstrably free.
         const filled =
-          rows.length +
-          zoneStaged.length +
-          zoneQueued.length +
-          zonePending.filter((row) => !row.error).length;
+          rows.length + zoneQueued.length + zonePending.filter((row) => !row.error).length;
         const full = filled >= zone.uiCap;
         // Only the files this browser is holding — see `combinedSizeNote`.
         const heldBytes = [
-          ...zoneStaged.map((row) => row.file.size),
           ...zoneQueued.map((item) => item.file.size),
           ...zonePending.filter((row) => !row.error).map((row) => row.file.size),
         ];
@@ -486,10 +486,7 @@ export function MediaStep({
 
         return (
           <ZoneFrame key={zone.kind} zone={zone} filled={filled}>
-            {/* While a file is staged the zone is "full" only because of that
-                file, and saying "already has its portrait poster" over the
-                alt-text form for the very image being added contradicted it. */}
-            {full && zoneStaged.length ? null : full ? (
+            {full ? (
               <p className="rounded-lg border border-dashed border-border bg-sunken px-card py-stack text-caption text-muted-foreground">
                 {/* WHY it is full and HOW to free it, in one line. A zone that
                     just hides its picker is a zone somebody presses ⌘V at and
@@ -506,58 +503,23 @@ export function MediaStep({
               <p className="text-caption text-warning-subtle-foreground">{sizeNote}</p>
             ) : null}
 
-            {/* Alt text is collected BEFORE the bytes go up — the server refuses
-                a file without it, and text written with the image in mind is
-                real alt text rather than "image1". */}
-            {zoneStaged.length ? (
-              <section className="flex flex-col gap-stack rounded-xl border border-border bg-surface p-card shadow-sm">
-                <h3 className="text-body-sm font-semibold">
-                  Describe {zoneStaged.length === 1 ? 'this image' : 'these images'}, then{' '}
-                  {eventId ? 'upload' : 'add'}
-                </h3>
-                <ul className="flex flex-col gap-stack">
-                  {zoneStaged.map((row) => (
-                    <li key={row.key} className="flex flex-col gap-1.5">
-                      <label
-                        htmlFor={`alt-${row.key}`}
-                        className="truncate text-caption font-medium"
-                      >
-                        {row.file.name}
-                      </label>
-                      <Input
-                        id={`alt-${row.key}`}
-                        value={altDraft[row.key] ?? ''}
-                        onChange={(event) =>
-                          setAltDraft((current) => ({ ...current, [row.key]: event.target.value }))
-                        }
-                        placeholder="What is in the picture? e.g. The main stage at dusk, crowd in front"
-                      />
-                      {/* Measured, not guessed, and explicitly not a refusal —
-                          the server takes this file. See `cropAdvice`. */}
-                      {row.note ? (
-                        <p className="text-caption text-warning-subtle-foreground">{row.note}</p>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-                <div className="flex flex-wrap gap-stack">
-                  <Button
-                    variant="outline"
-                    disabled={zoneStaged.some((row) => !(altDraft[row.key] ?? '').trim())}
-                    onClick={() => uploadZone(zone.kind)}
-                  >
-                    {eventId
-                      ? `Upload ${zoneStaged.length === 1 ? 'image' : `${zoneStaged.length} images`}`
-                      : // It genuinely is not uploading yet, so it does not say
-                        // it is. The queue below then says when it will.
-                        `Add ${zoneStaged.length === 1 ? 'image' : `${zoneStaged.length} images`}`}
-                  </Button>
-                  <Button variant="ghost" onClick={() => forget(zoneStaged)}>
-                    Cancel
-                  </Button>
-                </div>
-              </section>
-            ) : null}
+            {zoneAdvice.map((note) => (
+              <p
+                key={note.key}
+                className="flex items-start justify-between gap-2 text-caption text-warning-subtle-foreground"
+              >
+                <span>
+                  {note.fileName}: {note.text}
+                </span>
+                <button
+                  type="button"
+                  className="min-h-control shrink-0 px-2 underline sm:min-h-0"
+                  onClick={() => setAdvice((current) => current.filter((x) => x.key !== note.key))}
+                >
+                  Dismiss
+                </button>
+              </p>
+            ))}
 
             {zoneQueued.length ? (
               <section className="flex flex-col gap-stack rounded-xl border border-dashed border-border bg-sunken p-card">
@@ -1024,9 +986,19 @@ function PendingTile({
 
       <div className="mt-auto flex gap-2 pt-1">
         {failed ? (
-          <Button variant="outline" size="sm" onClick={onRetry}>
-            Try again
-          </Button>
+          <>
+            <Button variant="outline" size="sm" onClick={onRetry}>
+              Try again
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onCancel}
+              leftIcon={<X className="size-3.5" aria-hidden />}
+            >
+              Cancel
+            </Button>
+          </>
         ) : (
           <Button
             variant="outline"
