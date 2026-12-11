@@ -98,7 +98,7 @@ export function FinanceSettlementsWidget({
           </div>
         ) : (
           <>
-            <dl className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-3 xs:grid-cols-2">
               <DashboardMetricTile
                 label="Settled Gross"
                 value={formatMoney(summary.grossTotal)}

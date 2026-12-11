@@ -52,6 +52,8 @@ const config: Config = {
     },
     // Breakpoints (§6.2, mobile-first).
     screens: {
+      // Narrow phones (iPhone SE/mini class) where a two-up grid still fits.
+      xs: '380px',
       sm: '640px',
       md: '768px',
       lg: '1024px',
