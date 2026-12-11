@@ -238,7 +238,7 @@ function Chip({
       {badge ? (
         <span
           className={cn(
-            'absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide',
+            'absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-caption font-semibold uppercase tracking-wide',
             selected ? 'bg-cta-foreground text-cta' : 'bg-primary text-primary-foreground',
           )}
         >

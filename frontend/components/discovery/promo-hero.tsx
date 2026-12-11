@@ -250,7 +250,7 @@ export function PromoHero({
                 onClick={() => go(i)}
                 aria-label={`Show promotion ${i + 1} of ${count}: ${slide.title}`}
                 aria-current={i === index ? 'true' : undefined}
-                className="flex size-6 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="-my-2.5 flex h-11 w-6 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span
                   className={cn(

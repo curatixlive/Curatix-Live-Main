@@ -39,7 +39,7 @@ export function DateBadge({ startsAt, className }: { startsAt: string; className
       )}
     >
       <span className="text-body font-extrabold tabular-nums">{day}</span>
-      <span className="mt-0.5 text-[0.625rem] font-semibold uppercase tracking-wide opacity-90">
+      <span className="mt-0.5 text-caption font-semibold uppercase tracking-wide opacity-90">
         {month}
       </span>
     </time>
