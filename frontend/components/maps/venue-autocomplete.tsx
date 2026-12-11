@@ -230,7 +230,7 @@ export function VenueAutocomplete({
     }
   };
 
-  const rawRows = suggestions.data?.data ?? [];
+  const rawRows = React.useMemo(() => suggestions.data?.data ?? [], [suggestions.data?.data]);
   const rows = React.useMemo(() => {
     if (!cityTrimmed) return [];
     const target = cityTrimmed.toLowerCase();

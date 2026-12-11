@@ -55,10 +55,16 @@ export function TicketPerformanceWidget({
   );
   const fallbackTiers = useOwnerEventTiers(usingFallback ? activeEventId : null);
 
-  const rawTiers = selectedEvent ? (selectedEventTiers ?? []) : (fallbackTiers.data ?? []);
-  const tierStats = selectedEvent
-    ? (selectedEventAnalytics ?? [])
-    : (fallbackAnalytics.data?.tiers ?? []);
+  const fallbackTierRows = fallbackTiers.data;
+  const fallbackTierStats = fallbackAnalytics.data?.tiers;
+  const rawTiers = React.useMemo(
+    () => (selectedEvent ? (selectedEventTiers ?? []) : (fallbackTierRows ?? [])),
+    [selectedEvent, selectedEventTiers, fallbackTierRows],
+  );
+  const tierStats = React.useMemo(
+    () => (selectedEvent ? (selectedEventAnalytics ?? []) : (fallbackTierStats ?? [])),
+    [selectedEvent, selectedEventAnalytics, fallbackTierStats],
+  );
 
   const financeHidden =
     !canViewFinance ||

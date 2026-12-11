@@ -202,7 +202,10 @@ export function DashboardHome() {
     () => uniquePageRows(settlementsQuery.data?.pages),
     [settlementsQuery.data?.pages],
   );
-  const pendingRefundRequests = refundRequestsQuery.data?.data ?? [];
+  const pendingRefundRequests = React.useMemo(
+    () => refundRequestsQuery.data?.data ?? [],
+    [refundRequestsQuery.data?.data],
+  );
 
   const ticketCategoriesForInsights = React.useMemo(() => {
     if (!selectedEvent) return [];

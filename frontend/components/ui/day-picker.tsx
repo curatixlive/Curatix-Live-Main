@@ -146,7 +146,7 @@ export function DayPicker({
         <button
           id={id}
           type="button"
-          aria-invalid={invalid || undefined}
+          {...(invalid ? { 'aria-invalid': true } : {})}
           aria-describedby={describedBy}
           className={cn(
             'flex h-12 w-full items-center justify-between gap-2 rounded-xl border border-border bg-background px-4 text-left text-body-sm',

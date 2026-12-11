@@ -943,6 +943,9 @@ function ScenarioASingleForm({
     lastCommittedRef.current = existing
       ? `${existing.id}|${dateKey}|${existing.label}|${existing.startTime}|${existing.endTime}`
       : '';
+    // Keyed on the session's own fields, not the `existing` object: a parent
+    // re-render hands over a new object each time and would reset what is being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existing?.id, existing?.label, existing?.startTime, existing?.endTime, dateKey]);
 
   const commit = React.useCallback(
