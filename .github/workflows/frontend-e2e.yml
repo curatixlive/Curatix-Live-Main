@@ -1,46 +1,14 @@
 name: frontend-e2e
 
-# ── WHY THIS IS ITS OWN WORKFLOW ──────────────────────────────────────────
+# ── A GATING STAGE OF release.yml ─────────────────────────────────────────
 #
-# It is split from `frontend.yml` so the release pipeline can REQUIRE the
-# frontend quality gate (typecheck, lint, unit tests, production build, bundle
-# budget, Storybook) while this suite runs, reports, and does NOT block the
-# deploy.
-#
-# That is a deliberate, temporary exception, and the reason is specific: this
-# suite has never passed — 33 runs, 0 successes. It is STALE, not flaky.
-# `app/(site)/page.tsx` was rewritten in c983c09 to lead with `<Showcase>`,
-# and `tests/e2e/discovery.spec.ts` has not been touched since the earlier
-# 30c162e. The specs still assert `<HomeHero>`, a component now imported
-# NOWHERE: they expect `<h1>What do you feel like`, the app renders
-# `<h1>Happening soon`. 38 of 92 specs assert a UI that no longer exists.
-#
-# Nothing here is skipped, disabled, marked flaky or given
-# `continue-on-error`. The job runs every spec and goes RED when they fail, so
-# the state stays visible rather than being hidden behind a green tick — it is
-# simply not wired into `deploy`'s `needs:` until the specs are re-synced to
-# the shipped UI.
-#
-# The exception EXPIRES. `core/tests/test_deployment_topology.py` fails once
-# the date in it passes, which puts the decision back in front of a human
-# instead of letting "temporary" become permanent. Re-syncing the specs is
-# tracked in frontend/BACKLOG.md.
-# ── TRIGGERED DIRECTLY, NEVER CALLED BY release.yml ───────────────────────
-#
-# This ran as a `uses:` stage inside release.yml, and that was wrong for a
-# suite which deliberately gates nothing. A workflow run does not finish until
-# EVERY job in it finishes, so this ~20-minute suite held release's
-# `production-deploy` concurrency lock long after the deploy decision was
-# made — and the NEXT push then queued behind it. A non-blocking suite was
-# delaying every deployment by twenty minutes, which is the opposite of
-# non-blocking.
-#
-# Running on `push` instead keeps everything that mattered — it still executes
-# on every commit to main, still reports, still goes red — while making it
-# structurally incapable of slowing a release down.
+# This suite blocks the release gate (`resolve` needs it). It used to be a
+# non-blocking sibling because it had never passed (stale specs, then the
+# Playwright install failing on ubuntu-latest = 26.04). Both are fixed: it
+# passed on CI in run #83 (7m23s). It is called from release.yml via
+# `workflow_call` and still runs on pull requests touching the frontend.
 on:
-  push:
-    branches: [main]
+  workflow_call:
   pull_request:
     paths: ['frontend/**', '.github/workflows/frontend-e2e.yml']
 
@@ -176,15 +144,7 @@ jobs:
         if: ${{ failure() }}
         run: |
           echo "=== E2E FAILURE DIAGNOSTICS ==="
-          echo "This suite is currently NON-BLOCKING — a temporary exception for"
-          echo "initial production infrastructure validation. It does not gate the"
-          echo "deploy, and that is why the evidence below is kept: nothing else"
-          echo "will stop a release to make somebody look at it."
-          echo
-          echo "Known state: the specs are STALE, not flaky. app/(site)/page.tsx was"
-          echo "rewritten in c983c09 to lead with <Showcase>; the specs still assert"
-          echo "<HomeHero>, which is imported nowhere. 38 of 92 fail for that reason."
-          echo "See frontend/BACKLOG.md item 79 before assuming a new regression."
+          echo "This suite GATES the release (release.yml: resolve needs frontend-e2e)."
           echo
           echo "playwright-report:"; ls -la playwright-report 2>&1 || true
           echo "test-results (traces, screenshots, videos):"; ls -la test-results 2>&1 || true
