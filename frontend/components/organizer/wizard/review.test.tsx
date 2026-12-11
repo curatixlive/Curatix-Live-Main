@@ -110,7 +110,7 @@ describe('the seven required pre-flight checks', () => {
   });
 
   it('does not count a start date that has already passed', () => {
-    const draft = { ...complete(), startsAt: '2020-01-01T19:00' };
+    const draft = { ...complete(), startsAt: '2020-01-01T19:00', endsAt: '' };
     draft.tiers = [{ id: 't', name: 'GA', price: '499', qty: '100' }] as never;
     render(<ReviewStep {...props} draft={draft} />);
     expect(screen.getByText('6/7 verified')).toBeTruthy();

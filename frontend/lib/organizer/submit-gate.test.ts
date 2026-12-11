@@ -80,12 +80,19 @@ describe('canSubmit', () => {
     );
   });
 
-  it('refuses an event whose start time has passed', () => {
+  it('refuses an event that is already over', () => {
     // A draft decays: left alone long enough it becomes unpublishable purely
     // because its date went by, and nothing else on the screen says so.
-    const past = row({ starts_at: new Date(Date.now() - 60_000).toISOString() });
+    const past = row({ starts_at: new Date(Date.now() - 3 * 86_400_000).toISOString() });
     expect(canSubmit(past)).toBe(false);
-    expect(submitBlockers(past)).toContain('The start time has already passed.');
+    expect(submitBlockers(past)).toContain(
+      'This event has already finished. Change its date first.',
+    );
+  });
+
+  it('allows an event that started earlier today and has no end time', () => {
+    const started = row({ starts_at: new Date(Date.now() - 2 * 3_600_000).toISOString() });
+    expect(canSubmit(started)).toBe(true);
   });
 
   it('refuses a live or pending event', () => {
@@ -98,7 +105,7 @@ describe('canSubmit', () => {
       organization_verified_level: 'unverified',
       ticket_type_count: 0,
       venue: '',
-      starts_at: new Date(Date.now() - 60_000).toISOString(),
+      starts_at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
     });
     expect(submitBlockers(broken).length).toBeGreaterThanOrEqual(4);
   });

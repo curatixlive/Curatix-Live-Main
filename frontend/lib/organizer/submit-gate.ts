@@ -1,4 +1,5 @@
 import type { EventRow } from '@/lib/api/organizer';
+import { eventIsOver } from '@/lib/organizer/event-timing';
 
 /**
  * Can this event be submitted for approval, and if not, why not.
@@ -30,7 +31,7 @@ import type { EventRow } from '@/lib/api/organizer';
  *   1. verified organization  -> 403 organization_not_verified
  *   2. draft or rejected      -> 409 invalid_event_state
  *   3. a title and a venue    -> 409 event_not_publishable
- *   4. starts in the future   -> 409 event_not_publishable
+ *   4. not already over       -> 409 event_not_publishable
  *   5. >= 1 ticket type       -> 409 event_not_publishable  (ticketing's check)
  *
  * Clause 4 matters more than it looks: a draft left alone long enough becomes
@@ -43,7 +44,7 @@ export const canSubmit = (row: EventRow) =>
   row.ticket_type_count > 0 &&
   Boolean(row.title.trim()) &&
   Boolean(row.venue.trim()) &&
-  Date.parse(row.starts_at) > Date.now();
+  !eventIsOver(row.starts_at, row.ends_at);
 
 /** Why a selected row cannot be submitted — the same clauses, as sentences.
  *  Shown on the bulk bar so a disabled button explains itself. */
@@ -62,6 +63,8 @@ export function submitBlockers(row: EventRow): string[] {
   if (row.ticket_type_count === 0) out.push('Add at least one ticket type.');
   if (!row.title.trim()) out.push('Add a title.');
   if (!row.venue.trim()) out.push('Add a venue.');
-  if (Date.parse(row.starts_at) <= Date.now()) out.push('The start time has already passed.');
+  if (eventIsOver(row.starts_at, row.ends_at)) {
+    out.push('This event has already finished. Change its date first.');
+  }
   return out;
 }

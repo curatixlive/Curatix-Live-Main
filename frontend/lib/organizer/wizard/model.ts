@@ -46,6 +46,7 @@
  * so a slug would be a picture of a URL that will never exist.
  */
 
+import { eventIsOver } from '@/lib/organizer/event-timing';
 import type {
   CreateEventInput,
   CreateTicketTypeInput,
@@ -1234,9 +1235,12 @@ export function validate(
     const starts = new Date(draft.startsAt);
     if (Number.isNaN(starts.valueOf())) {
       issues.push({ step: 'schedule', field: 'startsAt', message: 'That is not a valid date.' });
-    } else if (starts <= now) {
-      // The backend rejects this outright, so catching it here saves a round
-      // trip that would otherwise land as a red banner after autosave.
+    } else if (starts <= now && !draft.eventId) {
+      // The backend rejects a NEW event in the past outright, so catching it
+      // here saves a round trip that would otherwise land as a red banner after
+      // autosave. A SAVED event is never judged on its start time: changing a
+      // price on one that began earlier must not be blocked by a date nobody
+      // touched (the server only judges a start that actually moves).
       issues.push({
         step: 'schedule',
         field: 'startsAt',
@@ -1545,11 +1549,11 @@ export function publishBlockers(
   // all a flat rectangle.
   if (!draft.posterUrl) blockers.push(POSTER_BLOCKER);
 
-  // The server's `_require_future_start`. A draft left alone long enough
-  // becomes unpublishable purely by its start time passing, and without this
-  // the only notice is a failed submit.
-  if (draft.startsAt && Date.parse(draft.startsAt) <= Date.now()) {
-    blockers.push('The start time has already passed. Pick a new date before submitting.');
+  // The server's `_require_future_start`: only an event that is already OVER
+  // is refused — its end time, or a day after the start when it has none.
+  // Mirrors NO_END_GRACE in apps/events/publish_checks.py.
+  if (eventIsOver(draft.startsAt, draft.endsAt)) {
+    blockers.push('This event has already finished. Change its date to a future one to submit it.');
   }
   return blockers;
 }
@@ -1620,7 +1624,7 @@ export function completion(draft: Draft): number {
     Boolean(draft.title.trim()),
     Boolean(draft.venue.trim()),
     Boolean(draft.city.trim()),
-    Boolean(draft.startsAt),
+    Boolean(draft.startsAt) && !eventIsOver(draft.startsAt, draft.endsAt),
     draft.tiers.length > 0,
     // Counted again, and the note below explaining why it was REMOVED is the
     // history rather than the rule: `poster_url` was recommended when that was

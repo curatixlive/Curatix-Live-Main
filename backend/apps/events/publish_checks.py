@@ -15,6 +15,7 @@ ticketing exists (dependencies point one way: ticketing -> events).
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import timedelta
 
 from django.utils import timezone
 
@@ -35,9 +36,24 @@ def _require_venue(event: Event) -> None:
         raise EventNotPublishableError("An event needs a venue before it can be published.")
 
 
+#: An event with no end time is treated as still running this long after it
+#: starts, so editing and re-submitting one that began earlier today works.
+NO_END_GRACE = timedelta(hours=24)
+
+
 def _require_future_start(event: Event) -> None:
-    if event.starts_at <= timezone.now():
-        raise EventNotPublishableError("An event can't be published after its start time.")
+    """Refuse only an event that is already OVER.
+
+    It used to refuse anything whose start time had passed, which meant an
+    organiser who opened an event to change a price, or who cloned one and
+    forgot to move the date, hit a wall on a field they were not editing. What
+    matters for a listing is whether people can still attend: the end time when
+    there is one, otherwise a day after the start."""
+    over_at = event.ends_at or (event.starts_at + NO_END_GRACE)
+    if over_at <= timezone.now():
+        raise EventNotPublishableError(
+            "This event has already finished. Change its date to a future one to publish it."
+        )
 
 
 def _require_tags(event: Event) -> None:

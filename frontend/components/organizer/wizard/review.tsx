@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ChevronRight, Check, Rocket } from 'lucide-react';
+import { eventIsOver } from '@/lib/organizer/event-timing';
 import { formatMoney } from '@/lib/discovery/format';
 import { describePublishFailure } from '@/lib/organizer/publish-error';
 import {
@@ -146,8 +147,8 @@ export function ReviewStep({
     { label: 'Venue', done: Boolean(draft.venue.trim()), step: 'venue', required: true },
     { label: 'City', done: Boolean(draft.city.trim()), step: 'venue', required: true },
     {
-      label: 'Start date in the future',
-      done: Boolean(draft.startsAt) && Date.parse(draft.startsAt) > Date.now(),
+      label: 'Event date has not passed',
+      done: Boolean(draft.startsAt) && !eventIsOver(draft.startsAt, draft.endsAt),
       step: 'schedule',
       required: true,
     },

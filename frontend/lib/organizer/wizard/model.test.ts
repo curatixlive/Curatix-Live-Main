@@ -790,9 +790,10 @@ describe('completion agrees with the submit gate', () => {
     // control that says no sends somebody hunting for a fault in the button.
     const draft = draftWith({
       ...publishable(),
-      startsAt: new Date(Date.now() - 86_400_000).toISOString(), // in the past
+      startsAt: new Date(Date.now() - 3 * 86_400_000).toISOString(), // already over
+      endsAt: '',
     });
-    expect(validate(draft).length).toBeGreaterThan(0);
+    expect(publishBlockers(draft).length).toBeGreaterThan(0);
     expect(completion(draft)).toBeLessThan(100);
   });
 
