@@ -224,7 +224,7 @@ export function FilterToolbar({
             onClick={onOpenFilters}
             aria-label={activeCount ? `All filters, ${activeCount} applied` : 'All filters'}
             className={cn(
-              'inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-label',
+              'inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-label md:h-9',
               'transition-all duration-300 ease-out active:scale-95',
               'motion-reduce:transition-none motion-reduce:active:scale-100',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',

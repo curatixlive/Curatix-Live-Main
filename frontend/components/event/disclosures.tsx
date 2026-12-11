@@ -74,7 +74,7 @@ export function EventDisclosures({ items }: { items: Disclosure[] }) {
               <button
                 type="button"
                 onClick={() => setOpenKey(item.key)}
-                className="inline-flex w-fit items-center gap-1 rounded-lg text-label text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="inline-flex min-h-11 w-fit items-center gap-1 rounded-lg text-label text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
                 {item.previewCta ?? 'See all'}
                 <ChevronRight className="size-4" aria-hidden />
