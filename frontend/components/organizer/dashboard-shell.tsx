@@ -305,7 +305,7 @@ export function TopBar({
         <Search className="size-4" aria-hidden />
       </button>
 
-      <ThemeToggle className="text-white hover:bg-white/10 focus-visible:ring-violet-400" />
+      <ThemeToggle className="shrink-0 text-white hover:bg-white/10 focus-visible:ring-violet-400" />
 
       <NotificationBell buttonClassName="border-white/15 bg-white/10 text-white hover:bg-white/15 hover:text-white focus-visible:ring-violet-400" />
 

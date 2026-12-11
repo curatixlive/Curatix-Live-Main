@@ -71,9 +71,9 @@ import { Skeleton } from './primitives';
  * things — so the breakpoint decides rather than a single compromise height
  * that is wrong twice.
  */
-export const TOOLBAR_CONTROL = 'sm:h-control-sm';
+export const TOOLBAR_CONTROL = 'h-control sm:h-control-sm';
 /** The same rule for a square icon control. */
-export const TOOLBAR_ICON = 'sm:size-control-sm';
+export const TOOLBAR_ICON = 'size-control sm:size-control-sm';
 
 /**
  * The row of controls above a list.

@@ -134,7 +134,7 @@ function SectionHeading({
         // filled control on this screen is in the top bar.
         <Link
           href={href}
-          className="group inline-flex shrink-0 items-center gap-1 rounded-full text-label text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group inline-flex min-h-control shrink-0 items-center gap-1 rounded-full text-label text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
         >
           {linkLabel ?? 'View all'}
           <ArrowRight
