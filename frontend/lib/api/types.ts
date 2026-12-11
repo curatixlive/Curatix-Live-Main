@@ -66,6 +66,8 @@ export type EventDetail = EventCard & {
   seating_enabled?: boolean;
   /** Booking needs the access code, or following / having attended the organiser. */
   invite_only?: boolean;
+  /** Organiser chose to also tell the waiting list on WhatsApp. */
+  waitlist_whatsapp_enabled?: boolean;
   /** Only on the organiser's own read — never on the public event. */
   access_code?: string;
   ends_at: string | null;

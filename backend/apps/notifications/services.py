@@ -125,6 +125,8 @@ class NotificationService:
         context: dict,
         dedupe_key: str,
         delay_seconds: int = 0,
+        billable_event_id: uuid.UUID | str | None = None,
+        fee_minor: int = 0,
     ) -> NotificationLog | None:
         """Render + dedupe + claim + enqueue one notification. Idempotent on
         `dedupe_key`: a second call for the same logical message returns the
@@ -207,6 +209,8 @@ class NotificationService:
                         if channel == NotificationChannel.WHATSAPP
                         else {}
                     ),
+                    billable_event_id=billable_event_id,
+                    fee_minor=fee_minor,
                 )
         except IntegrityError:
             # A concurrent notify() claimed it first — return the winner, and

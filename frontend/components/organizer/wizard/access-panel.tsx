@@ -148,6 +148,23 @@ export function AccessPanel({
         </p>
       </div>
 
+      <div className="flex items-start justify-between gap-3 border-t border-border pt-3">
+        <div className="min-w-0">
+          <p className="text-body-sm font-medium">WhatsApp alerts for the waiting list</p>
+          <p className="text-caption text-muted-foreground">
+            When a ticket is cancelled or refunded, the first 5 people waiting are told by email. If
+            it is still unsold after 5 minutes, everyone waiting is told. Switch this on to send
+            each of those alerts on WhatsApp as well. Each WhatsApp message costs ₹1, taken from
+            your payout. Email is always free.
+          </p>
+        </div>
+        <Switch
+          aria-label="Send waiting-list alerts on WhatsApp"
+          checked={draft.waitlistWhatsapp}
+          onCheckedChange={(on: boolean) => update({ waitlistWhatsapp: on })}
+        />
+      </div>
+
       <div className="flex flex-col gap-2 border-t border-border pt-3">
         <label htmlFor="invite-emails" className="text-body-sm font-medium">
           Invite by email

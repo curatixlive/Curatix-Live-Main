@@ -68,6 +68,7 @@ class SettlementService:
         retry_backoff_seconds: int,
         port_for: Callable[[str], PaymentPort] | None = None,
         payout_gateways: Callable[[], frozenset[str]] | None = None,
+        messaging_fees: Callable[[uuid.UUID | str], int] | None = None,
     ) -> None:
         self._settlements = settlements
         self._attempts = attempts
@@ -77,6 +78,7 @@ class SettlementService:
         # The gateway an operator approved a payout through picks the adapter;
         # `payments_port` is only the fallback when no factory is wired.
         self._port_for = port_for or (lambda _gateway: payments_port)
+        self._messaging_fees = messaging_fees or (lambda _event_id: 0)
         self._payout_gateways = payout_gateways or (lambda: frozenset({"razorpay", "fake"}))
         self._task_queue = task_queue
         self._refund_window_hours = refund_window_hours
@@ -205,7 +207,10 @@ class SettlementService:
             # `gross` is what was CAPTURED, which now includes the platform's
             # fee and any donations. Both are the platform's to keep and neither
             # is the organizer's, so both come out before the payout.
-            net = agg["gross"] - agg["platform_fee"] - agg["donations"] - agg["refunds"]
+            # WhatsApp alerts sent to this event's waiting list are billed to the
+            # organiser per message; only DELIVERED ones count.
+            messaging = self._messaging_fees(s.event_id)
+            net = agg["gross"] - agg["platform_fee"] - agg["donations"] - agg["refunds"] - messaging
             s.gross, s.platform_fee, s.donations, s.refunds, s.net = (
                 agg["gross"],
                 agg["platform_fee"],
@@ -213,6 +218,7 @@ class SettlementService:
                 agg["refunds"],
                 net,
             )
+            s.messaging_fees = messaging
 
             if net <= 0:
                 # Nothing owed (fully refunded / fee absorbed) — settle to zero,

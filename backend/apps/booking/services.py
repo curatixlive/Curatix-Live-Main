@@ -1652,11 +1652,19 @@ class BookingService:
         denies non-active tickets by status regardless, but voiding on refund
         means a refunded ticket is dead at the source. Returns the count voided.
         """
+        # Read BEFORE the void: afterwards nothing says which tiers the voided
+        # tickets belonged to.
+        to_return = self._tickets.active_seatless_counts_by_type(booking_id)
         voided = self._tickets.void_active_for_booking(booking_id)
         if voided:
             logger.info(
                 "booking.tickets_voided", extra={"booking_id": str(booking_id), "count": voided}
             )
+            # A refunded seat goes back on sale. Without this the counter keeps
+            # it as sold for ever: the event looks sold out with seats nobody
+            # holds, and a waiting list has nothing to offer.
+            for ticket_type_id, count in to_return.items():
+                self._ticketing.return_sold(ticket_type_id=ticket_type_id, quantity=count)
         return voided
 
     def refundable_amount_minor(

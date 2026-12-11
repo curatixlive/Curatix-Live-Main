@@ -458,6 +458,8 @@ class UpdateEventRequestSerializer(_ScheduleAliasMixin, serializers.Serializer):
     tags = TagListField(required=False)
     #: Booking needs the access code or a standing relationship with the organiser.
     invite_only = PresenceBooleanField(required=False)
+    #: Tell the waiting list on WhatsApp too (billed per message to the organiser).
+    waitlist_whatsapp_enabled = PresenceBooleanField(required=False)
     #: Letters, digits, dash — 4 to 32, stored upper-case. Blank removes the code.
     access_code = serializers.RegexField(
         r"^[A-Za-z0-9-]{4,32}$", required=False, allow_blank=True, max_length=32
@@ -484,6 +486,7 @@ class UpdateEventRequestSerializer(_ScheduleAliasMixin, serializers.Serializer):
         "state",
         "postal_code",
         "invite_only",
+        "waitlist_whatsapp_enabled",
         "access_code",
         "accessibility_notes",
         "seo_title",
@@ -743,6 +746,7 @@ class EventDetailSerializer(serializers.ModelSerializer):
             # Whether booking needs an access code or a relationship. The code
             # itself is never here.
             "invite_only",
+            "waitlist_whatsapp_enabled",
         ]
         read_only_fields = fields
 

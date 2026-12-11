@@ -27,8 +27,8 @@ from apps.events.exceptions import EventNotFoundError
 from apps.events.models import Event, EventStatus, EventWaitlist
 from apps.events.repositories import EventRepository, EventWaitlistRepository
 from apps.events.services import (
+    WAITLIST_FIRST_BATCH_SIZE,
     WAITLIST_NOTIFICATION_TYPE,
-    WAITLIST_NOTIFY_PER_SEAT,
     WaitlistService,
 )
 
@@ -51,7 +51,17 @@ class RecordingNotifier:
         #: Recipients `notify` returns None for — the no-channel case.
         self.skip_for = skip_for or set()
 
-    def notify(self, *, notification_type, recipient, context, dedupe_key, delay_seconds=0):
+    def notify(
+        self,
+        *,
+        notification_type,
+        recipient,
+        context,
+        dedupe_key,
+        delay_seconds=0,
+        billable_event_id=None,
+        fee_minor=0,
+    ):
         if notification_type == "waitlist_joined_organizer":
             # The organiser's heads-up on a new entry is covered in
             # organizer/tests; this suite is about who is told TICKETS CAME BACK.
@@ -64,6 +74,8 @@ class RecordingNotifier:
                 "recipient": recipient,
                 "context": context,
                 "dedupe_key": dedupe_key,
+                "billable_event_id": billable_event_id,
+                "fee_minor": fee_minor,
             }
         )
         if recipient in self.skip_for:
@@ -329,20 +341,109 @@ class TestTheSweeper:
         # property batching actually depends on.
         assert head == first[:3]
 
-    def test_the_batch_is_proportional_to_the_seats(
+    def test_only_the_FIRST_FIVE_are_told_at_first(
         self, waitlist_service, notifier, make_event, make_waiter
     ):
-        """One person per seat leaves the seat unsold while its single
-        candidate is asleep; everybody per seat is a mailshot. The factor is
-        the whole design."""
+        """The front of the queue gets a head start; everybody else waits for
+        the escalation below."""
         event = make_event()
-        join_all([make_waiter(i) for i in range(10)], event)
+        waiters = [make_waiter(i) for i in range(10)]
+        join_all(waiters, event)
         set_availability(event, 2)
 
         told = waitlist_service.notify_available()
 
-        assert told == 2 * WAITLIST_NOTIFY_PER_SEAT
-        assert len(notifier.sent) == told
+        assert told == WAITLIST_FIRST_BATCH_SIZE == 5
+        assert notifier.recipients == [w.email for w in waiters[:5]]
+
+    def test_everyone_else_is_told_if_the_seats_are_still_there_after_five_minutes(
+        self, waitlist_service, notifier, make_event, make_waiter
+    ):
+        event = make_event()
+        waiters = [make_waiter(i) for i in range(12)]
+        join_all(waiters, event)
+        set_availability(event, 1)
+        waitlist_service.notify_available()
+        # Five minutes and a bit on, nobody bought: the seat is still there.
+        EventWaitlist.objects.filter(notified_at__isnull=False).update(
+            notified_at=timezone.now() - timedelta(minutes=6)
+        )
+
+        told = waitlist_service.notify_available()
+
+        assert told == 7
+        assert notifier.recipients == [w.email for w in waiters]
+
+    def test_nobody_else_is_told_BEFORE_the_five_minutes_are_up(
+        self, waitlist_service, notifier, make_event, make_waiter
+    ):
+        event = make_event()
+        join_all([make_waiter(i) for i in range(12)], event)
+        set_availability(event, 1)
+        waitlist_service.notify_available()
+        EventWaitlist.objects.filter(notified_at__isnull=False).update(
+            notified_at=timezone.now() - timedelta(minutes=2)
+        )
+
+        assert waitlist_service.notify_available() == 0
+
+    def test_nobody_else_is_told_if_the_seats_were_taken(
+        self, waitlist_service, notifier, make_event, make_waiter
+    ):
+        event = make_event()
+        join_all([make_waiter(i) for i in range(12)], event)
+        set_availability(event, 1)
+        waitlist_service.notify_available()
+        EventWaitlist.objects.filter(notified_at__isnull=False).update(
+            notified_at=timezone.now() - timedelta(minutes=6)
+        )
+        set_availability(event, 0)
+
+        assert waitlist_service.notify_available() == 0
+
+    def test_whatsapp_is_NOT_sent_unless_the_organiser_turned_it_on(
+        self, waitlist_service, notifier, make_event, make_waiter
+    ):
+        event = make_event()
+        join_all([make_waiter(i) for i in range(3)], event)
+        EventWaitlist.objects.filter(event_id=event.id).update(phone="9876543210")
+        set_availability(event, 1)
+
+        waitlist_service.notify_available()
+
+        assert {row["type"] for row in notifier.sent} == {"waitlist_available"}
+
+    def test_whatsapp_goes_to_each_person_told_and_is_billed_when_enabled(
+        self, waitlist_service, notifier, make_event, make_waiter
+    ):
+        event = make_event()
+        join_all([make_waiter(i) for i in range(3)], event)
+        EventWaitlist.objects.filter(event_id=event.id).update(phone="9876543210")
+        Event.objects.filter(pk=event.id).update(waitlist_whatsapp_enabled=True)
+        set_availability(event, 1)
+
+        waitlist_service.notify_available()
+
+        wa = [row for row in notifier.sent if row["type"] == "wa_waitlist_available"]
+        assert len(wa) == 3
+        assert all(row["recipient"] == "919876543210" for row in wa)
+        assert all(row["fee_minor"] == 100 for row in wa)
+        assert all(str(row["billable_event_id"]) == str(event.id) for row in wa)
+        assert all(row["dedupe_key"].endswith(":wa") for row in wa)
+        # the email still goes, once each
+        assert len([r for r in notifier.sent if r["type"] == "waitlist_available"]) == 3
+
+    def test_a_person_with_no_number_gets_email_only(
+        self, waitlist_service, notifier, make_event, make_waiter
+    ):
+        event = make_event()
+        join_all([make_waiter(0)], event)
+        Event.objects.filter(pk=event.id).update(waitlist_whatsapp_enabled=True)
+        set_availability(event, 1)
+
+        waitlist_service.notify_available()
+
+        assert {row["type"] for row in notifier.sent} == {"waitlist_available"}
 
     def test_the_batch_never_exceeds_the_queue(
         self, waitlist_service, notifier, make_event, make_waiter
@@ -370,7 +471,7 @@ class TestTheSweeper:
         first = waitlist_service.notify_available()
         second = waitlist_service.notify_available()
 
-        assert first == WAITLIST_NOTIFY_PER_SEAT
+        assert first == WAITLIST_FIRST_BATCH_SIZE
         assert second == 0, "the second sweep must be held back by the cooldown"
 
     def test_the_next_batch_goes_once_the_cooldown_lapses(
@@ -386,8 +487,8 @@ class TestTheSweeper:
         EventWaitlist.objects.filter(notified_at__isnull=False).update(
             notified_at=timezone.now() - timedelta(hours=2)
         )
-        assert waitlist_service.notify_available() == WAITLIST_NOTIFY_PER_SEAT
-        assert notifier.recipients == [w.email for w in waiters[: WAITLIST_NOTIFY_PER_SEAT * 2]]
+        assert waitlist_service.notify_available() == WAITLIST_FIRST_BATCH_SIZE
+        assert notifier.recipients == [w.email for w in waiters[: WAITLIST_FIRST_BATCH_SIZE * 2]]
 
     @pytest.mark.parametrize("status", [EventStatus.CANCELLED, EventStatus.PAUSED])
     def test_an_event_that_stopped_selling_tells_nobody(

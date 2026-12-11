@@ -237,6 +237,8 @@ export type Draft = {
   state: string;
   /** Booking needs the access code, or following / having attended the organiser. */
   inviteOnly: boolean;
+  /** Also tell the waiting list on WhatsApp (Rs 1 a message, taken from the payout). */
+  waitlistWhatsapp: boolean;
   /** Shared with invitees and unlocks pre-sale tiers; `''` means none. */
   accessCode: string;
   /** Optional; free text because postcodes differ by country. */
@@ -510,6 +512,7 @@ export function emptyDraft(organizationId = ''): Draft {
     address: '',
     state: '',
     inviteOnly: false,
+    waitlistWhatsapp: false,
     accessCode: '',
     postalCode: '',
     category: '',
@@ -726,6 +729,7 @@ export function restoreDraft(
     // Drafts saved before these fields existed hold `undefined`, and `.trim()` on
     // it is a white screen over somebody's work.
     inviteOnly: stored.inviteOnly === true,
+    waitlistWhatsapp: stored.waitlistWhatsapp === true,
     accessCode: typeof stored.accessCode === 'string' ? stored.accessCode : '',
     address: typeof stored.address === 'string' ? stored.address : '',
     state: typeof stored.state === 'string' ? stored.state : '',
@@ -1973,6 +1977,7 @@ export function draftFromEvent(
     address: event.address ?? '',
     state: event.state ?? '',
     inviteOnly: Boolean(event.invite_only),
+    waitlistWhatsapp: Boolean(event.waitlist_whatsapp_enabled),
     accessCode: event.access_code ?? '',
     postalCode: event.postal_code ?? '',
     category: event.category ?? '',
@@ -2135,6 +2140,7 @@ export function toPatchInput(draft: Draft): UpdateEventInput {
     state: draft.state.trim(),
     postal_code: draft.postalCode.trim(),
     invite_only: draft.inviteOnly,
+    waitlist_whatsapp_enabled: draft.waitlistWhatsapp,
     access_code: draft.accessCode.trim(),
     place_id: draft.placeId,
     ...coordinates(draft),
@@ -2331,6 +2337,7 @@ export function patchFingerprint(draft: Draft): string {
     draft.state,
     draft.postalCode,
     draft.inviteOnly,
+    draft.waitlistWhatsapp,
     draft.accessCode,
     // The pin is part of the PATCH, so it has to be part of the fingerprint —
     // without it, dragging the marker changes nothing the save engine can see

@@ -333,3 +333,23 @@ def test_approving_an_already_paid_settlement_is_refused(
 
     with pytest.raises(SettlementAlreadyPaidError):
         settlement_service.approve_payout(s.id, gateway="fake", actor_id=organizer.id)
+
+
+@pytest.mark.django_db
+def test_whatsapp_message_fees_come_out_of_the_payout(
+    settlement_service, payout_adapter, booking_service, buyer, finished_event, tier_for
+):
+    """WhatsApp waiting-list alerts are billed to the organiser per message and
+    deducted from what they are paid."""
+    tier = tier_for(finished_event)
+    book_and_pay(booking_service, settlement_service, buyer=buyer, event=finished_event, tier=tier)
+    settlement_service._messaging_fees = lambda _event_id: 300  # three messages at Rs 1
+
+    s = _settlement(finished_event)
+    settlement_service.release_payout(s.id)
+
+    s.refresh_from_db()
+    assert s.messaging_fees == 300
+    # gross 50500, fee 500, no refunds -> 50000 before messaging; 49700 after.
+    assert s.net == 49700
+    assert list(payout_adapter.payouts_by_key.values())[0]["amount_minor"] == 49700

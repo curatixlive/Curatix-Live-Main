@@ -171,6 +171,10 @@ class Event(models.Model):
     #: events). The event is still listed and its page still shows — an
     #: invite-only event that cannot be found cannot be asked about.
     invite_only = models.BooleanField(default=False)
+    #: Whether the organiser lets the waiting list be told on WhatsApp as well
+    #: as by email. Off by default: every WhatsApp message is billed to the
+    #: organiser (deducted from the payout), so it is their decision.
+    waitlist_whatsapp_enabled = models.BooleanField(default=False)
     #: The shared code for invite-only access and for pre-sale tiers. Stored
     #: upper-case; NEVER serialised on a public read. Blank means no code exists.
     access_code = models.CharField(max_length=32, blank=True, default="")

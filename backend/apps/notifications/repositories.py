@@ -10,6 +10,8 @@ import hashlib
 import uuid
 from datetime import datetime
 
+from django.db.models import Sum
+
 from core.base_repository import BaseRepository
 
 from .models import NotificationLog, NotificationStatus, PushSubscription
@@ -34,6 +36,8 @@ class NotificationLogRepository(BaseRepository[NotificationLog]):
         context_url: str = "",
         attachments_json: list | None = None,
         whatsapp_payload: dict | None = None,
+        billable_event_id: uuid.UUID | str | None = None,
+        fee_minor: int = 0,
     ) -> NotificationLog:
         """Insert the pending claim. Racing callers collide on the unique
         `dedupe_key` (IntegrityError) — the caller catches it and treats the
@@ -49,8 +53,21 @@ class NotificationLogRepository(BaseRepository[NotificationLog]):
             context_url=context_url,
             attachments_json=attachments_json or [],
             whatsapp_payload=whatsapp_payload or {},
+            billable_event_id=billable_event_id,
+            fee_minor=fee_minor,
             status=NotificationStatus.PENDING,
         )
+
+    def sent_fee_total_for_event(self, event_id: uuid.UUID | str) -> int:
+        """What an organiser owes for messages actually DELIVERED for this event.
+
+        Only `sent` rows count: a message that dead-lettered cost nothing and is
+        not billed.
+        """
+        total = NotificationLog.objects.filter(
+            billable_event_id=event_id, status=NotificationStatus.SENT
+        ).aggregate(total=Sum("fee_minor"))["total"]
+        return int(total or 0)
 
     def lock_for_update(self, notification_id: uuid.UUID | str) -> NotificationLog | None:
         """SELECT ... FOR UPDATE on the single log row — serialises two

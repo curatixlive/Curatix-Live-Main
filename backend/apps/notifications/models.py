@@ -214,6 +214,12 @@ class NotificationLog(models.Model):
     #: approved template's numbered slots, rendered at claim time so a retry
     #: sends exactly what was claimed.
     whatsapp_payload = models.JSONField(default=dict, blank=True)
+    #: The event this message is billed to, and what it costs (paise). Set only
+    #: for messages an organiser pays for (a WhatsApp alert to their waiting
+    #: list); settlements deducts the SENT ones from that event's payout. Null
+    #: and 0 for everything the platform sends at its own cost.
+    billable_event_id = models.UUIDField(null=True, blank=True)
+    fee_minor = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     sent_at = models.DateTimeField(null=True, blank=True)
@@ -224,6 +230,12 @@ class NotificationLog(models.Model):
             # Ops queries: scan the dead-letter / pending backlog by status,
             # newest first. dedupe_key is already covered by its unique index.
             models.Index(fields=["status", "created_at"], name="notiflog_status_created_idx"),
+            # Settlements adds up an event's billed messages at payout time.
+            models.Index(
+                fields=["billable_event_id"],
+                condition=models.Q(billable_event_id__isnull=False),
+                name="notiflog_billable_event",
+            ),
         ]
 
     def __str__(self) -> str:

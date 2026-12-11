@@ -453,7 +453,9 @@ TEMPLATES: dict[str, WhatsAppTemplate] = {
 COMPANIONS: dict[str, str] = {
     NotificationType.REFUND_CONFIRMATION: NotificationType.WA_REFUND,
     NotificationType.EVENT_REMINDER: NotificationType.WA_EVENT_REMINDER,
-    NotificationType.WAITLIST_AVAILABLE: NotificationType.WA_WAITLIST_AVAILABLE,
+    # WAITLIST_AVAILABLE is deliberately NOT a companion: its WhatsApp message is
+    # the organiser's choice per event and is billed to them, so the waiting-list
+    # sweep sends it explicitly (events.WaitlistService).
     NotificationType.PAYMENT_REMINDER: NotificationType.WA_PAYMENT_REMINDER,
     NotificationType.EVENT_CANCELLED_ATTENDEE: NotificationType.WA_EVENT_CANCELLED,
     NotificationType.REVIEW_REQUEST: NotificationType.WA_REVIEW_REQUEST,

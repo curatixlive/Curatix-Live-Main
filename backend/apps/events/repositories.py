@@ -141,6 +141,7 @@ _DETAIL_FIELDS = (
     "seo_description",
     "seating_enabled",
     "invite_only",
+    "waitlist_whatsapp_enabled",
     # Read by the card and detail serializers. Absent from this set it would
     # be a DEFERRED field, so every row would re-fetch it — one extra query
     # per card, which is precisely the N+1 the query budgets guard.
@@ -2242,6 +2243,34 @@ class EventWaitlistRepository:
             .values_list("id", flat=True)[:limit]
         )
 
+    def events_awaiting_escalation(self, *, now, escalate_before, limit: int) -> list[uuid.UUID]:
+        """Events whose first batch has had its head start and not bought.
+
+        Live and upcoming, with seats, somebody still pending, somebody told AT
+        LEAST `escalate_before` ago, and nobody told since. The last clause is
+        what keeps a batch that was just told from being followed at once by
+        everyone else: the head start has to have elapsed.
+        """
+        pending = EventWaitlist.objects.filter(event_id=OuterRef("pk"), notified_at__isnull=True)
+        told_before = EventWaitlist.objects.filter(
+            event_id=OuterRef("pk"), notified_at__lte=escalate_before
+        )
+        told_since = EventWaitlist.objects.filter(
+            event_id=OuterRef("pk"), notified_at__gt=escalate_before
+        )
+        return list(
+            Event.objects.filter(
+                status=EventStatus.LIVE,
+                deleted_at__isnull=True,
+                starts_at__gt=now,
+                tickets_available__gt=0,
+            )
+            .filter(Exists(pending), Exists(told_before))
+            .exclude(Exists(told_since))
+            .order_by("starts_at")
+            .values_list("id", flat=True)[:limit]
+        )
+
     def pending_for_event(self, *, event_id: uuid.UUID | str, limit: int) -> list[EventWaitlist]:
         """The next `limit` people waiting, oldest first — the queue order.
 
@@ -2252,7 +2281,17 @@ class EventWaitlistRepository:
         return list(
             EventWaitlist.objects.filter(event_id=event_id, notified_at__isnull=True)
             .select_related("user")
-            .only("id", "event_id", "created_at", "user__id", "user__email", "user__full_name")
+            .only(
+                "id",
+                "event_id",
+                "created_at",
+                "phone",
+                "user__id",
+                "user__email",
+                "user__full_name",
+                "user__phone",
+                "user__whatsapp_opt_in",
+            )
             # ── `id` IS NOT DECORATION, IT IS THE TIEBREAK ──────────────
             #
             # `created_at` is not unique. Several people joining inside the

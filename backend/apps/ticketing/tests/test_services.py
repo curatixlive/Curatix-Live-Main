@@ -364,3 +364,26 @@ def test_confirm_via_service_moves_reserved_to_sold(ticketing_service, make_tick
     assert refreshed is not None
     assert refreshed.sold == 5
     assert refreshed.reserved == 0
+
+
+@pytest.mark.django_db
+def test_return_sold_puts_refunded_seats_back_on_sale(ticketing_service, make_ticket_type):
+    tt = make_ticket_type(quantity=10, sold=10)
+
+    outcome = ticketing_service.return_sold(ticket_type_id=tt.id, quantity=3)
+
+    refreshed = TicketTypeRepository().get_active_by_id(tt.id)
+    assert refreshed is not None
+    assert refreshed.sold == 7
+    assert outcome.available_after == 3
+
+
+@pytest.mark.django_db
+def test_return_sold_is_clamped_so_a_retry_cannot_go_negative(ticketing_service, make_ticket_type):
+    tt = make_ticket_type(quantity=10, sold=2)
+
+    ticketing_service.return_sold(ticket_type_id=tt.id, quantity=5)
+
+    refreshed = TicketTypeRepository().get_active_by_id(tt.id)
+    assert refreshed is not None
+    assert refreshed.sold == 0

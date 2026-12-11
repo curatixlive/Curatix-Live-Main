@@ -819,6 +819,29 @@ class TicketingService:
 
         return outcome
 
+    def return_sold(
+        self,
+        *,
+        ticket_type_id: uuid.UUID | str,
+        quantity: int,
+    ) -> ReservationOutcome:
+        """Put refunded seats back on sale: up to `quantity` moves out of `sold`.
+
+        Availability grows, so the event's display denormals and caches are
+        refreshed after commit, which is also what lets the waiting-list sweep
+        see that there is something to offer. Safe to retry (clamped to `sold`).
+        """
+        if quantity < 1:
+            raise InvalidReservationQuantityError()
+
+        with UnitOfWork():
+            outcome = self._reservation.return_sold(
+                ticket_type_id=ticket_type_id, quantity=quantity
+            )
+            transaction.on_commit(lambda: self._after_availability_change(outcome.event_id))
+
+        return outcome
+
     def confirm_sold(
         self,
         *,

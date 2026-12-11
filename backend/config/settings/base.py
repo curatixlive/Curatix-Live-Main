@@ -532,6 +532,14 @@ BOOKING_IDEMPOTENCY_REPLAY_MINUTES = env.int("BOOKING_IDEMPOTENCY_REPLAY_MINUTES
 # had their turn, and short enough that a seat freed in the morning does not
 # sit unsold all day.
 WAITLIST_NOTIFY_COOLDOWN_MINUTES = env.int("WAITLIST_NOTIFY_COOLDOWN_MINUTES", default=30)
+# When seats come back, the first N people in the queue are told. If the seats
+# are still unsold WAITLIST_ESCALATE_AFTER_MINUTES later, everyone still waiting
+# is told too (email, plus WhatsApp where the organiser enabled it).
+WAITLIST_FIRST_BATCH_SIZE = env.int("WAITLIST_FIRST_BATCH_SIZE", default=5)
+WAITLIST_ESCALATE_AFTER_MINUTES = env.int("WAITLIST_ESCALATE_AFTER_MINUTES", default=5)
+# What one WhatsApp waiting-list message costs the organiser, in paise (Rs 1).
+# Deducted from the event's payout; only delivered messages count.
+WAITLIST_WHATSAPP_FEE_MINOR = env.int("WAITLIST_WHATSAPP_FEE_MINOR", default=100)
 
 # --- Payment reconciliation (payments.reconcile_pending) ------------------
 # The job that asks the provider "was this booking's order actually paid?",

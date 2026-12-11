@@ -235,6 +235,7 @@ _EDITABLE_FIELDS = (
     "tags",
     # Access: who may book. The code is stored normalised (see `update_event`).
     "invite_only",
+    "waitlist_whatsapp_enabled",
     "access_code",
 )
 
@@ -2547,22 +2548,24 @@ class CrewService:
 #: `test_waitlist.py` asserts this value so a change on either side has
 #: somewhere to fail — the same wiring `announcements` uses.
 WAITLIST_NOTIFICATION_TYPE = "waitlist_available"
+WAITLIST_WHATSAPP_TYPE = "wa_waitlist_available"
 
 WAITLIST_NOTIFY_TASK = "events.waitlist_notify"
 
-#: How many people are told per available ticket.
+#: How many people are told FIRST when seats come back — the front of the queue.
 #:
-#: NOT one. A notified person is a candidate, not a holder: nothing is reserved
-#: for them, and most people who are emailed do not buy. Telling exactly one
-#: person per seat means a seat sits unsold while its single candidate is
-#: asleep. Three is enough that a freed seat usually finds a buyer and small
-#: enough that the disappointed are few.
-#:
-#: A HELD allocation per person — a real claim window — is the other design,
-#: and it is deliberately not this one: it would reserve inventory against
-#: somebody who has not opened their email, which is the same harm the funnel
-#: reserves LATE to avoid, at a scale of hours instead of minutes.
-WAITLIST_NOTIFY_PER_SEAT = 3
+#: A notified person is a candidate, not a holder: nothing is reserved for them
+#: and most people who are emailed do not buy. So the first few get a head start
+#: (first come, first served), and if the seats are still there after
+#: `WAITLIST_ESCALATE_AFTER_MINUTES` everybody still waiting is told as well.
+#: Both are settings (`WAITLIST_FIRST_BATCH_SIZE`, `WAITLIST_ESCALATE_AFTER_MINUTES`);
+#: these are the defaults.
+WAITLIST_FIRST_BATCH_SIZE = 5
+WAITLIST_ESCALATE_AFTER_MINUTES = 5
+
+#: What one WhatsApp message costs the organiser, in paise (Rs 1). Deducted from
+#: the event's payout; only delivered messages count.
+WAITLIST_WHATSAPP_FEE_MINOR = 100
 
 #: A hard ceiling per event per sweep, whatever the arithmetic above says.
 #:
@@ -2593,6 +2596,8 @@ class WaitlistNotifier(Protocol):
         context: dict,
         dedupe_key: str,
         delay_seconds: int = 0,
+        billable_event_id: Any = None,
+        fee_minor: int = 0,
     ) -> Any: ...
 
 
@@ -3015,7 +3020,16 @@ class WaitlistService:
         event_limit: int = WAITLIST_MAX_EVENTS_PER_SWEEP,
         cooldown_minutes: int | None = None,
     ) -> int:
-        """Tell the next batch on every event that has seats again.
+        """Tell the waiting list about seats that are back.
+
+        Two stages, both run on every sweep:
+
+        1. **The front of the queue.** An event that has seats and nobody told
+           lately: the first `WAITLIST_FIRST_BATCH_SIZE` people (first come, first
+           served) are told.
+        2. **Everyone else.** If those seats are STILL unsold
+           `WAITLIST_ESCALATE_AFTER_MINUTES` later, the first batch did not take
+           them, so everybody still waiting is told.
 
         Returns how many people were told. Cheap on an empty result set — one
         indexed query that finds nothing — which is what lets the schedule run
@@ -3029,34 +3043,53 @@ class WaitlistService:
         )
         cooldown_before = now - timedelta(minutes=cooldown)
 
-        event_ids = self._waitlist.events_awaiting_notification(
-            now=now, cooldown_before=cooldown_before, limit=event_limit
+        event_ids = self._buyable(
+            self._waitlist.events_awaiting_notification(
+                now=now, cooldown_before=cooldown_before, limit=event_limit
+            ),
+            now,
         )
-
-        # ── AND ONLY THE ONES SOMEBODY CAN ACTUALLY BUY FROM ────────────
-        #
-        # `Event.tickets_available` is `Sum(quantity - sold - reserved)` across
-        # every tier and knows nothing about a sale window, so an event whose
-        # only remaining tier opens next month reports a positive number and
-        # sells nothing. This message is nothing but a call to action; sending
-        # it about seats nobody can buy is worse than sending nothing.
-        #
-        # Read through `ticketing`'s repository rather than by importing
-        # `TicketType` — the same one-way seam `duplicate_event` uses, so
-        # `events` still knows nothing about tiers. One query for the whole
-        # candidate page.
-        if event_ids:
-            from apps.ticketing.repositories import TicketTypeRepository
-
-            buyable = TicketTypeRepository().event_ids_with_buyable_inventory(event_ids, now=now)
-            event_ids = [event_id for event_id in event_ids if event_id in buyable]
-
         told = 0
         for event_id in event_ids:
             told += self._notify_one_event(event_id, now=now)
+
+        escalate_minutes = int(
+            getattr(settings, "WAITLIST_ESCALATE_AFTER_MINUTES", WAITLIST_ESCALATE_AFTER_MINUTES)
+        )
+        escalate_ids = self._buyable(
+            self._waitlist.events_awaiting_escalation(
+                now=now,
+                escalate_before=now - timedelta(minutes=escalate_minutes),
+                limit=event_limit,
+            ),
+            now,
+        )
+        for event_id in escalate_ids:
+            told += self._escalate_one_event(event_id, now=now)
+
         if told:
-            logger.info("waitlist.notified", extra={"count": told, "events": len(event_ids)})
+            logger.info("waitlist.notified", extra={"count": told})
         return told
+
+    def _buyable(self, event_ids: list, now) -> list:
+        """Keep only the events somebody can actually buy from right now.
+
+        `Event.tickets_available` is `Sum(quantity - sold - reserved)` across
+        every tier and knows nothing about a sale window, so an event whose only
+        remaining tier opens next month reports a positive number and sells
+        nothing. This message is nothing but a call to action; sending it about
+        seats nobody can buy is worse than sending nothing.
+
+        Read through `ticketing`'s repository rather than by importing
+        `TicketType`, the same one-way seam `duplicate_event` uses, so `events`
+        still knows nothing about tiers. One query for the whole candidate page.
+        """
+        if not event_ids:
+            return []
+        from apps.ticketing.repositories import TicketTypeRepository
+
+        buyable = TicketTypeRepository().event_ids_with_buyable_inventory(event_ids, now=now)
+        return [event_id for event_id in event_ids if event_id in buyable]
 
     def _notify_one_event(self, event_id, *, now) -> int:
         event = self._events.get_published_by_id(event_id)
@@ -3064,23 +3097,35 @@ class WaitlistService:
             # It stopped being bookable between the candidate query and here.
             # Nothing to say, and saying it would be worse than silence.
             return 0
-
         available = event.tickets_available or 0
-        allowance = min(available * WAITLIST_NOTIFY_PER_SEAT, WAITLIST_MAX_BATCH)
-        if allowance < 1:
+        if available < 1:
             return 0
+        first_batch = int(getattr(settings, "WAITLIST_FIRST_BATCH_SIZE", WAITLIST_FIRST_BATCH_SIZE))
+        return self._tell(
+            event, available=available, limit=min(first_batch, WAITLIST_MAX_BATCH), now=now
+        )
 
-        batch = self._waitlist.pending_for_event(event_id=event.id, limit=allowance)
+    def _escalate_one_event(self, event_id, *, now) -> int:
+        """The first batch did not take the seats: tell everyone still waiting."""
+        event = self._events.get_published_by_id(event_id)
+        if event is None:
+            return 0
+        available = event.tickets_available or 0
+        if available < 1:
+            return 0
+        return self._tell(event, available=available, limit=WAITLIST_MAX_BATCH, now=now)
+
+    def _tell(self, event, *, available: int, limit: int, now) -> int:
+        batch = self._waitlist.pending_for_event(event_id=event.id, limit=limit)
         if not batch:
             return 0
 
         # `notifications` owns the ONE way an event's start time is written for
         # a human — it is documented there as exactly that, because the ticket
         # email and the ticket PDF once disagreed with the event page by five
-        # and a half hours. Formatting it a second way here is how that comes
-        # back. Imported lazily so this module still has no notifications
-        # import at module scope; the SENDING dependency is the injected
-        # `WaitlistNotifier` protocol and stays that way.
+        # and a half hours. Imported lazily so this module still has no
+        # notifications import at module scope; the SENDING dependency is the
+        # injected `WaitlistNotifier` protocol and stays that way.
         from apps.notifications.templates import format_when
 
         site = str(getattr(settings, "PUBLIC_SITE_URL", "") or "").rstrip("/")
@@ -3096,6 +3141,7 @@ class WaitlistService:
             # this message honest: it is a heads-up, not a reservation.
             "tickets_available": available,
         }
+        whatsapp_on = bool(getattr(event, "waitlist_whatsapp_enabled", False))
 
         told = 0
         for entry in batch:
@@ -3146,7 +3192,44 @@ class WaitlistService:
             # AFTER the claim, never before. See the class docstring.
             self._waitlist.mark_notified(entry.id, when=now)
             told += 1
+            if whatsapp_on:
+                self._tell_on_whatsapp(event, entry, context)
         return told
+
+    def _tell_on_whatsapp(self, event, entry, context: dict) -> None:
+        """The WhatsApp copy, only when the organiser switched it on for this
+        event, and billed to them (`WAITLIST_WHATSAPP_FEE_MINOR` a message).
+
+        Never raises: the email has already gone and been recorded, and a problem
+        on the second channel must not undo it. The number is the one the person
+        gave when joining, else their profile number if they opted in to
+        WhatsApp. Nothing is claimed, and so nothing billed, when WhatsApp is not
+        connected or there is no usable number.
+        """
+        try:
+            from apps.notifications.whatsapp import whatsapp_number
+
+            user = entry.user
+            number = whatsapp_number(getattr(entry, "phone", "") or "")
+            if not number and getattr(user, "whatsapp_opt_in", False):
+                number = whatsapp_number(getattr(user, "phone", "") or "")
+            if not number:
+                return
+            self._notifier.notify(
+                notification_type=WAITLIST_WHATSAPP_TYPE,
+                recipient=number,
+                context={"name": user.full_name, **context},
+                dedupe_key=f"waitlist:{event.id}:{user.id}:wa",
+                billable_event_id=event.id,
+                fee_minor=int(
+                    getattr(settings, "WAITLIST_WHATSAPP_FEE_MINOR", WAITLIST_WHATSAPP_FEE_MINOR)
+                ),
+            )
+        except Exception:
+            logger.exception(
+                "waitlist.whatsapp_failed",
+                extra={"event_id": str(event.id), "waitlist_id": str(entry.id)},
+            )
 
 
 # ── Invitations ─────────────────────────────────────────────────────────────

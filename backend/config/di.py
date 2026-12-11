@@ -1277,6 +1277,13 @@ def build_calendar_sync_service():
     )
 
 
+def _messaging_fee_total(event_id) -> int:
+    """What the organiser owes for WhatsApp messages delivered for this event."""
+    from apps.notifications.repositories import NotificationLogRepository
+
+    return NotificationLogRepository().sent_fee_total_for_event(event_id)
+
+
 def build_settlement_service() -> SettlementService:
     from apps.events.repositories import EventRepository
     from apps.payments.repositories import PaymentRepository
@@ -1294,6 +1301,7 @@ def build_settlement_service() -> SettlementService:
         # The gateway the operator approved a payout through picks the adapter.
         port_for=payment_port,
         payout_gateways=payout_gateways,
+        messaging_fees=_messaging_fee_total,
         task_queue=task_queue_port(),
         refund_window_hours=settings.SETTLEMENT_REFUND_WINDOW_HOURS,
         max_attempts=settings.SETTLEMENT_MAX_ATTEMPTS,

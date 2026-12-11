@@ -93,6 +93,7 @@ describe('Group Pass calculations & ticket helpers', () => {
         address: '',
         state: '',
         inviteOnly: false,
+        waitlistWhatsapp: false,
         accessCode: '',
         postalCode: '',
         category: '',

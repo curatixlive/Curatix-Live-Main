@@ -5,7 +5,7 @@ import pytest
 from apps.booking.refund_amounts import InvalidRefundAmount, refund_amount
 
 # 1000.00 of tickets, 10.00 platform fee, 15.00 donation => 1025.00 charged.
-BOOKING = dict(total_minor=102_500, platform_fee_minor=1_000, donation_minor=1_500)
+BOOKING = {"total_minor": 102_500, "platform_fee_minor": 1_000, "donation_minor": 1_500}
 
 
 def test_full_returns_everything_but_the_donation():

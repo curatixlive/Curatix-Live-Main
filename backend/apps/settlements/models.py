@@ -51,7 +51,10 @@ class Settlement(models.Model):
     # out the same.
     donations = models.PositiveIntegerField(default=0)
     refunds = models.PositiveIntegerField(default=0)
-    # gross - platform_fee - donations - refunds (may be < 0 pre-guard)
+    #: WhatsApp messages sent on the organiser's behalf (waiting-list alerts),
+    #: billed per message and taken out of the payout.
+    messaging_fees = models.PositiveIntegerField(default=0)
+    # gross - platform_fee - donations - refunds - messaging_fees (may be < 0 pre-guard)
     net = models.IntegerField(default=0)
     status = models.CharField(
         max_length=16, choices=SettlementStatus.choices, default=SettlementStatus.PENDING

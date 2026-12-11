@@ -109,6 +109,14 @@ class ReservationStrategy(ABC):
         group_option_id: str = "",
     ) -> ReservationOutcome: ...
 
+    @abstractmethod
+    def return_sold(
+        self,
+        *,
+        ticket_type_id: uuid.UUID | str,
+        quantity: int,
+    ) -> ReservationOutcome: ...
+
 
 class RowLockReservationStrategy(ReservationStrategy):
     def __init__(self, *, ticket_types: TicketTypeRepository) -> None:
@@ -354,4 +362,39 @@ class RowLockReservationStrategy(ReservationStrategy):
             quantity=moved,
             available_after=available_after,
             became_sold_out=False,  # a confirm never lowers availability
+        )
+
+    def return_sold(
+        self,
+        *,
+        ticket_type_id: uuid.UUID | str,
+        quantity: int,
+    ) -> ReservationOutcome:
+        """A SOLD seat comes back: a refunded ticket was voided, so the seat is
+        free to sell again. Clamped to `sold`, so a retried refund cannot push
+        the counter negative.
+
+        Group-pass tiers are left alone. Their `sold` counts attendees through
+        per-option bookkeeping that a bare quantity cannot reverse correctly,
+        and putting that figure out by one is worse than a seat that stays
+        counted. They keep the old behaviour (the seat is not returned).
+        """
+        tt = self._lock(ticket_type_id)
+        if getattr(tt, "ticket_kind", "general") == "group_pass":
+            return ReservationOutcome(
+                ticket_type_id=tt.id,
+                event_id=tt.event_id,
+                quantity=0,
+                available_after=tt.quantity - tt.sold - tt.reserved,
+                became_sold_out=False,
+            )
+        returned = min(quantity, tt.sold)
+        tt.sold -= returned
+        self._ticket_types.save_counts(tt)
+        return ReservationOutcome(
+            ticket_type_id=tt.id,
+            event_id=tt.event_id,
+            quantity=returned,
+            available_after=tt.quantity - tt.sold - tt.reserved,
+            became_sold_out=False,
         )

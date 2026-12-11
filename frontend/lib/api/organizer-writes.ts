@@ -82,6 +82,8 @@ export type EventContentFields = {
   postal_code?: string;
   /** Invite-only: booking needs the access code or a relationship with the organiser. */
   invite_only?: boolean;
+  /** Tell the waiting list on WhatsApp too (billed per message). */
+  waitlist_whatsapp_enabled?: boolean;
   /** Stored upper-case by the server; blank removes it. */
   access_code?: string;
   accessibility_notes: string;

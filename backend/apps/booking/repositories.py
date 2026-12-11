@@ -605,6 +605,22 @@ class TicketRepository(BaseRepository[Ticket]):
             .distinct()
         )
 
+    def active_seatless_counts_by_type(self, booking_id: uuid.UUID | str) -> dict[str, int]:
+        """How many still-active, unseated tickets of each tier a booking holds.
+
+        Read just before a void so the seats can be handed back to the right
+        tiers. Seated tickets are excluded: an assigned seat is released through
+        the seating module, not by lowering a counter.
+        """
+        rows = (
+            Ticket.objects.filter(
+                booking_id=booking_id, status=TicketStatus.ACTIVE, seat__isnull=True
+            )
+            .values("ticket_type_id")
+            .annotate(n=Count("id"))
+        )
+        return {str(r["ticket_type_id"]): r["n"] for r in rows}
+
     def void_active_for_booking(self, booking_id: uuid.UUID | str) -> int:
         """Void a booking's still-active tickets in one conditional UPDATE, so a
         refunded ticket can't enter the gate. Returns how many were voided —
