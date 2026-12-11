@@ -116,7 +116,7 @@ export function Promotions() {
     <div className="flex flex-col gap-block">
       <header className="flex flex-col gap-stack sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-h3 md:text-h2">Promotions</h1>
+          <h2 className="text-h3 md:text-h2">Promotions</h2>
           <p className="max-w-prose text-body text-muted-foreground">
             Discount codes for your own events, and trackable links for the influencers who promote
             them. You fund any discount, so our fee is charged on what the customer actually pays

@@ -130,7 +130,7 @@ export function CommunityEditor() {
     <div className="flex flex-col gap-block">
       <header className="flex flex-col gap-stack sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-h3 md:text-h2">Community page</h1>
+          <h2 className="text-h3 md:text-h2">Community page</h2>
           <p className="max-w-prose text-body text-muted-foreground">
             The public page people follow. Edit here and the preview updates as you type.
           </p>

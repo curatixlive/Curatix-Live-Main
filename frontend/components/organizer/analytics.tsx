@@ -100,7 +100,7 @@ export function Analytics() {
   return (
     <div className="flex flex-col gap-stack-lg">
       <div className="flex flex-wrap items-center gap-stack">
-        <h1 className="text-h3 md:text-h2">Analytics</h1>
+        <h2 className="text-h3 md:text-h2">Analytics</h2>
       </div>
 
       {/* Six KPIs. Every rate renders a dash rather than 0% when its

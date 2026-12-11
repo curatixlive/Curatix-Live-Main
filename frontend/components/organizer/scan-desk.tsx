@@ -356,10 +356,10 @@ export function ScanDesk() {
         {/* ── THE SCANNER, AT THE TOP ────────────────────────────────────── */}
         <section aria-labelledby="scan-desk-heading" className="flex flex-col gap-stack">
           <header className="flex items-center gap-2">
-            <h1 id="scan-desk-heading" className="inline-flex items-center gap-2 text-h4">
+            <h2 id="scan-desk-heading" className="inline-flex items-center gap-2 text-h4">
               <ScanLine className="size-5 text-primary" aria-hidden />
               Scan desk
-            </h1>
+            </h2>
             <button
               type="button"
               onClick={() => {

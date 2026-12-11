@@ -61,9 +61,9 @@ export function Campaigns() {
   return (
     <div className="flex w-full flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="inline-flex items-center gap-2 text-h3 md:text-h2">
+        <h2 className="inline-flex items-center gap-2 text-h3 md:text-h2">
           <Megaphone className="size-6 text-primary" aria-hidden /> Campaigns
-        </h1>
+        </h2>
         <p className="text-body-sm text-muted-foreground">
           Reach the people who already come to your events.
         </p>

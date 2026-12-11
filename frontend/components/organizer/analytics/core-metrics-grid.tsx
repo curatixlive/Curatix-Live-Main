@@ -108,7 +108,7 @@ export function EventHeader({
 
       {event ? (
         <>
-          <h1 className="text-h2 font-bold leading-tight text-foreground">{event.title}</h1>
+          <h2 className="text-h2 font-bold leading-tight text-foreground">{event.title}</h2>
           <div className="flex flex-col gap-1.5 text-body-sm text-muted-foreground">
             <p className="flex items-start gap-2">
               <CalendarDays className="mt-0.5 size-4 shrink-0" aria-hidden />

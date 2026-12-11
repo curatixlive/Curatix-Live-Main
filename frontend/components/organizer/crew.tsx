@@ -107,7 +107,7 @@ export function CrewRoster() {
     <div className="flex flex-col gap-block">
       <header className="flex flex-col gap-stack sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-h3 md:text-h2">Crew</h1>
+          <h2 className="text-h3 md:text-h2">Crew</h2>
           <p className="max-w-prose text-body text-muted-foreground">
             The people you put on stage. Add them once here and pick them when you create an event —
             they appear on the event page under &ldquo;Who&rsquo;s taking the stage&rdquo;.
