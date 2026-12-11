@@ -49,7 +49,7 @@ export function AuthSheet({
   /** Where an OAuth round trip should come back to. */
   next,
   heading = 'Sign in to continue',
-  subheading = 'Your tickets are held while you do. Nothing you have chosen is lost.',
+  subheading = 'Nothing you have chosen is lost. Your tickets are held once you continue.',
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;

@@ -17,4 +17,12 @@ describe('Chip', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Comedy' }));
     expect(onClick).toHaveBeenCalledOnce();
   });
+
+  it('is a 44px touch target on a phone and only compacts from md up', () => {
+    render(<Chip>Free</Chip>);
+    const chip = screen.getByRole('button', { name: 'Free' });
+    expect(chip).toHaveClass('h-11');
+    expect(chip).toHaveClass('md:h-9');
+    expect(chip).not.toHaveClass('h-9');
+  });
 });

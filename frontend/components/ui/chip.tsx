@@ -17,7 +17,7 @@ export const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(function Chip
       type={type}
       aria-pressed={selected}
       className={cn(
-        'inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-label transition duration-fast ease-out',
+        'inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-label transition duration-fast ease-out md:h-9',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         'disabled:pointer-events-none disabled:opacity-60',
         selected

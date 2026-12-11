@@ -501,7 +501,7 @@ export function AuthPanel({
                   reset();
                   setForgot(true);
                 }}
-                className="-mt-1 inline-flex w-fit items-center rounded-full text-body-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="-mt-1 inline-flex min-h-11 w-fit items-center rounded-full text-body-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Forgot password?
               </button>
