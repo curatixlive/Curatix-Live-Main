@@ -269,6 +269,9 @@ sending, so nothing is faked — an SMS simply does not go out.
 | `WHATSAPP_PROVIDER` | Optional | `disabled` | `di.whatsapp_port()` | `disabled` (not connected: WhatsApp skipped, email still goes) \| `console` (dev fake; production refuses it) \| `meta` (Meta WhatsApp Cloud API). See `WHATSAPP_SETUP.md`. |
 | `WHATSAPP_PHONE_NUMBER_ID` | With `meta` | — | `di.whatsapp_port()` | The Phone Number ID from Meta (WhatsApp > API Setup). Preflight refuses `meta` without it. |
 | `WHATSAPP_ACCESS_TOKEN` | With `meta` | — | `di.whatsapp_port()` | A permanent System User access token with `whatsapp_business_messaging`. Secret. |
+| `WAITLIST_FIRST_BATCH_SIZE` | Optional | `5` | `events.waitlist_notify` | How many people on a sold-out event's waiting list are told first when a seat frees up. |
+| `WAITLIST_ESCALATE_AFTER_MINUTES` | Optional | `5` | `events.waitlist_notify` | If seats are still unsold this long after the first batch, everyone still waiting is told. |
+| `WAITLIST_WHATSAPP_FEE_MINOR` | Optional | `100` | `events.waitlist_notify`, `settlements` | Paise billed per DELIVERED waiting-list WhatsApp message (only for events whose organiser enabled it), deducted from that event's payout. |
 | `WHATSAPP_API_VERSION` | Optional | `v21.0` | Meta adapter | Graph API version in the request URL. |
 | `WHATSAPP_TEMPLATE_LANGUAGE` | Optional | `en` | `apps/notifications/whatsapp.py` | Language code the templates were approved in. |
 | `WHATSAPP_TEMPLATE_NAMES` | Optional | empty | `apps/notifications/whatsapp.py` | `type=name,...` override for a template Meta made you rename. |
