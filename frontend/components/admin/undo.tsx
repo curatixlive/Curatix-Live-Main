@@ -131,7 +131,7 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-block z-toast flex flex-col items-center gap-2 px-4"
+        className="pointer-events-none fixed inset-x-0 bottom-block z-toast flex flex-col items-center gap-2 px-4 pb-[env(safe-area-inset-bottom)]"
       >
         {toasts.map((toast) => (
           <div
@@ -148,7 +148,7 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
               <AlertTriangle className="size-4 shrink-0" aria-hidden />
             ) : null}
 
-            <p className="min-w-0 flex-1 truncate text-body-sm">
+            <p className="line-clamp-3 min-w-0 flex-1 break-words text-body-sm [overflow-wrap:anywhere]">
               {toast.state === 'failed' ? `Could not undo: ${toast.error}` : toast.message}
             </p>
 
