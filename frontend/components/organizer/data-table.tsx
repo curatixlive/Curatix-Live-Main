@@ -671,7 +671,7 @@ export function DataGrid<Row>({
                   <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5">
                     {rest.map((column) => (
                       <div key={column.key} className="flex min-w-0 flex-col gap-0.5">
-                        <dt className="truncate text-[0.6875rem] uppercase tracking-wide text-foreground-subtle">
+                        <dt className="truncate text-caption uppercase tracking-wide text-foreground-subtle">
                           {column.header}
                         </dt>
                         <dd

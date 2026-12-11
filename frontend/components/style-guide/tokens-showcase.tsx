@@ -99,7 +99,7 @@ export function TokensShowcase() {
       <Section
         id="type"
         title="Typography"
-        description="Space Grotesk for display, Inter for body/UI, JetBrains Mono for figures — self-hosted via next/font with display:swap."
+        description="Plus Jakarta Sans for everything (one family, separated by weight and tracking), JetBrains Mono for figures — self-hosted via next/font with display:swap."
       >
         <div className="flex flex-col divide-y divide-border">
           {TYPE_SCALE.map((t) => (

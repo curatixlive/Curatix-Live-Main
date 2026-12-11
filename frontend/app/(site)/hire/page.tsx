@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import * as React from 'react';
 import { ArrowRight } from 'lucide-react';
 import { BriefForm } from '@/components/hire/brief-form';
 import { PerformerCard } from '@/components/hire/performer-card';
@@ -106,7 +107,12 @@ export default async function HirePage() {
 
       {/* ── THE ENQUIRY ────────────────────────────────────────────────── */}
       <Container className="py-8 sm:py-10">
-        <BriefForm headingLevel="h2" />
+        {/* `BriefForm` reads `useSearchParams`. Without its own boundary the whole page bails
+            out to client rendering, and the <h1> and the links to every act leave the
+            server HTML. */}
+        <React.Suspense fallback={<div className="skeleton h-96 w-full rounded-2xl" aria-hidden />}>
+          <BriefForm headingLevel="h2" />
+        </React.Suspense>
       </Container>
 
       {/* ── THE ACTS, WHEN THERE ARE ANY ───────────────────────────────── */}

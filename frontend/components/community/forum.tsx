@@ -297,7 +297,7 @@ function Byline({ post }: { post: ForumPost }) {
       {post.is_organizer ? (
         <span
           className={cn(
-            'rounded-full bg-primary px-2 py-0.5 text-[0.6875rem] font-semibold text-primary-foreground',
+            'rounded-full bg-primary px-2 py-0.5 text-caption font-semibold text-primary-foreground',
           )}
         >
           Organiser

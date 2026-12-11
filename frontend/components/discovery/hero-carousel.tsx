@@ -81,6 +81,13 @@ export function HeroCarousel({ events, label }: HeroCarouselProps) {
     // re-rendered the WHOLE carousel — every mobile slide included — once every
     // four seconds on a phone, to move something with `display: none`.
     if (typeof window !== 'undefined' && !window.matchMedia('(min-width: 768px)').matches) return;
+    // WCAG 2.2.2 + prefers-reduced-motion: never start auto-advancing for someone who asked
+    // the platform not to move things.
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return;
     const timer = setInterval(() => {
       setIndex((prev) => (prev + 1) % count);
     }, 4000);

@@ -81,6 +81,8 @@ export function FavouriteButton({
         // "like" where this means "keep for later" (which is what the Saved
         // list is). White frost works on a poster, on a card and in dark mode.
         'relative inline-flex size-9 items-center justify-center rounded-full border border-border/70',
+        // 36px drawn, 44px pressable: the invisible ring is the touch target on a phone.
+        "before:absolute before:-inset-1.5 before:content-['']",
         'bg-surface/90 text-foreground shadow-md backdrop-blur-md',
         'transition duration-fast ease-out hover:scale-[1.06] active:scale-95',
         'motion-reduce:hover:scale-100',

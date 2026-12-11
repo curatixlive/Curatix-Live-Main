@@ -272,7 +272,7 @@ export function CitySwitcher({ className }: { className?: string }) {
             fragments is worse than one sentence that says what pressing it
             does. */}
         <span className="flex min-w-0 flex-col items-start leading-tight" aria-hidden>
-          <span className="text-[0.625rem] font-medium uppercase tracking-wide text-muted-foreground">
+          <span className="text-caption font-medium uppercase tracking-wide text-muted-foreground">
             Events in
           </span>
           <span className="flex items-center gap-1">

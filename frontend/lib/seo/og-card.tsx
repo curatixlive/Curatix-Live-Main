@@ -38,7 +38,7 @@ export const OG_CONTENT_TYPE = 'image/png';
 /**
  * ── THE FONT IS BEST-EFFORT, AND THE CARD RENDERS WITHOUT IT ──────────────
  *
- * The product's display face is Space Grotesk, delivered by `next/font/google`
+ * The product's one face is Plus Jakarta Sans, delivered by `next/font/google`
  * — which self-hosts it as **woff2**, a format Satori cannot parse. So the only
  * way to set the card in the brand face is to fetch a TTF at render time.
  *
@@ -54,7 +54,7 @@ export const OG_CONTENT_TYPE = 'image/png';
 async function loadDisplayFont(): Promise<ArrayBuffer | null> {
   try {
     const css = await fetch(
-      'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&display=swap',
+      'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700&display=swap',
       {
         cache: 'force-cache',
         // A desktop UA gets woff2 back; this one gets a plain TTF, which is
@@ -77,7 +77,7 @@ async function loadDisplayFont(): Promise<ArrayBuffer | null> {
 export async function ogFonts() {
   const data = await loadDisplayFont();
   if (!data) return [];
-  return [{ name: 'Space Grotesk', data, style: 'normal' as const, weight: 700 as const }];
+  return [{ name: 'Plus Jakarta Sans', data, style: 'normal' as const, weight: 700 as const }];
 }
 
 /**
@@ -181,7 +181,7 @@ export function OgCard({ title, subtitle, eyebrow, badge }: OgCardProps) {
           0.42,
         )} 0%, ${rgba(OG_TOKENS.violet600, 0)} 46%)`,
         padding: 72,
-        fontFamily: 'Space Grotesk, sans-serif',
+        fontFamily: 'Plus Jakarta Sans, sans-serif',
       }}
     >
       {/* ── Top: the lockup ─────────────────────────────────────────────── */}
