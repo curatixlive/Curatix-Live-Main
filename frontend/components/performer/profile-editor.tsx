@@ -848,7 +848,7 @@ function TagInput({
       <label htmlFor={id} className="text-body-sm font-medium">
         {label}
       </label>
-      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-input bg-background p-2">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-input bg-background p-2 focus-within:ring-2 focus-within:ring-ring">
         {values.map((value) => (
           <span
             key={value}

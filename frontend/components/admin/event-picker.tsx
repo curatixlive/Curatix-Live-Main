@@ -142,7 +142,7 @@ export function EventPicker({
               onChange={(event) => setTerm(event.target.value)}
               placeholder="Event, venue, city or organiser"
               aria-label="Search events"
-              className="h-control w-full bg-transparent pl-10 pr-3 text-body-sm text-foreground outline-none placeholder:text-muted-foreground"
+              className="h-control w-full bg-transparent pl-10 pr-3 text-body-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:bg-muted"
             />
           </div>
 

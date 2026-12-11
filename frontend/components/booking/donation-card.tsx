@@ -143,7 +143,7 @@ export function DonationCard({
               <label htmlFor="donation-custom" className="sr-only">
                 Custom donation amount in rupees
               </label>
-              <div className="flex h-11 flex-1 items-center gap-1 rounded-xl border border-input bg-surface px-3">
+              <div className="flex h-11 flex-1 items-center gap-1 rounded-xl border border-input bg-surface px-3 focus-within:ring-2 focus-within:ring-ring">
                 <span aria-hidden className="text-body text-muted-foreground">
                   ₹
                 </span>
