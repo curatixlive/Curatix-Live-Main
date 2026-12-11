@@ -176,6 +176,11 @@ export function TicketCarousel({
                 label={`QR code for ${ticket.ticket_type_name} ticket ${index + 1} of ${count} — ${eventTitle}`}
                 className="p-3"
               />
+              {count > 1 ? (
+                <p className="rounded-full bg-muted px-3 py-0.5 text-caption font-semibold tabular-nums text-foreground">
+                  Ticket {index + 1} of {count}
+                </p>
+              ) : null}
               {/* WHO IT ADMITS, when the buyer has named somebody. Blank means
                   the buyer is going, which is the default and needs no label —
                   printing "Unassigned" on your own ticket would be noise. */}

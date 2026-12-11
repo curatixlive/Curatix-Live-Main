@@ -109,11 +109,18 @@ export function QrCarousel({
                 many ? 'px-10' : 'px-0',
               )}
             >
-              <TicketQrCode
-                token={ticket.qr_token}
-                label={`QR code for ticket ${position + 1} of ${count}, ${ticket.ticket_type_name} — ${eventTitle}`}
-                className="w-56 max-w-full rounded-2xl p-3"
-              />
+              <div className="flex flex-col items-center gap-2">
+                <TicketQrCode
+                  token={ticket.qr_token}
+                  label={`QR code for ticket ${position + 1} of ${count}, ${ticket.ticket_type_name} — ${eventTitle}`}
+                  className="w-56 max-w-full rounded-2xl p-3"
+                />
+                {count > 1 ? (
+                  <p className="rounded-full bg-muted px-3 py-0.5 text-caption font-semibold tabular-nums text-foreground">
+                    Ticket {position + 1} of {count}
+                  </p>
+                ) : null}
+              </div>
             </div>
           ))}
         </div>

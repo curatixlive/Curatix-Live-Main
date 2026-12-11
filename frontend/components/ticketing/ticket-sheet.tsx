@@ -139,6 +139,12 @@ export function TicketSheet({
                 {many ? <SheetArrow side="right" onClick={() => step(1)} /> : null}
               </div>
 
+              {many ? (
+                <p className="rounded-full bg-muted px-3 py-0.5 text-caption font-semibold tabular-nums text-foreground">
+                  Ticket {index + 1} of {tickets.length}
+                </p>
+              ) : null}
+
               {ticket.attendee_name ? (
                 <p className="text-body-sm text-foreground">Admits {ticket.attendee_name}</p>
               ) : null}
