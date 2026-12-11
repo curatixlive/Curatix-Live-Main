@@ -470,3 +470,26 @@
   color: rgb(var(--muted-foreground) / 0.56);
   opacity: 0.62;
 }
+
+/* iOS Safari zooms the page when a focused text field is under 16px, and does not
+   zoom back. Compact and floating-label fields are 14px (`text-body-sm`) on purpose
+   for desktop; on a touch device they are raised to 1rem. Specificity (element +
+   :not) beats a single utility class, so no field has to remember this. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+      [type='hidden']
+    ),
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+}
+
+/* The 36px `control-sm` rung is a desktop density choice. On a phone every pressable
+   control meets the 44px floor, so the small rung collapses onto it. `:root:root`
+   outranks the `:root` declaration in tokens.css regardless of import order. */
+@media (pointer: coarse) and (max-width: 767.98px) {
+  :root:root {
+    --control-height-sm: var(--control-height);
+  }
+}
