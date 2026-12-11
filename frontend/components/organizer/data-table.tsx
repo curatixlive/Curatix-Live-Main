@@ -624,13 +624,16 @@ export function DataGrid<Row>({
                   child: a control nested inside `role="button"` is invalid and
                   assistive tech announces neither reliably. */}
               {selectable ? (
-                <input
-                  type="checkbox"
-                  checked={chosen}
-                  onChange={() => table.toggleRow(id)}
-                  aria-label={chosen ? 'Deselect row' : 'Select row'}
-                  className="absolute left-3 top-3.5 z-10 size-5 cursor-pointer accent-primary"
-                />
+                // The box is 20px; the label around it is the 44px target.
+                <label className="absolute left-0 top-0.5 z-10 flex size-control cursor-pointer items-center justify-center">
+                  <input
+                    type="checkbox"
+                    checked={chosen}
+                    onChange={() => table.toggleRow(id)}
+                    aria-label={chosen ? 'Deselect row' : 'Select row'}
+                    className="size-5 cursor-pointer accent-primary"
+                  />
+                </label>
               ) : null}
               <div
                 role={onOpen ? 'button' : undefined}
