@@ -448,10 +448,29 @@ describe('booking insights and the window', () => {
 describe('the pricing tables', () => {
   it('marks the current price active and the earlier one ended', () => {
     mount();
-    const timeline = section('Price Change Timeline');
-    expect(within(timeline).getByText('Active')).toBeTruthy();
-    expect(within(timeline).getByText('Ended')).toBeTruthy();
-    expect(within(timeline).getByText('→ Now')).toBeTruthy();
+    // The table region: the phone cards repeat the same text, hidden by CSS.
+    const timeline = within(screen.getByRole('region', { name: 'Price change timeline' }));
+    expect(timeline.getByText('Active')).toBeTruthy();
+    expect(timeline.getByText('Ended')).toBeTruthy();
+    expect(timeline.getByText('→ Now')).toBeTruthy();
+  });
+
+  it('draws the same price periods as cards for a phone', () => {
+    mount();
+    const cards = within(screen.getByRole('list', { name: 'Price change timeline' }));
+    expect(cards.getAllByRole('listitem')).toHaveLength(2);
+    expect(cards.getByText('Active')).toBeTruthy();
+    expect(cards.getByText('→ Now')).toBeTruthy();
+  });
+
+  it('draws tiers as cards for a phone, without money for a finance-hidden co-host', () => {
+    harness.analytics = analytics({ finance_hidden: true });
+    mount();
+    const cards = within(screen.getByRole('list', { name: 'Tier sales' }));
+    expect(cards.getAllByRole('listitem')).toHaveLength(2);
+    expect(cards.queryByText('Price')).toBeNull();
+    expect(cards.queryByText('Per Person')).toBeNull();
+    expect(cards.getAllByText('Capacity').length).toBeGreaterThan(0);
   });
 
   it('says sales before price history began, rather than inventing a period', () => {
@@ -485,8 +504,8 @@ describe('the pricing tables', () => {
 
   it('badges a tier whose sale is over as a past tier', () => {
     mount();
-    const tiers = section('Tier Sales');
-    const past = within(tiers).getByText('Early 1 Person').closest('tr') as HTMLElement;
+    const tiers = within(screen.getByRole('region', { name: 'Tier sales' }));
+    const past = tiers.getByText('Early 1 Person').closest('tr') as HTMLElement;
     expect(within(past).getByText('Past Tier')).toBeTruthy();
     // Nothing sold: no per-person price, not ₹0.
     expect(within(past).getByText('—')).toBeTruthy();

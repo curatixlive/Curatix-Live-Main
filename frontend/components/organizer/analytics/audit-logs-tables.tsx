@@ -118,72 +118,85 @@ function PriceTimeline({ data, multiTier }: { data: EventAnalytics; multiTier: b
   return (
     <Section icon={IndianRupee} title="Price Change Timeline">
       {rows.length ? (
-        <TableCard label="Price change timeline">
-          <table className="w-full min-w-[36rem]">
-            <thead className="bg-sunken">
-              <tr>
-                <th scope="col" className={TH}>
-                  Ticket Price
-                </th>
-                <th scope="col" className={TH}>
-                  Active Period
-                </th>
-                <th scope="col" className={TH}>
-                  Spots Sold
-                </th>
-                <th scope="col" className={TH}>
-                  Revenue
-                </th>
-                <th scope="col" className={TH}>
-                  Status
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {rows.map((period) => {
-                const active = period.status === 'active';
-                return (
-                  <tr
-                    key={`${period.tier_id}-${period.started_at}`}
-                    className={cn(active && 'bg-success-subtle/40')}
-                  >
-                    <td className={cn(TD, 'font-semibold tabular-nums', active && 'text-success')}>
-                      {formatMoney(period.price_minor)}
-                      {multiTier ? (
-                        <span className="block text-caption font-normal text-muted-foreground">
-                          {period.tier_name}
-                        </span>
-                      ) : null}
-                    </td>
-                    <td
-                      className={cn(
-                        TD,
-                        'min-w-[12rem] text-muted-foreground',
-                        active && 'text-success',
-                      )}
+        <>
+          <ul className="flex flex-col gap-3 md:hidden" aria-label="Price change timeline">
+            {rows.map((period) => (
+              <PeriodCard
+                key={`${period.tier_id}-${period.started_at}`}
+                period={period}
+                multiTier={multiTier}
+              />
+            ))}
+          </ul>
+          <TableCard label="Price change timeline" className="hidden md:block">
+            <table className="w-full min-w-[36rem]">
+              <thead className="bg-sunken">
+                <tr>
+                  <th scope="col" className={TH}>
+                    Ticket Price
+                  </th>
+                  <th scope="col" className={TH}>
+                    Active Period
+                  </th>
+                  <th scope="col" className={TH}>
+                    Spots Sold
+                  </th>
+                  <th scope="col" className={TH}>
+                    Revenue
+                  </th>
+                  <th scope="col" className={TH}>
+                    Status
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rows.map((period) => {
+                  const active = period.status === 'active';
+                  return (
+                    <tr
+                      key={`${period.tier_id}-${period.started_at}`}
+                      className={cn(active && 'bg-success-subtle/40')}
                     >
-                      <span className="block text-foreground">{periodStart(period)}</span>
-                      <span className="block">
-                        → {period.ended_at ? formatDateTime(period.ended_at) : 'Now'}
-                      </span>
-                    </td>
-                    <td className={cn(TD, 'tabular-nums', active && 'text-success')}>
-                      {formatCount(period.seats)}
-                    </td>
-                    <td className={cn(TD, 'tabular-nums', active && 'text-success')}>
-                      {formatMoney(period.revenue_minor)}
-                    </td>
-                    <td className={TD}>
-                      <StatusPill tone={active ? 'success' : 'neutral'}>
-                        {active ? 'Active' : 'Ended'}
-                      </StatusPill>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </TableCard>
+                      <td
+                        className={cn(TD, 'font-semibold tabular-nums', active && 'text-success')}
+                      >
+                        {formatMoney(period.price_minor)}
+                        {multiTier ? (
+                          <span className="block text-caption font-normal text-muted-foreground">
+                            {period.tier_name}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td
+                        className={cn(
+                          TD,
+                          'min-w-[12rem] text-muted-foreground',
+                          active && 'text-success',
+                        )}
+                      >
+                        <span className="block text-foreground">{periodStart(period)}</span>
+                        <span className="block">
+                          → {period.ended_at ? formatDateTime(period.ended_at) : 'Now'}
+                        </span>
+                      </td>
+                      <td className={cn(TD, 'tabular-nums', active && 'text-success')}>
+                        {formatCount(period.seats)}
+                      </td>
+                      <td className={cn(TD, 'tabular-nums', active && 'text-success')}>
+                        {formatMoney(period.revenue_minor)}
+                      </td>
+                      <td className={TD}>
+                        <StatusPill tone={active ? 'success' : 'neutral'}>
+                          {active ? 'Active' : 'Ended'}
+                        </StatusPill>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </TableCard>
+        </>
       ) : null}
 
       {data.untracked_sales.length ? (
@@ -384,67 +397,74 @@ function TierSales({
       }
     >
       {tiers.length ? (
-        <TableCard label="Tier sales">
-          <table className="w-full min-w-[32rem]">
-            <thead className="bg-sunken">
-              <tr>
-                <th scope="col" className={TH}>
-                  Tier
-                </th>
-                {financeHidden ? null : (
-                  <>
-                    <th scope="col" className={TH}>
-                      Price
-                    </th>
-                    <th scope="col" className={TH}>
-                      Per Person
-                    </th>
-                  </>
-                )}
-                <th scope="col" className={TH}>
-                  Orders
-                </th>
-                <th scope="col" className={TH}>
-                  Spots
-                </th>
-                <th scope="col" className={TH}>
-                  Capacity
-                </th>
-                <th scope="col" className={TH}>
-                  Sell-through
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {tiers.map((tier) => (
-                <tr key={tier.id} className={cn(tier.is_past && 'bg-sunken/60')}>
-                  <td className={cn(TD, 'min-w-[9rem]')}>
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{tier.name}</span>
-                      {tier.is_past ? <StatusPill tone="warning">Past Tier</StatusPill> : null}
-                    </span>
-                  </td>
+        <>
+          <ul className="flex flex-col gap-3 md:hidden" aria-label="Tier sales">
+            {tiers.map((tier) => (
+              <TierCard key={tier.id} tier={tier} financeHidden={financeHidden} />
+            ))}
+          </ul>
+          <TableCard label="Tier sales" className="hidden md:block">
+            <table className="w-full min-w-[32rem]">
+              <thead className="bg-sunken">
+                <tr>
+                  <th scope="col" className={TH}>
+                    Tier
+                  </th>
                   {financeHidden ? null : (
                     <>
-                      <td className={cn(TD, 'tabular-nums')}>{formatMoney(tier.price_minor)}</td>
-                      <td className={cn(TD, 'tabular-nums text-muted-foreground')}>
-                        {formatMoney(tier.per_person_minor)}
-                      </td>
+                      <th scope="col" className={TH}>
+                        Price
+                      </th>
+                      <th scope="col" className={TH}>
+                        Per Person
+                      </th>
                     </>
                   )}
-                  <td className={cn(TD, 'tabular-nums')}>{formatCount(tier.orders)}</td>
-                  <td className={cn(TD, 'tabular-nums')}>{formatCount(tier.seats)}</td>
-                  <td className={cn(TD, 'tabular-nums')}>{formatCount(tier.quantity)}</td>
-                  <td className={cn(TD, 'tabular-nums text-muted-foreground')}>
-                    {tier.quantity > 0
-                      ? formatPct(Math.round((tier.sold / tier.quantity) * 1000) / 10)
-                      : '—'}
-                  </td>
+                  <th scope="col" className={TH}>
+                    Orders
+                  </th>
+                  <th scope="col" className={TH}>
+                    Spots
+                  </th>
+                  <th scope="col" className={TH}>
+                    Capacity
+                  </th>
+                  <th scope="col" className={TH}>
+                    Sell-through
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableCard>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {tiers.map((tier) => (
+                  <tr key={tier.id} className={cn(tier.is_past && 'bg-sunken/60')}>
+                    <td className={cn(TD, 'min-w-[9rem]')}>
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{tier.name}</span>
+                        {tier.is_past ? <StatusPill tone="warning">Past Tier</StatusPill> : null}
+                      </span>
+                    </td>
+                    {financeHidden ? null : (
+                      <>
+                        <td className={cn(TD, 'tabular-nums')}>{formatMoney(tier.price_minor)}</td>
+                        <td className={cn(TD, 'tabular-nums text-muted-foreground')}>
+                          {formatMoney(tier.per_person_minor)}
+                        </td>
+                      </>
+                    )}
+                    <td className={cn(TD, 'tabular-nums')}>{formatCount(tier.orders)}</td>
+                    <td className={cn(TD, 'tabular-nums')}>{formatCount(tier.seats)}</td>
+                    <td className={cn(TD, 'tabular-nums')}>{formatCount(tier.quantity)}</td>
+                    <td className={cn(TD, 'tabular-nums text-muted-foreground')}>
+                      {tier.quantity > 0
+                        ? formatPct(Math.round((tier.sold / tier.quantity) * 1000) / 10)
+                        : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableCard>
+        </>
       ) : (
         <EmptyNote>This event has no ticket types, so there is nothing to sell yet.</EmptyNote>
       )}
@@ -672,4 +692,68 @@ function couponTerms(coupon: Coupon): string {
     return `${coupon.value}% off${cap}`;
   }
   return `${formatMoney(coupon.value)} off`;
+}
+
+/** One labelled figure inside a phone card. */
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-caption text-muted-foreground">{label}</dt>
+      <dd className="truncate text-body-sm font-medium tabular-nums text-foreground">{children}</dd>
+    </div>
+  );
+}
+
+/** The phone shape of a price-timeline row: the same fields, stacked. */
+function PeriodCard({ period, multiTier }: { period: PricePeriod; multiTier: boolean }) {
+  const active = period.status === 'active';
+  return (
+    <li className={cn(CARD, CARD_PAD, 'flex flex-col gap-3', active && 'bg-success-subtle/40')}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className={cn('text-body font-semibold tabular-nums', active && 'text-success')}>
+            {formatMoney(period.price_minor)}
+          </p>
+          {multiTier ? (
+            <p className="truncate text-caption text-muted-foreground">{period.tier_name}</p>
+          ) : null}
+        </div>
+        <StatusPill tone={active ? 'success' : 'neutral'}>{active ? 'Active' : 'Ended'}</StatusPill>
+      </div>
+      <p className="text-body-sm text-muted-foreground">
+        <span className="block text-foreground">{periodStart(period)}</span>
+        <span className="block">→ {period.ended_at ? formatDateTime(period.ended_at) : 'Now'}</span>
+      </p>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <Fact label="Spots Sold">{formatCount(period.seats)}</Fact>
+        <Fact label="Revenue">{formatMoney(period.revenue_minor)}</Fact>
+      </dl>
+    </li>
+  );
+}
+
+/** The phone shape of a tier row; money facts are left out for a finance-hidden co-host. */
+function TierCard({ tier, financeHidden }: { tier: TierAnalytics; financeHidden: boolean }) {
+  return (
+    <li className={cn(CARD, CARD_PAD, 'flex flex-col gap-3', tier.is_past && 'bg-sunken/60')}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 font-medium text-foreground">{tier.name}</span>
+        {tier.is_past ? <StatusPill tone="warning">Past Tier</StatusPill> : null}
+      </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+        {financeHidden ? null : (
+          <>
+            <Fact label="Price">{formatMoney(tier.price_minor)}</Fact>
+            <Fact label="Per Person">{formatMoney(tier.per_person_minor)}</Fact>
+          </>
+        )}
+        <Fact label="Orders">{formatCount(tier.orders)}</Fact>
+        <Fact label="Spots">{formatCount(tier.seats)}</Fact>
+        <Fact label="Capacity">{formatCount(tier.quantity)}</Fact>
+        <Fact label="Sell-through">
+          {tier.quantity > 0 ? formatPct(Math.round((tier.sold / tier.quantity) * 1000) / 10) : '—'}
+        </Fact>
+      </dl>
+    </li>
+  );
 }
