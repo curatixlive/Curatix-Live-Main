@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { toCsv } from '@/lib/organizer/table';
 import type { AttendeeRow } from '@/lib/api/organizer';
 import { EXPORT_COLUMNS } from './attendee-checkins-list';
+import { TIER_EXPORT_COLUMNS } from './audit-logs-tables';
 
 const row: AttendeeRow = {
   ticket_id: 'tk-1',
@@ -38,5 +39,26 @@ describe('door-list CSV export', () => {
     expect(line).toContain('Gate A');
     expect(line).toContain('tk-1');
     expect(line).toContain('Checked in');
+  });
+
+  it('writes the tier name in the tier export', () => {
+    const csv = toCsv(TIER_EXPORT_COLUMNS, [
+      {
+        id: 't1',
+        name: 'Early Bird',
+        price_minor: 29900,
+        quantity: 100,
+        sold: 10,
+        reserved: 0,
+        revenue_minor: 299000,
+        orders: 5,
+        seats: 10,
+        charged_minor: 299000,
+        per_person_minor: 29900,
+        is_past: false,
+        is_deleted: false,
+      },
+    ]);
+    expect(csv.split('\r\n')[1].startsWith('Early Bird,')).toBe(true);
   });
 });

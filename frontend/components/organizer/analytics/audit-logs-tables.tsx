@@ -486,8 +486,14 @@ function TierSales({
  * human and summed by a formula, and paise there would make every total built
  * on it wrong by a factor of 100, silently.
  */
-const TIER_EXPORT_COLUMNS: ColumnDef<TierAnalytics>[] = [
-  { key: 'name', header: 'Tier', width: 200, render: (tier) => tier.name },
+export const TIER_EXPORT_COLUMNS: ColumnDef<TierAnalytics>[] = [
+  {
+    key: 'name',
+    header: 'Tier',
+    width: 200,
+    render: (tier) => tier.name,
+    exportValue: (tier) => tier.name,
+  },
   {
     key: 'price',
     header: 'Price',
