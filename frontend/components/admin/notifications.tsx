@@ -76,7 +76,7 @@ export function NotificationBell({ buttonClassName }: { buttonClassName?: string
           <Bell className="size-5" aria-hidden />
           {total ? (
             <span
-              className="absolute right-1.5 top-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-caption tabular-nums leading-4 text-destructive-foreground"
+              className="absolute right-1.5 top-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-warning px-1 text-caption font-semibold tabular-nums leading-4 text-warning-foreground ring-2 ring-background"
               aria-hidden
             >
               {total > 9 ? '9+' : total}

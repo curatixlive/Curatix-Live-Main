@@ -83,11 +83,16 @@ export function NotificationBell({ buttonClassName }: { buttonClassName?: string
           <span
             aria-hidden
             className={cn(
-              'absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full px-1 text-caption font-medium leading-none text-white',
-              // Critical wears the warning colour; anything else is
-              // informational and must not look like an alarm, or the alarm
-              // stops meaning anything.
-              urgent ? 'bg-destructive' : 'bg-nav-active',
+              // A DARK digit on a light fill: near-black on amber or butter is
+              // far above 4.5:1 and stays legible at phone size, where a white
+              // digit on a small coloured dot washed out. The ring cuts the
+              // badge out of the button so it never merges with the border.
+              'absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-caption font-semibold tabular-nums leading-none ring-2 ring-background',
+              // Critical wears the amber alarm fill; anything else is the
+              // calm butter one, or the alarm stops meaning anything.
+              urgent
+                ? 'bg-warning text-warning-foreground'
+                : 'bg-nav-active text-nav-active-foreground',
             )}
           >
             {count > 9 ? '9+' : count}
