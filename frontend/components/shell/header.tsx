@@ -159,7 +159,7 @@ export function Header({ logo, nav, search, belowBar, actions, className }: Head
               <Link
                 href="/"
                 aria-label={`${BRAND_NAME} — home`}
-                className="group inline-flex shrink-0 items-center gap-2 rounded-full py-1 pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="group inline-flex min-h-control shrink-0 items-center gap-2 rounded-full py-1 pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
                 <BrandLockup className="transition-opacity duration-fast ease-out group-hover:opacity-80" />
               </Link>

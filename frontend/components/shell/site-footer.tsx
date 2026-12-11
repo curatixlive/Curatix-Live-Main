@@ -226,7 +226,7 @@ export function SiteFooter({ className }: { className?: string }) {
             <Link
               href="/"
               aria-label="Curatix home"
-              className="inline-flex w-fit items-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sunken"
+              className="inline-flex min-h-control w-fit items-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sunken"
             >
               <BrandLockup />
             </Link>

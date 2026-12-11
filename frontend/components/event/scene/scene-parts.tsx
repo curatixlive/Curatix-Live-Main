@@ -274,7 +274,7 @@ export function OffersCard({ eventId }: { eventId: string }) {
               onClick={() => goTo(position)}
               aria-label={`Show offer ${position + 1}`}
               aria-current={position === index}
-              className="flex size-4 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="-my-2.5 flex h-11 w-5 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span
                 className={
