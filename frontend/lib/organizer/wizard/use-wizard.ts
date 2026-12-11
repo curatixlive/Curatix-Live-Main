@@ -197,6 +197,10 @@ export function useWizard({ userId, organizationIds, ready, existing, cloneSourc
    * "uploads with the next save" so the state is visible rather than assumed.
    */
   const posterFile = React.useRef<File | null>(null);
+  /** A clone shows its source's poster, but the new event's own row has none:
+   *  the picture is copied on the first save, as a real new upload, so deleting
+   *  one event's artwork can never break the other's. */
+  const clonedPosterUrl = React.useRef<string>('');
 
   /* ── restore ──────────────────────────────────────────────────────── */
 
@@ -287,6 +291,7 @@ export function useWizard({ userId, organizationIds, ready, existing, cloneSourc
       future.current = [];
       savedTiers.current = {};
       posterFile.current = null;
+      clonedPosterUrl.current = /^https?:/.test(seeded.posterUrl) ? seeded.posterUrl : '';
       savedEvent.current = '';
       latest.current = seeded;
       setDraftState(seeded);
@@ -585,6 +590,25 @@ export function useWizard({ userId, organizationIds, ready, existing, cloneSourc
       // PATCH, so a single save that changed both the title and the image
       // sends the title with the version it read and the image with the
       // version that PATCH returned.
+      if (
+        !posterFile.current &&
+        working.eventId &&
+        clonedPosterUrl.current &&
+        working.posterUrl === clonedPosterUrl.current
+      ) {
+        const source = clonedPosterUrl.current;
+        clonedPosterUrl.current = '';
+        try {
+          const response = await fetch(source);
+          if (response.ok) {
+            const blob = await response.blob();
+            const ext = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+            posterFile.current = new File([blob], `poster.${ext}`, { type: blob.type });
+          }
+        } catch {
+          // Could not fetch the picture — the poster check at publish names it.
+        }
+      }
       if (posterFile.current && working.eventId) {
         const uploaded = await uploadPoster(working.eventId, working.version, posterFile.current);
         posterFile.current = null;
