@@ -12,14 +12,11 @@ on:
   pull_request:
     paths: ['frontend/**', '.github/workflows/frontend-e2e.yml']
 
-# Its own group, and cancel-in-progress is TRUE here precisely because it
-# gates nothing: the only interesting answer is the newest commit's, so an
-# older in-flight run is worth cancelling rather than queueing. release.yml
-# uses the opposite setting for the opposite reason — deploys must not be
-# cancelled halfway.
+# Superseded PR runs are cancelled; a run called from release.yml is NOT, or a
+# newer push would turn the older commit's release red for no real failure.
 concurrency:
-  group: frontend-e2e-${{ github.ref }}
-  cancel-in-progress: true
+  group: frontend-e2e-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
