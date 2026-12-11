@@ -103,6 +103,15 @@ def _date_param(request: Request, name: str) -> dt.date | None:
 _uuid_param = uuid_param
 
 
+def _uuid_param_value(raw: str | None) -> UUID | None:
+    if not raw:
+        return None
+    try:
+        return UUID(str(raw))
+    except ValueError:
+        return None
+
+
 class OrganizerView(APIView):
     """Shared base: authenticated, never cached at the edge."""
 
@@ -111,6 +120,38 @@ class OrganizerView(APIView):
     @property
     def owner_id(self) -> UUID:
         return cast(User, self.request.user).id
+
+    # ── ONE ORGANISATION AT A TIME ────────────────────────────────────────
+    #
+    # The dashboard has a scope switcher; every list and total on it used to
+    # span EVERY company the account owns, so one brand's numbers were mixed
+    # with another's. `?organization_id=` (or the `X-Organization-Id` header)
+    # narrows a request to that one organisation. It only ever NARROWS — the
+    # owner constraint is still on every query — and it is not applied to a
+    # request about one named event, which is already a single organisation and
+    # which a co-host reaches through the HOST's id.
+    _org_token = None
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if kwargs.get("event_id") is not None:
+            return
+        raw = request.query_params.get("organization_id") or request.headers.get(
+            "X-Organization-Id"
+        )
+        org_id = _uuid_param_value(raw)
+        if org_id is not None:
+            from .repositories import set_active_organization
+
+            self._org_token = set_active_organization(org_id)
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        if self._org_token is not None:
+            from .repositories import reset_active_organization
+
+            reset_active_organization(self._org_token)
+            self._org_token = None
+        return super().finalize_response(request, response, *args, **kwargs)
 
 
 def resolve_event_access(

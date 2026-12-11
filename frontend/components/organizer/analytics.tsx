@@ -10,6 +10,7 @@ import type { SeriesMetric } from '@/lib/api/organizer';
 import {
   useAudience,
   useBreakdown,
+  useEventRows,
   useOrganizerFunnel,
   useOverview,
   useTimeseries,
@@ -17,6 +18,7 @@ import {
 import { EmptyState, ErrorState, Panel, Percent, Skeleton } from './primitives';
 import { cn } from '@/lib/utils/cn';
 import { FunnelTable } from './funnel-table';
+import { AnalyticsDashboard } from './analytics/analytics-dashboard';
 import { Download } from 'lucide-react';
 import { exportBreakdown, exportSeries } from '@/lib/organizer/analytics-csv';
 import { openPicker } from '@/lib/utils/open-picker';
@@ -86,7 +88,46 @@ function inclusiveDays(from: string, to: string): number {
   return Math.floor(ms / 86_400_000) + 1;
 }
 
+/**
+ * The Analytics page: ONE event, or all of them.
+ *
+ * Opening analytics from an event's own row used to show far more than this
+ * page — the per-event report with its sales, pricing, audience and check-in
+ * sections — because the two were different screens. Choosing an event here
+ * shows exactly that report, so both routes answer the same question with the
+ * same depth.
+ */
 export function Analytics() {
+  const [eventId, setEventId] = React.useState('');
+  const events = useEventRows({});
+  const rows = (events.data?.pages ?? []).flatMap((page) => page.data);
+  return (
+    <div className="flex flex-col gap-stack-lg">
+      <div className="flex flex-wrap items-center gap-stack">
+        <h2 className="text-h3 md:text-h2">Analytics</h2>
+        <label className="sr-only" htmlFor="analytics-event">
+          Show analytics for
+        </label>
+        <select
+          id="analytics-event"
+          value={eventId}
+          onChange={(event) => setEventId(event.target.value)}
+          className="h-11 max-w-full rounded-md border border-input bg-surface px-3 text-body-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-10"
+        >
+          <option value="">All events</option>
+          {rows.map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.title}
+            </option>
+          ))}
+        </select>
+      </div>
+      {eventId ? <AnalyticsDashboard key={eventId} eventId={eventId} /> : <PortfolioAnalytics />}
+    </div>
+  );
+}
+
+function PortfolioAnalytics() {
   const [days, setDays] = React.useState<number>(30);
   // A chosen range and a named window are separate state, exactly as the
   // browse page keeps `when` apart from `dateFrom`/`dateTo`: a preset is a
@@ -100,10 +141,6 @@ export function Analytics() {
 
   return (
     <div className="flex flex-col gap-stack-lg">
-      <div className="flex flex-wrap items-center gap-stack">
-        <h2 className="text-h3 md:text-h2">Analytics</h2>
-      </div>
-
       {/* Six KPIs. Every rate renders a dash rather than 0% when its
           denominator is zero — see `Percent`. */}
       {overview.isError ? (

@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import type { Paginated } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-provider';
@@ -81,6 +81,7 @@ export function useScope() {
   const query = useOrganizations();
   const organizations = React.useMemo(() => query.data?.data ?? [], [query.data]);
 
+  const client = useQueryClient();
   const [storedId, setStoredId] = React.useState<string | null>(null);
   const [ready, setReady] = React.useState(false);
 
@@ -102,16 +103,24 @@ export function useScope() {
     return match ? { kind: 'organization', organization: match } : { kind: 'personal' };
   }, [storedId, organizations]);
 
-  const switchTo = React.useCallback((next: Scope) => {
-    const id = next.kind === 'organization' ? next.organization.id : null;
-    setStoredId(id);
-    try {
-      if (id) window.localStorage.setItem(STORAGE_KEY, id);
-      else window.localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // Not being able to remember it is not a reason to refuse the switch.
-    }
-  }, []);
+  const switchTo = React.useCallback(
+    (next: Scope) => {
+      const id = next.kind === 'organization' ? next.organization.id : null;
+      setStoredId(id);
+      try {
+        if (id) window.localStorage.setItem(STORAGE_KEY, id);
+        else window.localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Not being able to remember it is not a reason to refuse the switch.
+      }
+      // Every dashboard list and total is read per organisation, so a switch
+      // must re-ask rather than keep showing the previous company's figures.
+      void client.invalidateQueries({
+        predicate: (query) => query.queryKey[0] !== 'identity',
+      });
+    },
+    [client],
+  );
 
   return {
     user,

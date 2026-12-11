@@ -81,6 +81,16 @@ BREAKDOWN_KINDS = ("revenue_by_event", "revenue_by_city", "bookings_by_status")
 PLATFORM_TZ = _PLATFORM_TZ
 
 
+def _ck(owner_id: UUID) -> str:
+    """The owner part of a cache key — plus the organisation the dashboard is
+    narrowed to, so one company's numbers are never served to the view of
+    another."""
+    from .repositories import active_organization_id
+
+    active = active_organization_id()
+    return f"{owner_id}:org:{active}" if active else str(owner_id)
+
+
 def _default_cache() -> CachePort:
     from config.di import cache_port
 
@@ -165,7 +175,7 @@ def get_overview(
     repository = repository or OrganizerRepository()
     cache = cache or _default_cache()
 
-    key = f"organizer:{owner_id}:overview"
+    key = f"organizer:{_ck(owner_id)}:overview"
     cached = cache.get(key)
     if cached is not None:
         return cached
@@ -267,9 +277,8 @@ def get_timeseries(
     # The cache key carries the end, or a marker for "today". Without it a
     # custom window would be served the rolling window's cached points, which
     # is the kind of bug that shows a plausible chart for the wrong dates.
-    key = (
-        f"organizer:{owner_id}:series:{metric}:{days}:{end_date.isoformat() if end_date else 'now'}"
-    )
+    end_marker = end_date.isoformat() if end_date else "now"
+    key = f"organizer:{_ck(owner_id)}:series:{metric}:{days}:{end_marker}"
     cached = cache.get(key)
     if cached is not None:
         return cached
@@ -316,7 +325,7 @@ def get_breakdown(
     limit = max(1, min(limit, MAX_BREAKDOWN_ITEMS))
     by = by if by in BREAKDOWN_KINDS else "revenue_by_event"
 
-    key = f"organizer:{owner_id}:breakdown:{by}:{limit}"
+    key = f"organizer:{_ck(owner_id)}:breakdown:{by}:{limit}"
     cached = cache.get(key)
     if cached is not None:
         return cached
@@ -479,7 +488,7 @@ def get_event_analytics(
     cache = cache or _default_cache()
     days = max(1, min(days, MAX_SERIES_DAYS))
 
-    key = f"organizer:{owner_id}:event:{event_id}:analytics:{days}"
+    key = f"organizer:{_ck(owner_id)}:event:{event_id}:analytics:{days}"
     cached = cache.get(key)
     if cached is not None:
         return cached
@@ -898,7 +907,7 @@ def get_earnings(
     repository = repository or OrganizerRepository()
     cache = cache or _default_cache()
 
-    key = f"organizer:{owner_id}:earnings"
+    key = f"organizer:{_ck(owner_id)}:earnings"
     cached = cache.get(key)
     if cached is not None:
         return cached
@@ -1047,7 +1056,7 @@ def get_insights(
     repository = repository or OrganizerRepository()
     cache = cache or _default_cache()
 
-    key = f"organizer:{owner_id}:insights"
+    key = f"organizer:{_ck(owner_id)}:insights"
     cached = cache.get(key)
     if cached is not None:
         return cached

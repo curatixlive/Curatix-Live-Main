@@ -560,6 +560,18 @@ class OrganizationCrewDetailView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+def _organization_param(request: Request) -> str | None:
+    """`?organization_id=` — which of the caller's companies the dashboard is
+    showing. Anything that is not a UUID is ignored."""
+    import uuid as _uuid
+
+    raw = request.query_params.get("organization_id")
+    try:
+        return str(_uuid.UUID(str(raw))) if raw else None
+    except ValueError:
+        return None
+
+
 class OrganizerEventListView(APIView):
     permission_classes = [IsAuthenticated]
     pagination_class = OrganizerEventCursorPagination
@@ -568,7 +580,9 @@ class OrganizerEventListView(APIView):
     def get(self, request: Request) -> Response:
         # Contains drafts and is per-user — never cached (no Redis entry, and
         # no-store on the wire).
-        queryset = list_owner_events(cast(User, request.user).id)
+        queryset = list_owner_events(
+            cast(User, request.user).id, organization_id=_organization_param(request)
+        )
         paginator = self.pagination_class()
         page = paginator.paginate_queryset(queryset, request, view=self)
         data = cast(list, OrganizerEventSummarySerializer(page, many=True).data)

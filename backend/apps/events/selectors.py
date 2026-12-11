@@ -201,10 +201,16 @@ def get_events_sitemap_payload(
 
 
 def list_owner_events(
-    owner_id: uuid.UUID | str, *, events: EventRepository | None = None
+    owner_id: uuid.UUID | str,
+    *,
+    organization_id: uuid.UUID | str | None = None,
+    events: EventRepository | None = None,
 ) -> QuerySet[Event]:
     events = events or EventRepository()
-    return events.list_by_owner(owner_id)
+    queryset = events.list_by_owner(owner_id)
+    # Narrowing only: the owner filter above is still in force, so naming
+    # somebody else's organisation yields nothing rather than their events.
+    return queryset.filter(organization_id=organization_id) if organization_id else queryset
 
 
 def invalidate_event_caches(event_id: uuid.UUID | str, *, cache: CachePort | None = None) -> None:

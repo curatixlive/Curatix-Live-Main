@@ -28,6 +28,18 @@ def _no_store(response: Response) -> Response:
     return response
 
 
+def _organization_param(request: Request) -> str | None:
+    """`?organization_id=` — which of the caller's companies the dashboard is
+    showing. Anything that is not a UUID is ignored."""
+    import uuid as _uuid
+
+    raw = request.query_params.get("organization_id")
+    try:
+        return str(_uuid.UUID(str(raw))) if raw else None
+    except ValueError:
+        return None
+
+
 class OrganizerSettlementListView(APIView):
     permission_classes = [IsAuthenticated]
     pagination_class = SettlementCursorPagination
@@ -36,7 +48,9 @@ class OrganizerSettlementListView(APIView):
     def get(self, request: Request) -> Response:
         # The query already filters to the caller's own events — an organizer
         # only ever sees their own settlements.
-        queryset = list_settlements(cast(User, request.user).id)
+        queryset = list_settlements(
+            cast(User, request.user).id, organization_id=_organization_param(request)
+        )
         paginator = self.pagination_class()
         page = paginator.paginate_queryset(queryset, request, view=self)
         data = cast(list, SettlementSerializer(page, many=True).data)

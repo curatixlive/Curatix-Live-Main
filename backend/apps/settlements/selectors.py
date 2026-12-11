@@ -14,10 +14,17 @@ from .repositories import SettlementRepository
 
 
 def list_settlements(
-    owner_id: uuid.UUID | str, *, settlements: SettlementRepository | None = None
+    owner_id: uuid.UUID | str,
+    *,
+    organization_id: uuid.UUID | str | None = None,
+    settlements: SettlementRepository | None = None,
 ) -> QuerySet[Settlement]:
     settlements = settlements or SettlementRepository()
-    return settlements.list_for_owner(owner_id)
+    queryset = settlements.list_for_owner(owner_id)
+    # Narrowing only — the owner filter is still applied by the repository.
+    if organization_id:
+        queryset = queryset.filter(event__organization_id=organization_id)
+    return queryset
 
 
 def get_settlement(

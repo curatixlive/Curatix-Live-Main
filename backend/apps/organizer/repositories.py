@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Iterable, Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, cast
 from uuid import UUID
@@ -72,6 +73,34 @@ from apps.ticketing.models import (
     TicketType,
 )
 
+#: The organisation the dashboard is currently looking at, when it is looking at
+#: ONE. Set per request by `OrganizerView` and only ever NARROWS: every query
+#: still carries the owner constraint, this adds `organization_id = X` to it, so
+#: it cannot widen anyone's view. Unset means "every organisation I own".
+_ACTIVE_ORG: ContextVar[UUID | None] = ContextVar("organizer_active_org", default=None)
+
+
+def set_active_organization(organization_id: UUID | None):
+    return _ACTIVE_ORG.set(organization_id)
+
+
+def reset_active_organization(token) -> None:
+    _ACTIVE_ORG.reset(token)
+
+
+def active_organization_id() -> UUID | None:
+    return _ACTIVE_ORG.get()
+
+
+def _scope(prefix: str, owner_id: UUID) -> dict[str, UUID]:
+    """The ownership filter for the relation `prefix` (an Organization), plus the
+    active organisation when the dashboard has narrowed to one."""
+    scope: dict[str, UUID] = {f"{prefix}__owner_id": owner_id}
+    active = _ACTIVE_ORG.get()
+    if active is not None:
+        scope[f"{prefix}_id"] = active
+    return scope
+
 
 @dataclass(frozen=True)
 class SalesWindow:
@@ -109,17 +138,17 @@ class OrganizerRepository:
     # ------------------------------------------------------------- scoping
 
     def owned_organization_ids(self, owner_id: UUID) -> list[UUID]:
-        return list(
-            Organization.objects.filter(owner_id=owner_id, deleted_at__isnull=True).values_list(
-                "id", flat=True
-            )
-        )
+        rows = Organization.objects.filter(owner_id=owner_id, deleted_at__isnull=True)
+        active = _ACTIVE_ORG.get()
+        if active is not None:
+            rows = rows.filter(id=active)
+        return list(rows.values_list("id", flat=True))
 
     def owned_events(self, owner_id: UUID) -> QuerySet[Event]:
         """Every query in this file starts here. The `organization__owner_id`
         traversal is index-backed by `org_owner_created_idx` on the join side."""
         return Event.objects.filter(
-            organization__owner_id=owner_id,
+            **_scope("organization", owner_id),
             organization__deleted_at__isnull=True,
             deleted_at__isnull=True,
         )
@@ -147,7 +176,7 @@ class OrganizerRepository:
         """
         return Payment.objects.filter(
             status=PaymentStatus.PAID,
-            booking__event__organization__owner_id=owner_id,
+            **_scope("booking__event__organization", owner_id),
             booking__event__deleted_at__isnull=True,
         )
 
@@ -165,7 +194,7 @@ class OrganizerRepository:
         changing a number an existing screen depends on.
         """
         return Booking.objects.filter(
-            event__organization__owner_id=owner_id,
+            **_scope("event__organization", owner_id),
             event__deleted_at__isnull=True,
             status=BookingStatus.PAID,
         )
@@ -187,7 +216,7 @@ class OrganizerRepository:
         self, owner_id: UUID, start: dt.datetime, end: dt.datetime, *, status: str | None = None
     ) -> int:
         queryset = Booking.objects.filter(
-            event__organization__owner_id=owner_id,
+            **_scope("event__organization", owner_id),
             event__deleted_at__isnull=True,
             created_at__gte=start,
             created_at__lt=end,
@@ -203,7 +232,7 @@ class OrganizerRepository:
         number, since a refunded booking's tickets are voided at refund time."""
         return (
             Ticket.objects.filter(
-                booking__event__organization__owner_id=owner_id,
+                **_scope("booking__event__organization", owner_id),
                 booking__event__deleted_at__isnull=True,
                 created_at__gte=start,
                 created_at__lt=end,
@@ -219,14 +248,14 @@ class OrganizerRepository:
 
     def count_refunds_between(self, owner_id: UUID, start: dt.datetime, end: dt.datetime) -> int:
         return Refund.objects.filter(
-            payment__booking__event__organization__owner_id=owner_id,
+            **_scope("payment__booking__event__organization", owner_id),
             created_at__gte=start,
             created_at__lt=end,
         ).count()
 
     def sum_refunds_between(self, owner_id: UUID, start: dt.datetime, end: dt.datetime) -> int:
         total = Refund.objects.filter(
-            payment__booking__event__organization__owner_id=owner_id,
+            **_scope("payment__booking__event__organization", owner_id),
             created_at__gte=start,
             created_at__lt=end,
         ).aggregate(total=Sum("amount_minor"))["total"]
@@ -236,7 +265,7 @@ class OrganizerRepository:
         """Admissions from the append-only scan log. `allowed` only — a denied
         scan is an attendance EVENT but not an attendance."""
         return ScanLog.objects.filter(
-            event__organization__owner_id=owner_id,
+            **_scope("event__organization", owner_id),
             result=ScanResult.ALLOWED,
             scanned_at__gte=start,
             scanned_at__lt=end,
@@ -257,7 +286,7 @@ class OrganizerRepository:
     ) -> list[tuple[dt.date, int]]:
         return _group_by_day(
             Booking.objects.filter(
-                event__organization__owner_id=owner_id,
+                **_scope("event__organization", owner_id),
                 event__deleted_at__isnull=True,
                 status=BookingStatus.PAID,
                 created_at__gte=start,
@@ -271,7 +300,7 @@ class OrganizerRepository:
     ) -> list[tuple[dt.date, int]]:
         return _group_by_day(
             Ticket.objects.filter(
-                booking__event__organization__owner_id=owner_id,
+                **_scope("booking__event__organization", owner_id),
                 booking__event__deleted_at__isnull=True,
                 created_at__gte=start,
                 created_at__lt=end,
@@ -435,7 +464,7 @@ class OrganizerRepository:
         """
         queryset = (
             Booking.objects.filter(
-                event__organization__owner_id=owner_id, event__deleted_at__isnull=True
+                **_scope("event__organization", owner_id), event__deleted_at__isnull=True
             )
             .select_related("user", "event")
             .only(
@@ -684,7 +713,7 @@ class OrganizerRepository:
         no business seeing what a customer spent with anyone else.
         """
         base = Booking.objects.filter(
-            event__organization__owner_id=owner_id,
+            **_scope("event__organization", owner_id),
             event__deleted_at__isnull=True,
             status=BookingStatus.PAID,
         )
@@ -765,7 +794,7 @@ class OrganizerRepository:
         from django.utils import timezone
 
         base = Booking.objects.filter(
-            event__organization__owner_id=owner_id,
+            **_scope("event__organization", owner_id),
             event__deleted_at__isnull=True,
             status=BookingStatus.PAID,
             user__is_active=True,
@@ -788,7 +817,7 @@ class OrganizerRepository:
 
     def _paid(self, owner_id: UUID) -> QuerySet[Booking]:
         return Booking.objects.filter(
-            event__organization__owner_id=owner_id,
+            **_scope("event__organization", owner_id),
             event__deleted_at__isnull=True,
             status=BookingStatus.PAID,
         )
@@ -840,13 +869,13 @@ class OrganizerRepository:
 
         return set(
             OrganizationFollow.objects.filter(
-                organization__owner_id=owner_id, organization__deleted_at__isnull=True
+                **_scope("organization", owner_id), organization__deleted_at__isnull=True
             ).values_list("user_id", flat=True)
         )
 
     def audience_waitlisted(self, owner_id: UUID, *, event_id: UUID | None) -> set[Any]:
         qs = EventWaitlist.objects.filter(
-            event__organization__owner_id=owner_id, event__deleted_at__isnull=True
+            **_scope("event__organization", owner_id), event__deleted_at__isnull=True
         )
         if event_id:
             qs = qs.filter(event_id=event_id)
@@ -854,7 +883,7 @@ class OrganizerRepository:
 
     def audience_attended(self, owner_id: UUID, *, event_id: UUID | None, city: str) -> set[Any]:
         qs = Ticket.objects.filter(
-            booking__event__organization__owner_id=owner_id,
+            **_scope("booking__event__organization", owner_id),
             booking__event__deleted_at__isnull=True,
             status=TicketStatus.USED,
         )
@@ -894,7 +923,7 @@ class OrganizerRepository:
         """Where this organiser's paid attendance has been biggest, by venue."""
         rows = (
             BookingItem.objects.filter(
-                booking__event__organization__owner_id=owner_id,
+                **_scope("booking__event__organization", owner_id),
                 booking__event__deleted_at__isnull=True,
                 booking__status=BookingStatus.PAID,
             )
@@ -923,7 +952,7 @@ class OrganizerRepository:
     def customer_bookings(self, owner_id: UUID, customer_id: UUID) -> QuerySet[Booking]:
         return (
             Booking.objects.filter(
-                event__organization__owner_id=owner_id,
+                **_scope("event__organization", owner_id),
                 event__deleted_at__isnull=True,
                 user_id=customer_id,
             )
@@ -943,23 +972,23 @@ class OrganizerRepository:
     def customer_totals(self, owner_id: UUID, customer_id: UUID) -> dict[str, int]:
         """One row of lifetime numbers for a single customer."""
         paid = Booking.objects.filter(
-            event__organization__owner_id=owner_id,
+            **_scope("event__organization", owner_id),
             event__deleted_at__isnull=True,
             user_id=customer_id,
             status=BookingStatus.PAID,
         ).aggregate(bookings=Count("id"), spend=Sum("total_amount_minor"))
         refunds = Refund.objects.filter(
-            payment__booking__event__organization__owner_id=owner_id,
+            **_scope("payment__booking__event__organization", owner_id),
             payment__booking__user_id=customer_id,
         ).aggregate(count=Count("id"), amount=Sum("amount_minor"))
         attended = Ticket.objects.filter(
-            booking__event__organization__owner_id=owner_id,
+            **_scope("booking__event__organization", owner_id),
             booking__user_id=customer_id,
             status=TicketStatus.USED,
         ).count()
         issued = (
             Ticket.objects.filter(
-                booking__event__organization__owner_id=owner_id, booking__user_id=customer_id
+                **_scope("booking__event__organization", owner_id), booking__user_id=customer_id
             )
             .exclude(status=TicketStatus.VOID)
             .count()
@@ -981,7 +1010,7 @@ class OrganizerRepository:
         category" field on `Event`, so that is not offered rather than guessed."""
         rows = _grouped(
             Booking.objects.filter(
-                event__organization__owner_id=owner_id,
+                **_scope("event__organization", owner_id),
                 user_id=customer_id,
                 status=BookingStatus.PAID,
             ),
@@ -1354,7 +1383,7 @@ class OrganizerRepository:
     def bookings_by_status(self, owner_id: UUID, limit: int) -> list[tuple[str, int]]:
         rows = _grouped(
             Booking.objects.filter(
-                event__organization__owner_id=owner_id, event__deleted_at__isnull=True
+                **_scope("event__organization", owner_id), event__deleted_at__isnull=True
             ),
             "status",
             total=Count("id"),
@@ -1367,7 +1396,7 @@ class OrganizerRepository:
         """`(customers, repeat_customers)` — how many bought more than once."""
         rows = _grouped(
             Booking.objects.filter(
-                event__organization__owner_id=owner_id,
+                **_scope("event__organization", owner_id),
                 event__deleted_at__isnull=True,
                 status=BookingStatus.PAID,
             ),
@@ -1390,7 +1419,7 @@ class OrganizerRepository:
         """
         queryset = (
             Refund.objects.filter(
-                payment__booking__event__organization__owner_id=owner_id,
+                **_scope("payment__booking__event__organization", owner_id),
                 payment__booking__event__deleted_at__isnull=True,
             )
             .select_related("payment", "payment__booking", "payment__booking__event")
@@ -1438,7 +1467,7 @@ class OrganizerRepository:
         """
         queryset = (
             EventReview.objects.filter(
-                event__organization__owner_id=owner_id,
+                **_scope("event__organization", owner_id),
                 event__deleted_at__isnull=True,
                 status=ReviewStatus.PUBLISHED,
             )
@@ -1472,7 +1501,7 @@ class OrganizerRepository:
         """
         return (
             Booking.objects.filter(
-                event__organization__owner_id=owner_id, event__deleted_at__isnull=True
+                **_scope("event__organization", owner_id), event__deleted_at__isnull=True
             )
             .select_related("user", "event")
             .only(
@@ -1513,7 +1542,7 @@ class OrganizerRepository:
         reads."""
         return (
             ScanLog.objects.filter(
-                event__organization__owner_id=owner_id,
+                **_scope("event__organization", owner_id),
                 event__deleted_at__isnull=True,
                 result=ScanResult.ALLOWED,
             )
@@ -1528,7 +1557,7 @@ class OrganizerRepository:
         reads as two entries rather than one row silently changing state."""
         return (
             PayoutAttempt.objects.filter(
-                settlement__event__organization__owner_id=owner_id,
+                **_scope("settlement__event__organization", owner_id),
                 settlement__event__deleted_at__isnull=True,
             )
             .select_related("settlement", "settlement__event")
@@ -1627,7 +1656,7 @@ class OrganizerRepository:
         """
         return (
             Ticket.objects.filter(
-                booking__event__organization__owner_id=owner_id,
+                **_scope("booking__event__organization", owner_id),
                 booking__event__deleted_at__isnull=True,
             )
             .exclude(status=TicketStatus.VOID)

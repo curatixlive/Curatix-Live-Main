@@ -161,8 +161,29 @@ function tryRefresh(): Promise<boolean> {
 
 /** Typed fetch to the backend. Attaches auth, transparently refreshes once on a
  * 401, and turns the error envelope into a typed {@link ApiError}. */
+/**
+ * The dashboard's organisation scope, added to the organizer's LIST and TOTAL
+ * reads so one company's numbers are never mixed with another's. It is a
+ * narrowing hint only — the server still scopes every query to what the caller
+ * owns. Not added to a request about one named event (`/organizer/events/{id}`),
+ * which is already a single organisation.
+ */
+function withOrganizationScope(path: string): string {
+  if (typeof window === 'undefined') return path;
+  if (!path.startsWith('/organizer/') || path.includes('organization_id=')) return path;
+  if (/^\/organizer\/events\/[0-9a-f-]{36}/i.test(path)) return path;
+  let id: string | null = null;
+  try {
+    id = window.localStorage.getItem('ee-active-scope');
+  } catch {
+    return path;
+  }
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}organization_id=${id}`;
+}
+
 export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const url = `${API_ROOT}${path}`;
+  const url = `${API_ROOT}${withOrganizationScope(path)}`;
   let res = await fetch(url, buildInit(opts));
   if (res.status === 401 && opts.auth !== false && tokenStore.getRefresh()) {
     const refreshed = await tryRefresh();

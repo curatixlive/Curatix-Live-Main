@@ -195,7 +195,7 @@ function Checkins({
             : 'No tickets have been issued for this event yet. Attendees appear here the moment somebody pays.'}
         </p>
       ) : (
-        <ul className="divide-y divide-border border-t border-border">
+        <ul className="max-h-[32rem] divide-y divide-border overflow-y-auto overscroll-contain border-t border-border">
           {rows.map((row) => (
             <li key={row.ticket_id}>
               <AttendeeRowView row={row} />
