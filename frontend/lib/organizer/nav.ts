@@ -258,6 +258,7 @@ export const ORGANIZER_NAV_GROUPS: OrganizerNavGroup[] = [
 /** The header's page title for a path — the longest matching section wins. */
 export function organizerPageTitle(pathname: string): string {
   if (pathname === '/dashboard') return 'Dashboard';
+  if (/^\/dashboard\/events\/[^/]+\/analytics\/?$/.test(pathname)) return 'Event analytics';
   const match = [...ORGANIZER_SECTIONS]
     .filter((section) => section.href !== '/dashboard' && isSectionActive(pathname, section.href))
     .sort((a, b) => b.href.length - a.href.length)[0];
