@@ -114,8 +114,27 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
+      # ── WHY THIS STEP RETRIES AND ANNOTATES ─────────────────────────────────
+      #
+      # It failed on every run since the exception was taken, before a single
+      # spec executed, and the Actions log is not readable without a login — so
+      # nobody could say WHY. `--with-deps` runs `apt-get`, which fails
+      # transiently on a stale package index or a busy mirror. Refresh the index
+      # first, retry, and on a final failure put the tail of the output into an
+      # ::error:: annotation, which the checks API shows without opening the log.
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: |
+          set -o pipefail
+          sudo apt-get update -y || true
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium 2>&1 | tee /tmp/playwright-install.log; then
+              exit 0
+            fi
+            echo "Playwright install attempt $attempt failed; retrying in 15s"
+            sleep 15
+          done
+          echo "::error title=Playwright install failed::$(tail -n 12 /tmp/playwright-install.log | tr '\n' ' ' | cut -c1-900)"
+          exit 1
 
       # ── THESE MUST POINT AT THE FIXTURE BACKEND, NOT AT A DEAD HOST ────────
       #
