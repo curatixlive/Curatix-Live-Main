@@ -427,7 +427,7 @@ export function useWizard({ userId, organizationIds, ready, existing, cloneSourc
       // Out of quota or private mode. The in-memory draft is still correct;
       // refusing to edit would be the worse failure.
     }
-  }, [draft, hydrated, storageKey]);
+  }, [draft, hydrated, storageKey, userId]);
 
   /* ── offline ──────────────────────────────────────────────────────── */
 
@@ -827,7 +827,7 @@ export function useWizard({ userId, organizationIds, ready, existing, cloneSourc
     } catch {
       // Nothing to clean up if storage was never available.
     }
-  }, [storageKey]);
+  }, [storageKey, userId]);
 
   const saveNow = React.useCallback(() => {
     if (timer.current) clearTimeout(timer.current);

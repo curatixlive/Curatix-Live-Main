@@ -11,7 +11,6 @@ work in CI with no Docker daemon.
 from __future__ import annotations
 
 import re
-from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -958,93 +957,38 @@ class TestReleaseWorkflow:
         for stage in ("ci", "frontend", "security", "resolve"):
             assert "if" not in jobs[stage], f"'{stage}' is conditional — it can be bypassed"
 
-    # The frontend E2E suite is deliberately outside the deploy gate. This is
-    # the date that decision expires; see the test below.
-    #
-    # Extended on 2026-11-01 by the owner, for 30 days: the suite still runs and
-    # reports in its own workflow. The standing action is to make it a required
-    # status check in GitHub branch protection (a repo setting, not code).
-    E2E_EXCEPTION_EXPIRES = date(2026, 12, 1)
+    def test_the_e2e_suite_gates_the_release(self):
+        """Frontend E2E is a real stage of the release gate.
 
-    def test_the_e2e_exception_is_real_visible_and_expiring(self):
-        """E2E runs and reports, but does not gate — and cannot do so quietly.
-
-        ── THE ORIGINAL JUSTIFICATION HAS LAPSED, AND SAYING SO IS THE POINT ──
-
-        This exception was taken because the suite had NEVER passed (33 runs, 0
-        successes) and was STALE, not flaky: 38 of 92 specs asserted a home page
-        replaced in c983c09, including `<HomeHero>`, a component imported
-        nowhere. Blocking every deploy on tests describing a UI that was
-        intentionally changed would have meant never shipping anything.
-
-        That is no longer true. The specs were re-synced and the suite passed in
-        CI for the first time on e9a3ff2 (run #45: 99 passed, 0 failed, 2
-        skipped). So the staleness argument no longer supports anything, and
-        only the CONCURRENCY argument below still does — and the two justify
-        different things. Concurrency justifies keeping the suite in its OWN
-        workflow; it does not justify the suite gating nothing.
-
-        Gating it from here is therefore NOT a `needs:` edge — the assertions
-        below forbid that, for the concurrency reason, and they are still right.
-        It is a required status check in branch protection, which is a
-        repository SETTING and cannot be made from inside this repo. That is the
-        decision this date now exists to force, and it is a smaller one than it
-        was: the evidence it was waiting for exists.
-
-        What this asserts is that the exception stays HONEST:
-
-          - the suite still RUNS on every push (its own workflow, with a real
-            `push` trigger — not deleted and not commented out),
-          - it is NOT dressed up as passing — no `continue-on-error`, which
-            would turn a red suite into a green tick,
-          - and it is genuinely outside `deploy`'s dependency graph rather than
-            being quietly satisfied by something else.
-
-        The date is the part that matters most. "Temporary" with no deadline is
-        how a skipped test suite becomes permanent, so this fails once the date
-        passes, putting the decision back in front of a person.
+        It was once excluded because it had never passed and its runtime held
+        the deploy lock. It now passes in CI (~7 minutes), so it gates: it is
+        CALLED from release.yml (a stub job would satisfy the graph while
+        validating nothing), `resolve` transitively needs it, it is not
+        conditional, and it is not allowed to go green by `continue-on-error`.
         """
         release = _load(REPO_ROOT / ".github" / "workflows" / "release.yml")
         e2e_path = REPO_ROOT / ".github" / "workflows" / "frontend-e2e.yml"
         jobs = release["jobs"]
 
-        # It must still RUN. If it is not worth running it should be deleted
-        # deliberately, not left to rot as a workflow nothing triggers.
-        assert e2e_path.exists(), "the E2E suite must still exist"
+        assert "frontend-e2e" in jobs, "release.yml must call the E2E suite"
+        assert (
+            jobs["frontend-e2e"].get("uses", "").endswith("frontend-e2e.yml")
+        ), "'frontend-e2e' must CALL the real workflow"
+        assert "if" not in jobs["frontend-e2e"], "the E2E stage is conditional"
+
+        def requires(name: str) -> set[str]:
+            needs = jobs[name].get("needs") or []
+            needs = [needs] if isinstance(needs, str) else list(needs)
+            return set(needs).union(*(requires(n) for n in needs)) if needs else set()
+
+        assert "frontend-e2e" in requires("resolve"), "resolve does not depend on E2E"
+
         e2e = _load(e2e_path)
         triggers = e2e.get("on") or e2e.get(True) or {}
-        assert "push" in triggers, (
-            "frontend-e2e must run on push. A suite that gates nothing AND runs "
-            "nowhere is a deleted suite with extra steps."
-        )
+        assert "workflow_call" in triggers, "frontend-e2e must be callable from release.yml"
         assert "continue-on-error" not in _code_only(
             e2e_path.read_text(encoding="utf-8")
         ), "the suite must be allowed to go RED; continue-on-error hides the state"
-
-        # ── AND IT MUST NOT BE ABLE TO DELAY A DEPLOY ──────────────────────
-        #
-        # It was a `uses:` stage of release.yml. A workflow run does not finish
-        # until every job in it finishes, so this ~20-minute suite held the
-        # `production-deploy` concurrency lock long after the deploy decision
-        # was made, and the next push queued behind it. A non-blocking suite
-        # that delays every deployment by twenty minutes is not non-blocking.
-        assert "frontend-e2e" not in jobs, (
-            "frontend-e2e is a job in release.yml again. Even excluded from "
-            "`needs:`, its runtime holds this workflow's concurrency group and "
-            "stalls the next deploy. It belongs in its own workflow."
-        )
-        for name, job in jobs.items():
-            assert not str(job.get("uses", "")).endswith(
-                "frontend-e2e.yml"
-            ), f"job '{name}' calls frontend-e2e.yml — see above"
-
-        assert date.today() <= self.E2E_EXCEPTION_EXPIRES, (
-            f"The frontend E2E deploy-gate exception expired on "
-            f"{self.E2E_EXCEPTION_EXPIRES}. Re-sync tests/e2e/*.spec.ts to the "
-            f"shipped UI and put `frontend-e2e` back in `resolve`'s needs — or "
-            f"make a fresh, dated decision to extend it. Do not just move the "
-            f"date: see frontend/BACKLOG.md."
-        )
 
     def test_publish_is_idempotent_against_immutable_tags(self):
         """ECR repositories are IMMUTABLE-tagged, so re-pushing an existing tag

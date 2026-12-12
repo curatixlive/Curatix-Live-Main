@@ -921,6 +921,8 @@ class RefundRequestService:
 
         if approve:
             amounts = self._bookings.get_amounts_for_refund(request.booking_id)
+            if amounts is None:
+                raise PaymentNotRefundableError("booking not found for this refund request")
             try:
                 chosen = refund_amount(
                     mode=refund_mode,

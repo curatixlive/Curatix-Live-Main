@@ -1,57 +1,22 @@
 name: frontend-e2e
 
-# ── WHY THIS IS ITS OWN WORKFLOW ──────────────────────────────────────────
+# ── A GATING STAGE OF release.yml ─────────────────────────────────────────
 #
-# It is split from `frontend.yml` so the release pipeline can REQUIRE the
-# frontend quality gate (typecheck, lint, unit tests, production build, bundle
-# budget, Storybook) while this suite runs, reports, and does NOT block the
-# deploy.
-#
-# That is a deliberate, temporary exception, and the reason is specific: this
-# suite has never passed — 33 runs, 0 successes. It is STALE, not flaky.
-# `app/(site)/page.tsx` was rewritten in c983c09 to lead with `<Showcase>`,
-# and `tests/e2e/discovery.spec.ts` has not been touched since the earlier
-# 30c162e. The specs still assert `<HomeHero>`, a component now imported
-# NOWHERE: they expect `<h1>What do you feel like`, the app renders
-# `<h1>Happening soon`. 38 of 92 specs assert a UI that no longer exists.
-#
-# Nothing here is skipped, disabled, marked flaky or given
-# `continue-on-error`. The job runs every spec and goes RED when they fail, so
-# the state stays visible rather than being hidden behind a green tick — it is
-# simply not wired into `deploy`'s `needs:` until the specs are re-synced to
-# the shipped UI.
-#
-# The exception EXPIRES. `core/tests/test_deployment_topology.py` fails once
-# the date in it passes, which puts the decision back in front of a human
-# instead of letting "temporary" become permanent. Re-syncing the specs is
-# tracked in frontend/BACKLOG.md.
-# ── TRIGGERED DIRECTLY, NEVER CALLED BY release.yml ───────────────────────
-#
-# This ran as a `uses:` stage inside release.yml, and that was wrong for a
-# suite which deliberately gates nothing. A workflow run does not finish until
-# EVERY job in it finishes, so this ~20-minute suite held release's
-# `production-deploy` concurrency lock long after the deploy decision was
-# made — and the NEXT push then queued behind it. A non-blocking suite was
-# delaying every deployment by twenty minutes, which is the opposite of
-# non-blocking.
-#
-# Running on `push` instead keeps everything that mattered — it still executes
-# on every commit to main, still reports, still goes red — while making it
-# structurally incapable of slowing a release down.
+# This suite blocks the release gate (`resolve` needs it). It used to be a
+# non-blocking sibling because it had never passed (stale specs, then the
+# Playwright install failing on ubuntu-latest = 26.04). Both are fixed: it
+# passed on CI in run #83 (7m23s). It is called from release.yml via
+# `workflow_call` and still runs on pull requests touching the frontend.
 on:
-  push:
-    branches: [main]
+  workflow_call:
   pull_request:
     paths: ['frontend/**', '.github/workflows/frontend-e2e.yml']
 
-# Its own group, and cancel-in-progress is TRUE here precisely because it
-# gates nothing: the only interesting answer is the newest commit's, so an
-# older in-flight run is worth cancelling rather than queueing. release.yml
-# uses the opposite setting for the opposite reason — deploys must not be
-# cancelled halfway.
+# Superseded PR runs are cancelled; a run called from release.yml is NOT, or a
+# newer push would turn the older commit's release red for no real failure.
 concurrency:
-  group: frontend-e2e-${{ github.ref }}
-  cancel-in-progress: true
+  group: frontend-e2e-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -59,7 +24,12 @@ defaults:
 
 jobs:
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned, not `ubuntu-latest`: that label now resolves to Ubuntu 26.04, which
+    # Playwright 1.55.1 refuses outright ("does not support chromium on
+    # ubuntu26.04-x64"), so the browser install failed on every run and no spec
+    # ever executed. Move this when Playwright is upgraded to a release that
+    # supports the newer image.
+    runs-on: ubuntu-24.04
     # ── A BOUND, NOT A BUFFER ───────────────────────────────────────────────
     # GitHub's default is 360 minutes, which is how a broken run sat at 33m56s
     # instead of failing fast and saying so. This job must be bounded.
@@ -114,8 +84,27 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
+      # ── WHY THIS STEP RETRIES AND ANNOTATES ─────────────────────────────────
+      #
+      # It failed on every run since the exception was taken, before a single
+      # spec executed, and the Actions log is not readable without a login — so
+      # nobody could say WHY. `--with-deps` runs `apt-get`, which fails
+      # transiently on a stale package index or a busy mirror. Refresh the index
+      # first, retry, and on a final failure put the tail of the output into an
+      # ::error:: annotation, which the checks API shows without opening the log.
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: |
+          set -o pipefail
+          sudo apt-get update -y || true
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium 2>&1 | tee /tmp/playwright-install.log; then
+              exit 0
+            fi
+            echo "Playwright install attempt $attempt failed; retrying in 15s"
+            sleep 15
+          done
+          echo "::error title=Playwright install failed::$(tail -n 12 /tmp/playwright-install.log | tr '\n' ' ' | cut -c1-900)"
+          exit 1
 
       # ── THESE MUST POINT AT THE FIXTURE BACKEND, NOT AT A DEAD HOST ────────
       #
@@ -152,15 +141,7 @@ jobs:
         if: ${{ failure() }}
         run: |
           echo "=== E2E FAILURE DIAGNOSTICS ==="
-          echo "This suite is currently NON-BLOCKING — a temporary exception for"
-          echo "initial production infrastructure validation. It does not gate the"
-          echo "deploy, and that is why the evidence below is kept: nothing else"
-          echo "will stop a release to make somebody look at it."
-          echo
-          echo "Known state: the specs are STALE, not flaky. app/(site)/page.tsx was"
-          echo "rewritten in c983c09 to lead with <Showcase>; the specs still assert"
-          echo "<HomeHero>, which is imported nowhere. 38 of 92 fail for that reason."
-          echo "See frontend/BACKLOG.md item 79 before assuming a new regression."
+          echo "This suite GATES the release (release.yml: resolve needs frontend-e2e)."
           echo
           echo "playwright-report:"; ls -la playwright-report 2>&1 || true
           echo "test-results (traces, screenshots, videos):"; ls -la test-results 2>&1 || true

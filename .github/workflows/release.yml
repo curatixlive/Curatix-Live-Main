@@ -70,22 +70,12 @@ jobs:
   security:
     uses: ./.github/workflows/security.yml
 
-  # ── E2E IS NOT HERE, AND THAT IS THE POINT ──────────────────────────────
-  #
-  # `frontend-e2e.yml` runs on its own `push` trigger instead of as a stage of
-  # this pipeline. It was a `uses:` stage, and that had a consequence nobody
-  # would predict from reading it: a workflow run does not finish until EVERY
-  # job finishes, so a ~20-minute suite that gates NOTHING held this workflow's
-  # `production-deploy` concurrency lock for twenty minutes after the deploy
-  # decision was already made, and the next push queued behind it.
-  #
-  # A non-blocking suite that delays every deployment is not non-blocking. So
-  # it is a sibling workflow now: same commit, same visibility, still red when
-  # it fails, and structurally unable to slow a release down.
-  #
-  # This is still time-boxed — see
-  # backend/core/tests/test_deployment_topology.py, which fails once the
-  # recorded date passes so the exception cannot outlive its justification.
+  # E2E gates the release again. It passed in CI for the first time on 6487e71
+  # (run #83, 7m23s), so the original reason for excluding it - a suite that had
+  # never passed - no longer holds, and its runtime no longer justifies keeping
+  # it out of the lock either.
+  frontend-e2e:
+    uses: ./.github/workflows/frontend-e2e.yml
 
   # ── STAGE 2: RESOLVE ────────────────────────────────────────────────────
   #
@@ -118,7 +108,7 @@ jobs:
   # because the job that actually failed is already red and a second red tick
   # for the same failure only obscures which one to open.
   gate-report:
-    needs: [ci, frontend, security]
+    needs: [ci, frontend, security, frontend-e2e]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -127,10 +117,7 @@ jobs:
           CI_R: ${{ needs.ci.result }}
           FE_R: ${{ needs.frontend.result }}
           SEC_R: ${{ needs.security.result }}
-          # E2E is a SIBLING workflow now, not a job here, so there is no
-          # result to read — and deliberately so: reading it would mean waiting
-          # for it, which is what used to hold the deploy lock for 20 minutes.
-          E2E_R: "separate workflow (frontend-e2e), non-blocking"
+          E2E_R: ${{ needs.frontend-e2e.result }}
         run: |
           set -euo pipefail
           verdict() { [ "$1" = "success" ] && echo PASS || echo "FAIL ($1)"; }
@@ -141,23 +128,20 @@ jobs:
           echo " CI (backend, images, compose) : $(verdict "$CI_R")"
           echo " Frontend quality              : $(verdict "$FE_R")"
           echo " Security                      : $(verdict "$SEC_R")"
-          echo " Frontend E2E                  : $E2E_R  — NON-BLOCKING TEMPORARY"
+          echo " Frontend E2E                  : $(verdict "$E2E_R")"
           echo "--------------------------------------------------"
 
           R=/tmp/gate-reasons.txt
           : > "$R"
           [ "$CI_R" = "success" ]  || echo "   - CI concluded '$CI_R'. Backend tests, both Docker images and compose must pass." >> "$R"
           [ "$FE_R" = "success" ]  || echo "   - Frontend quality concluded '$FE_R'. Typecheck, lint, CSS lint, unit tests, production build and the bundle budget must pass." >> "$R"
+          [ "$E2E_R" = "success" ] || echo "   - Frontend E2E concluded '$E2E_R'. The Playwright smoke and accessibility suite must pass." >> "$R"
           [ "$SEC_R" = "success" ] || echo "   - Security concluded '$SEC_R'. pip-audit, npm audit and the Trivy filesystem scan must pass. Check the scan DURATION first: a few seconds means Trivy could not start, which is not a finding and must not be answered with an ignore entry." >> "$R"
 
           if [ -s "$R" ]; then
             echo " Release gate: CLOSED"
             echo " Reason:"
             cat "$R"
-            echo
-            echo " Note: E2E is deliberately NOT a reason. It is a temporary"
-            echo " exception for initial production infrastructure validation"
-            echo " (frontend/BACKLOG.md item 79) and cannot close this gate."
           else
             echo " Release gate: OPEN"
             echo " All blocking prerequisites passed for this exact commit."
@@ -172,11 +156,11 @@ jobs:
             echo "| CI | yes | $CI_R |"
             echo "| Frontend quality | yes | $FE_R |"
             echo "| Security | yes | $SEC_R |"
-            echo "| Frontend E2E | **no — temporary** | $E2E_R |"
+            echo "| Frontend E2E | yes | $E2E_R |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   resolve:
-    needs: [ci, frontend, security]
+    needs: [ci, frontend, security, frontend-e2e]
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.pick.outputs.sha }}
@@ -199,7 +183,7 @@ jobs:
           echo "CI:       ${{ needs.ci.result }}"
           echo "Frontend: ${{ needs.frontend.result }}"
           echo "Security: ${{ needs.security.result }}"
-          echo "E2E:      NON-BLOCKING TEMPORARY (see gate-report / BACKLOG 79)"
+          echo "E2E:      ${{ needs.frontend-e2e.result }}"
           echo "Gate:     OPEN (all BLOCKING validation stages succeeded for this commit)"
           {
             echo "### Deploying \`$SHA\`"
@@ -209,4 +193,5 @@ jobs:
             echo "| CI | ${{ needs.ci.result }} |"
             echo "| Frontend | ${{ needs.frontend.result }} |"
             echo "| Security | ${{ needs.security.result }} |"
+            echo "| Frontend E2E | ${{ needs.frontend-e2e.result }} |"
           } >> "$GITHUB_STEP_SUMMARY"
