@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import Link from 'next/link';
 import { ArrowRight, Globe2, Heart, MapPin, Repeat, Users, Wallet } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';

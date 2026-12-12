@@ -1,4 +1,3 @@
-import * as React from 'react';
 import type { Metadata } from 'next';
 import { Container } from '@/components/shell/container';
 import { RequestDetail } from '@/components/hire/request-detail';

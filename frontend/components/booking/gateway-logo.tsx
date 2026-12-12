@@ -1,4 +1,3 @@
-import * as React from 'react';
 import type { PaymentProvider } from '@/lib/booking/payment-provider';
 import { cn } from '@/lib/utils/cn';
 

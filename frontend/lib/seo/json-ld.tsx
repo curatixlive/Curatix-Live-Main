@@ -1,5 +1,3 @@
-import * as React from 'react';
-
 /**
  * Escapes the sequences that let a string inside JSON break OUT of the
  * `<script>` element containing it.

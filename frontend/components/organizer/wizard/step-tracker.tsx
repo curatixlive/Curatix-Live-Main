@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { AlertTriangle, Check } from 'lucide-react';
 import type { StepId } from '@/lib/organizer/wizard/model';
 import { PHASES, phaseIndex, phaseStatus, type PhaseId } from '@/lib/organizer/wizard/phases';

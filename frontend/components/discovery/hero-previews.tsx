@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import Image from 'next/image';
 import type { EventCard as EventCardData } from '@/lib/api/types';
 import { inferCategory } from '@/lib/discovery/categories';

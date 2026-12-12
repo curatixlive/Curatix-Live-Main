@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import Link from 'next/link';
 import { IndianRupee, ScanLine, TrendingUp, UserCheck, UserX, Users } from 'lucide-react';
 import type { EventAnalytics, OrderSlice, OrganizerSettlement } from '@/lib/api/organizer';

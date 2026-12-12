@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { BadgeCheck, QrCode, RotateCcw, ShieldCheck } from 'lucide-react';
 import { Container } from '@/components/shell/container';
 import { cn } from '@/lib/utils/cn';

@@ -1,4 +1,3 @@
-import * as React from 'react';
 import Link from 'next/link';
 import type { HomepageCategory } from '@/lib/api/cms';
 import { CATEGORIES } from '@/lib/discovery/categories';

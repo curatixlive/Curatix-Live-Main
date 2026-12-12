@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import Link from 'next/link';
 import { Award, Heart, MapPin, MessageSquare, Repeat, Star, UserPlus } from 'lucide-react';
 import type { EventAnalytics } from '@/lib/api/organizer';

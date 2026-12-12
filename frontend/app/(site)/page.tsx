@@ -1,4 +1,3 @@
-import * as React from 'react';
 import type { Metadata } from 'next';
 import { HomeBody } from '@/components/discovery/home-body';
 import { JsonLd, webSiteJsonLd } from '@/lib/seo/json-ld';

@@ -1,4 +1,3 @@
-import * as React from 'react';
 import type { Metadata } from 'next';
 import { Megaphone, Target, Ticket, Users } from 'lucide-react';
 import { SpotTicket } from '@/components/illustrations/spots';

@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import Image from 'next/image';
 import { CalendarDays, Flame, MapPin } from 'lucide-react';
 import type { EventCard as EventCardData } from '@/lib/api/types';

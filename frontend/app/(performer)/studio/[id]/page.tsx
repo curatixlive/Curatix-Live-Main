@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { StudioHome } from '@/components/performer/studio-home';
 
 export const metadata = { title: 'Overview' };

@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import Link from 'next/link';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Bookmark } from 'lucide-react';

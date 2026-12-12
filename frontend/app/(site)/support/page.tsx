@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { SupportCentre } from '@/components/support/support-centre';

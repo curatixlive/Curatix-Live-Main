@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { Bookmark, CalendarDays, Home, Music4 } from 'lucide-react';
 import { BottomNav } from './bottom-nav';
 

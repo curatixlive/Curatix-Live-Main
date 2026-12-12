@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { usePathname } from 'next/navigation';
 import { AccountControl } from '@/components/auth/account-control';
 import { CitySwitcher } from '@/components/discovery/city-switcher';

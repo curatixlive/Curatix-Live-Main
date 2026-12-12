@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { EventCard } from '@/components/discovery/event-card';
 import { Reveal } from '@/components/discovery/reveal';
 import { Section, SectionHeader } from '@/components/discovery/section';

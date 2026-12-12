@@ -1,4 +1,3 @@
-import * as React from 'react';
 import Link from 'next/link';
 import { AllEventsChips } from './all-events-chips';
 import { ArrowRight } from 'lucide-react';

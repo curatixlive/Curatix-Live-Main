@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { StudioCalendar } from '@/components/performer/pipeline-calendar-analytics';
 
 export const metadata = { title: 'Calendar' };

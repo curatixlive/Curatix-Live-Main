@@ -1,4 +1,3 @@
-import * as React from 'react';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { CityScene } from '@/components/illustrations/city-scenes';

@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { Sparkles } from 'lucide-react';
 import { SpotHireABand } from '@/components/illustrations/spots';
 import { Cta } from '@/components/discovery/cta';

@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { usePathname } from 'next/navigation';
 import type { Community } from '@/lib/api/community';
 import { CommunityTabBar, communityTabs, type CommunityTabId } from './community-view';

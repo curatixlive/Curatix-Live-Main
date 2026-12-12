@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { Badge } from '@/components/ui/badge';
 import type { AvailabilityBadge as AvailabilityBadgeData } from '@/lib/discovery/availability';
 import { cn } from '@/lib/utils/cn';

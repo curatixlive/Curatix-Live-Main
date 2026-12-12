@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { Section, Subsection, Swatch } from './section';
 
 const SEMANTIC: { token: string; name: string }[] = [

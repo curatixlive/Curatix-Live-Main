@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import type { EventRow, EventStatus } from '@/lib/api/organizer';
 import { eventBadge } from '@/lib/organizer/event-status';
 import { StatusPill, type Tone } from './primitives';

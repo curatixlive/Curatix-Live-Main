@@ -1,4 +1,3 @@
-import * as React from 'react';
 import Link from 'next/link';
 import { ArrowRight, Search } from 'lucide-react';
 import { Aurora } from '@/components/discovery/aurora';

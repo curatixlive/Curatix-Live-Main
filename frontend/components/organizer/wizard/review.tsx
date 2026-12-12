@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ChevronRight, Check, Rocket } from 'lucide-react';
 import { eventIsOver } from '@/lib/organizer/event-timing';

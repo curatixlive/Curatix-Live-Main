@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, Building2, CalendarDays, MapPin } from 'lucide-react';

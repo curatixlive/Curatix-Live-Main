@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import type { DraftTier } from '@/lib/organizer/wizard/model';
 import { Input } from '@/components/ui';
 

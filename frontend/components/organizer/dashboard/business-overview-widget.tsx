@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { Percent, Receipt, Ticket, Wallet } from 'lucide-react';
 import { StatCard, StatCardSkeleton } from '@/components/ui';
 import { formatMoney } from '@/lib/discovery/format';

@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import Link from 'next/link';
 import { Crosshair, Loader2, Navigation } from 'lucide-react';
 import { browseHref } from '@/lib/discovery/filters';

@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { CalendarDays, MapPin } from 'lucide-react';
 import { inferCategory } from '@/lib/discovery/categories';

@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { ErrorScreen, useLoggedError } from '@/components/illustrations/error-screen';
 import { SceneError } from '@/components/illustrations/scenes';
 

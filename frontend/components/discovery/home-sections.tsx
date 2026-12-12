@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { Container } from '@/components/shell/container';
 import { fetchEventsSafe } from '@/lib/api/events';
 import { sellingFast } from '@/lib/discovery/demand';

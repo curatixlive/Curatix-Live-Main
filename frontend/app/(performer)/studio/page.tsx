@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { Container } from '@/components/shell/container';
 import { ActPicker } from '@/components/performer/act-picker';
 

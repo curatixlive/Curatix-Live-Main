@@ -1,7 +1,5 @@
 'use client';
 
-import * as React from 'react';
-
 /**
  * THE character. One definition, shared by every scene and every spot.
  *

@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { ArrowRight, Check, ListChecks } from 'lucide-react';
 import type { ChecklistItem } from '@/lib/organizer/wizard/checklist';
 import { STEPS, type StepId } from '@/lib/organizer/wizard/model';

@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { PhotoManager } from '@/components/performer/photo-manager';
 
 export const metadata = { title: 'Photos' };

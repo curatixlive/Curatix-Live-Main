@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { SegmentedControl } from '@/components/ui';
 import { CrewRoster } from './crew';

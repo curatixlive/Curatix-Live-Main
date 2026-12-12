@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import type { EventCard as EventCardData } from '@/lib/api/types';
 import { useEvents } from '@/lib/api/hooks/use-events';
 import { browseHref } from '@/lib/discovery/filters';

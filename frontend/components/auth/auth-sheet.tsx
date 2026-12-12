@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import type { User } from '@/lib/api/types';
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
 import { AuthPanel } from './auth-panel';

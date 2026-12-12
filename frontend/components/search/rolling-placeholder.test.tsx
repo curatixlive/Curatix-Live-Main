@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { RollingHint, __resetRollClock, useRollingTerm } from './rolling-placeholder';

@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { CalendarClock, Ticket } from 'lucide-react';
 import type { TicketTier } from '@/lib/api/types';
 import { formatFromPrice } from '@/lib/discovery/format';

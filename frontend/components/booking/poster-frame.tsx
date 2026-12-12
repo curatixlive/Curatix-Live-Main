@@ -1,4 +1,3 @@
-import * as React from 'react';
 import Image from 'next/image';
 import { ClayIcon } from '@/components/illustrations/clay';
 import { type CategorySlug, inferCategory } from '@/lib/discovery/categories';

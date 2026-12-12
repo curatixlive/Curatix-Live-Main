@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { LeadsInbox } from '@/components/performer/leads';
 
 export const metadata = { title: 'Leads' };

@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { ProfileEditor } from '@/components/performer/profile-editor';
 
 export const metadata = { title: 'Profile' };

@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { BookingPipeline } from '@/components/performer/pipeline-calendar-analytics';
 
 export const metadata = { title: 'Pipeline' };

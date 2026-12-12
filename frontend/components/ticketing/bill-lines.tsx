@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { formatMoney } from '@/lib/discovery/format';
 import type { Booking, BookingItem, MyBooking } from '@/lib/api/types';
 import { cn } from '@/lib/utils/cn';

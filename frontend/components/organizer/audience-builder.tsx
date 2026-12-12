@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { Plus, Trash2, Users } from 'lucide-react';
 import {
   MAX_RULES,

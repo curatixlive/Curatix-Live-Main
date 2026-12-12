@@ -1,4 +1,3 @@
-import * as React from 'react';
 import type { Metadata } from 'next';
 import { Building2, CalendarClock, Handshake, Users } from 'lucide-react';
 import { SpotCity } from '@/components/illustrations/spots';

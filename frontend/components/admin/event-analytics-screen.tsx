@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { BarChart3 } from 'lucide-react';
 import { EventPicker, type PickedEvent } from './event-picker';

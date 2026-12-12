@@ -1,4 +1,3 @@
-import * as React from 'react';
 import type { EventCard as EventCardData } from '@/lib/api/types';
 import { FeatureCard, FeatureCardSkeleton } from './feature-card';
 import { PagedRail } from './paged-rail';

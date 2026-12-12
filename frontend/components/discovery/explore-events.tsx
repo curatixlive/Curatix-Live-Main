@@ -1,4 +1,3 @@
-import * as React from 'react';
 import type { Homepage } from '@/lib/api/cms';
 import { fetchUpcomingEvents } from '@/lib/discovery/upcoming';
 import { Section, SectionHeader } from './section';

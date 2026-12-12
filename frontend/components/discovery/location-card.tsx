@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { Crosshair, MapPin, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { POPULAR_CITIES } from '@/lib/discovery/cities';

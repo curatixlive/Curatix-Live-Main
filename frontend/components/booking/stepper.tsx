@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check } from 'lucide-react';
 import { useAuth } from '@/lib/auth/auth-provider';

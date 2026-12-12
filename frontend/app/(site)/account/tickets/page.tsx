@@ -1,4 +1,3 @@
-import * as React from 'react';
 import type { Metadata } from 'next';
 import { MyBookings } from '@/components/account/bookings';
 

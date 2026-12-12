@@ -1,4 +1,3 @@
-import * as React from 'react';
 import Link from 'next/link';
 import { BadgeCheck, MapPin, Sparkles } from 'lucide-react';
 import { PERFORMER_TYPE_LABELS, type PerformerCard as Card } from '@/lib/api/performers';

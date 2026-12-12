@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { Container } from '@/components/shell/container';
