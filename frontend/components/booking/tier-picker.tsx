@@ -195,7 +195,7 @@ function TierRow({
     <div
       role="group"
       aria-labelledby={`${groupId}-name`}
-      className={cn('flex items-start gap-4 p-card', disabled && 'bg-sunken')}
+      className={cn('flex flex-wrap items-start gap-x-4 gap-y-1 p-card', disabled && 'bg-sunken')}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -250,7 +250,7 @@ function TierRow({
             when an active sale phase already beats it, because telling
             somebody to buy two more tickets for a worse price is the one thing
             this line must never do (see `nextGroupBand`). */}
-        {band && !soldOut ? (
+        {band && !soldOut && band.price_minor < unitPriceFor(tier) ? (
           <p className="text-caption text-success-subtle-foreground">
             Group price applied — {formatFromPrice(band.price_minor)} each for {band.min_quantity}+
           </p>
@@ -284,10 +284,6 @@ function TierRow({
             can still have phase seats left — and "Only 3 left at this price"
             under "No tickets left in this tier" is a contradiction. */}
         {phase && !disabled ? <PhaseNotes phase={phase} nextPrice={tier.next_price} /> : null}
-
-        <PricingSchedule tier={tier} />
-
-        <GroupLadder tier={tier} quantity={quantity} />
 
         {/* ── WHAT THE TIER IS ────────────────────────────────────────────
             The organiser writes `description` and `perks`. A ticket here is not
@@ -366,6 +362,15 @@ function TierRow({
           </button>
         )}
       </div>
+
+      {/* Full width, below the name/price/stepper row: a ladder squeezed into
+          the left column (beside the stepper) wraps every label to a word a line. */}
+      {!disabled ? (
+        <div className="flex w-full flex-col">
+          <PricingSchedule tier={tier} />
+          <GroupLadder tier={tier} quantity={quantity} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -695,9 +700,14 @@ function PricingSchedule({ tier }: { tier: TicketTier }) {
  * tier with no group prices.
  */
 function GroupLadder({ tier, quantity }: { tier: TicketTier; quantity: number }) {
-  const bands = eligibleBands(tier);
+  // A group price is only worth listing if it beats what a single ticket costs
+  // right now (a live early-bird can already be cheaper than a group price), and
+  // it is only "Current" when it is the price actually charged.
+  const single = unitPriceFor(tier);
+  const bands = eligibleBands(tier).filter((band) => band.price_minor < single);
   if (bands.length === 0) return null;
-  const current = groupBandAt(tier, quantity);
+  const reached = groupBandAt(tier, quantity);
+  const current = reached && reached.price_minor < single ? reached : null;
   return (
     <div className="mt-2 flex flex-col gap-2">
       <p className="text-caption font-semibold text-foreground">Group pricing</p>
