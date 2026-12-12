@@ -475,9 +475,7 @@
    for desktop; on a touch device they are raised to 1rem. Specificity (element +
    :not) beats a single utility class, so no field has to remember this. */
 @media (pointer: coarse) {
-  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
-      [type='hidden']
-    ),
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='hidden']),
   select,
   textarea {
     font-size: 1rem;
