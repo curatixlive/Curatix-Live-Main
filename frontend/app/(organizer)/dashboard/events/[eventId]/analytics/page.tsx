@@ -16,6 +16,9 @@ import { EventAnalytics } from '@/components/organizer/event-analytics';
  */
 export const metadata: Metadata = { title: 'Event analytics' };
 
-export default function OrganizerEventAnalyticsPage({ params }: { params: { eventId: string } }) {
+export default async function OrganizerEventAnalyticsPage(props: {
+  params: Promise<{ eventId: string }>;
+}) {
+  const params = await props.params;
   return <EventAnalytics eventId={params.eventId} />;
 }

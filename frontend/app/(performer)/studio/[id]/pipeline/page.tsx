@@ -2,6 +2,7 @@ import { BookingPipeline } from '@/components/performer/pipeline-calendar-analyt
 
 export const metadata = { title: 'Pipeline' };
 
-export default function PipelinePage({ params }: { params: { id: string } }) {
+export default async function PipelinePage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   return <BookingPipeline performerId={params.id} />;
 }

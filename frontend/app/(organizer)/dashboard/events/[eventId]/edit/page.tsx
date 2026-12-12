@@ -27,6 +27,7 @@ export const metadata: Metadata = { title: 'Edit event' };
  * scope the tier read, which is exactly the thing the organizer endpoints
  * refuse to take from a client.
  */
-export default function EditEventPage({ params }: { params: { eventId: string } }) {
+export default async function EditEventPage(props: { params: Promise<{ eventId: string }> }) {
+  const params = await props.params;
   return <EventWizard eventId={params.eventId} layout="steps" />;
 }

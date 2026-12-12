@@ -46,7 +46,8 @@ export const alt = 'Event on Curatix';
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
-export default async function EventOpengraphImage({ params }: { params: { id: string } }) {
+export default async function EventOpengraphImage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const fonts = await ogFonts();
 
   let title = 'Live on Curatix';

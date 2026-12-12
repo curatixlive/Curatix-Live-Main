@@ -2,6 +2,7 @@ import { StudioAnalytics } from '@/components/performer/pipeline-calendar-analyt
 
 export const metadata = { title: 'Analytics' };
 
-export default function AnalyticsPage({ params }: { params: { id: string } }) {
+export default async function AnalyticsPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   return <StudioAnalytics performerId={params.id} />;
 }

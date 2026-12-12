@@ -143,11 +143,10 @@ function canonicalFor(filters: DiscoveryFilters): string {
   return '/events';
 }
 
-export async function generateMetadata({
-  searchParams,
-}: {
-  searchParams: SearchParams;
+export async function generateMetadata(props: {
+  searchParams: Promise<SearchParams>;
 }): Promise<Metadata> {
+  const searchParams = await props.searchParams;
   const filters = filtersFromSearchParams(searchParams);
   const { title, description, indexable } = describe(filters);
   return {
@@ -157,7 +156,8 @@ export async function generateMetadata({
   };
 }
 
-export default async function EventsPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function EventsPage(props: { searchParams: Promise<SearchParams> }) {
+  const searchParams = await props.searchParams;
   const filters = filtersFromSearchParams(searchParams);
   const query = toServerQuery(filters);
   const { events, next, error } = await fetchEventsSafe({ ...query, page_size: 20 });

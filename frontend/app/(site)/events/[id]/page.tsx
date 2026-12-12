@@ -85,7 +85,10 @@ function eventIdFrom(ref: string): string | null {
   return parseEventRef(ref);
 }
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata(props: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const params = await props.params;
   const id = eventIdFrom(params.id);
   if (!id) return pageMetadata('Event not found');
   const event = await getEvent(id);
@@ -127,7 +130,8 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   };
 }
 
-export default async function EventDetailPage({ params }: { params: { id: string } }) {
+export default async function EventDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const id = eventIdFrom(params.id);
   // Not a ref at all. A 404 rather than a guess: a segment with no uuid in it
   // is a request for a page that does not exist, not a mangled event.

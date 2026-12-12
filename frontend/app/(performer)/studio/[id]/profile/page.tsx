@@ -2,6 +2,7 @@ import { ProfileEditor } from '@/components/performer/profile-editor';
 
 export const metadata = { title: 'Profile' };
 
-export default function ProfilePage({ params }: { params: { id: string } }) {
+export default async function ProfilePage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   return <ProfileEditor performerId={params.id} />;
 }

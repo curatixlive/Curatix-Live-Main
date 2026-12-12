@@ -11,6 +11,7 @@ import { AdminEventDetail } from '@/components/admin/event-detail';
  */
 export const metadata: Metadata = { title: 'Event' };
 
-export default function AdminEventPage({ params }: { params: { id: string } }) {
+export default async function AdminEventPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   return <AdminEventDetail eventId={params.id} />;
 }

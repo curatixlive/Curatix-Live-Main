@@ -10,7 +10,10 @@ export const metadata: Metadata = { title: 'Create event' };
  * component could usefully render — the draft does not exist on the server
  * until the organizer has typed enough for `POST /events` to accept it.
  */
-export default function CreateEventPage({ searchParams }: { searchParams?: { from?: string } }) {
+export default async function CreateEventPage(props: {
+  searchParams?: Promise<{ from?: string }>;
+}) {
+  const searchParams = await props.searchParams;
   /**
    * `?from={id}` is CLONE MODE — the same create wizard, hydrated from an
    * event that already exists instead of from an empty draft.

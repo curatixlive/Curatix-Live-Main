@@ -13,7 +13,10 @@ import { pageMetadata } from '@/lib/seo/metadata';
  * forum), so a tab is linkable, the back button works, and the forum — the
  * heaviest and most interactive part — is not loaded until somebody opens it.
  */
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata(props: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const params = await props.params;
   const data = await loadCommunity(params.id);
   if (!data) return { title: 'Organiser not found', robots: { index: false } };
   const { organization: org } = data;
@@ -23,13 +26,14 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   );
 }
 
-export default async function CommunityLayout({
-  children,
-  params,
-}: {
+export default async function CommunityLayout(props: {
   children: React.ReactNode;
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const params = await props.params;
+
+  const { children } = props;
+
   const data = await loadCommunity(params.id);
   if (!data) notFound();
   const org = data.organization;

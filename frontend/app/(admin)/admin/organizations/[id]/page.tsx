@@ -5,6 +5,7 @@ import { AdminOrganizationDetail } from '@/components/admin/organization-detail'
  *  private trading data and must never reach a crawler. */
 export const metadata: Metadata = { title: 'Organization' };
 
-export default function AdminOrganizationPage({ params }: { params: { id: string } }) {
+export default async function AdminOrganizationPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   return <AdminOrganizationDetail organizationId={params.id} />;
 }

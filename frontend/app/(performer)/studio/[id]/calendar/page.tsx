@@ -2,6 +2,7 @@ import { StudioCalendar } from '@/components/performer/pipeline-calendar-analyti
 
 export const metadata = { title: 'Calendar' };
 
-export default function CalendarPage({ params }: { params: { id: string } }) {
+export default async function CalendarPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   return <StudioCalendar performerId={params.id} />;
 }

@@ -16,7 +16,10 @@ import { Skeleton } from '@/components/organizer/primitives';
  */
 export const metadata: Metadata = { title: 'Attendees' };
 
-export default function OrganizerEventAttendeesPage({ params }: { params: { eventId: string } }) {
+export default async function OrganizerEventAttendeesPage(props: {
+  params: Promise<{ eventId: string }>;
+}) {
+  const params = await props.params;
   return (
     <React.Suspense fallback={<Fallback />}>
       <EventAttendees eventId={params.eventId} />
