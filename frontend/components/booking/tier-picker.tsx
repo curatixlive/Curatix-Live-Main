@@ -15,6 +15,7 @@ import { formatFromPrice } from '@/lib/discovery/format';
 import { groupBandAt, nextGroupBand, unitPriceAt, unitPriceFor } from '@/lib/discovery/tiers';
 import { cn } from '@/lib/utils/cn';
 import { useBooking } from './booking-context';
+import { pricingSchedule } from '@/lib/booking/pricing-schedule';
 import { FEW_LEFT } from '@/lib/event/sessions';
 
 /**
@@ -277,6 +278,8 @@ function TierRow({
             can still have phase seats left — and "Only 3 left at this price"
             under "No tickets left in this tier" is a contradiction. */}
         {phase && !disabled ? <PhaseNotes phase={phase} nextPrice={tier.next_price} /> : null}
+
+        <PricingSchedule tier={tier} />
 
         {/* ── WHAT THE TIER IS ────────────────────────────────────────────
             The organiser writes `description` and `perks`. A ticket here is not
@@ -612,6 +615,65 @@ function GenderChoices({
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * The tier's price ladder, one rung under another: each sale phase (early bird
+ * …) and then the regular price, the live one marked "Current". Absent for a tier
+ * with no discounted phase. Stacked rather than side by side so the whole
+ * schedule is readable at once on a phone, with no sideways scroll.
+ */
+function PricingSchedule({ tier }: { tier: TicketTier }) {
+  // `now` starts null so the server and first client render agree; an ended
+  // phase is dropped on the first tick after mount.
+  const [now, setNow] = React.useState<number | null>(null);
+  React.useEffect(() => setNow(Date.now()), []);
+  const rows = pricingSchedule(tier, formatPresale, now);
+  if (rows.length === 0) return null;
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      <p className="text-caption font-semibold text-foreground">Pricing schedule</p>
+      <p className="-mt-1 text-caption text-muted-foreground">Book early to get the best price.</p>
+      <ul aria-label={`${tier.name} pricing schedule`} className="flex flex-col gap-2">
+        {rows.map((row) => (
+          <li
+            key={row.key}
+            aria-current={row.state === 'current' ? 'true' : undefined}
+            className={cn(
+              'flex items-center justify-between gap-3 rounded-2xl border px-3 py-2',
+              row.state === 'current'
+                ? 'border-success/40 bg-success-subtle'
+                : 'border-border bg-surface',
+            )}
+          >
+            <span className="flex min-w-0 flex-col">
+              <span
+                className={cn(
+                  'text-body-sm font-semibold',
+                  row.state === 'current' ? 'text-success-subtle-foreground' : 'text-foreground',
+                )}
+              >
+                {row.label}
+              </span>
+              {row.note ? (
+                <span className="text-caption text-muted-foreground">{row.note}</span>
+              ) : null}
+            </span>
+            <span className="flex shrink-0 items-center gap-2">
+              {row.state === 'current' ? (
+                <span className="rounded-full bg-success px-2 py-0.5 text-caption font-semibold text-success-foreground">
+                  Current
+                </span>
+              ) : null}
+              <span className="text-body-sm font-semibold tabular-nums text-foreground">
+                {formatFromPrice(row.price)}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
