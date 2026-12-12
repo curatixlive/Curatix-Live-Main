@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import path from 'path';
 
-const scratchDir = 'C:\\Users\\NXTWAVE\\.gemini\\antigravity\\brain\\f7c93be5-fca5-4cab-bf5b-0c716fdc09ee\\scratch';
+const scratchDir =
+  'C:\\Users\\NXTWAVE\\.gemini\\antigravity\\brain\\f7c93be5-fca5-4cab-bf5b-0c716fdc09ee\\scratch';
 
 test.use({
   viewport: { width: 390, height: 844 },

@@ -810,15 +810,23 @@ const COUPON_CODE_PATTERN = /^[A-Z0-9_-]{3,32}$/;
 
 /** `apps/coupons.services.validate_terms`, on the MERGED row. */
 function couponIssue(merged, existing) {
-  const code = String(merged.code ?? '').trim().toUpperCase();
+  const code = String(merged.code ?? '')
+    .trim()
+    .toUpperCase();
   const refuse = (message) => ({ status: 422, code: 'invalid_coupon', message });
 
   if (!COUPON_CODE_PATTERN.test(code)) {
-    return refuse('A code is between 3 and 32 characters, using letters, numbers, dashes and underscores.');
+    return refuse(
+      'A code is between 3 and 32 characters, using letters, numbers, dashes and underscores.',
+    );
   }
   const clash = MOCK_COUPONS.get(code);
   if (clash && clash !== existing) {
-    return { status: 409, code: 'coupon_code_taken', message: `You already have a coupon called “${code}”.` };
+    return {
+      status: 409,
+      code: 'coupon_code_taken',
+      message: `You already have a coupon called “${code}”.`,
+    };
   }
   if (merged.kind !== 'percent' && merged.kind !== 'fixed') {
     return refuse('A coupon is either a percentage or a fixed amount.');
@@ -1391,47 +1399,58 @@ const server = createServer((req, res) => {
       }));
 
     const upcoming = buildEvents().filter((event) => new Date(event.starts_at) > new Date());
-    sendJson(req, res, 200, {
-      hero: {
-        headline: 'What do you feel like?',
-        description: 'Concerts, comedy, workshops and more, across India.',
-        primary_cta: 'Browse events',
-        secondary_cta: 'Hire a performer',
-        search_placeholder: 'Search events, artists or venues',
-        trust_badges: ['Instant tickets', 'Verified organisers', 'Refund protection'],
+    sendJson(
+      req,
+      res,
+      200,
+      {
+        hero: {
+          headline: 'What do you feel like?',
+          description: 'Concerts, comedy, workshops and more, across India.',
+          primary_cta: 'Browse events',
+          secondary_cta: 'Hire a performer',
+          search_placeholder: 'Search events, artists or venues',
+          trust_badges: ['Instant tickets', 'Verified organisers', 'Refund protection'],
+        },
+        ribbon: { enabled: false, text: '' },
+        footer_note: '',
+        categories: [
+          { slug: 'concerts', label: 'Concerts', icon: 'Music', search_term: 'concert' },
+          { slug: 'comedy', label: 'Comedy', icon: 'Mic', search_term: 'comedy' },
+          { slug: 'workshops', label: 'Workshops', icon: 'Palette', search_term: 'workshop' },
+          { slug: 'sports', label: 'Sports', icon: 'Trophy', search_term: 'sports' },
+          { slug: 'festivals', label: 'Festivals', icon: 'Tent', search_term: 'festival' },
+          { slug: 'nightlife', label: 'Nightlife', icon: 'Disc3', search_term: 'nightlife' },
+          {
+            slug: 'food-drink',
+            label: 'Food & Drink',
+            icon: 'UtensilsCrossed',
+            search_term: 'food',
+          },
+          { slug: 'tech', label: 'Tech', icon: 'Cpu', search_term: 'tech' },
+        ].map((entry, index) => ({ id: fixtureId(2000 + index), ...entry })),
+        featured_cities: ['Mumbai', 'Bengaluru', 'Delhi', 'Pune'].map((name, index) => ({
+          id: fixtureId(2100 + index),
+          name,
+          image_url: `${ORIGIN}/media/posters/${index}.png`,
+        })),
+        popular_searches: [
+          { label: 'Comedy nights', query: 'comedy' },
+          { label: 'This weekend', query: 'weekend' },
+          { label: 'Live music', query: 'concert' },
+        ].map((entry, index) => ({ id: fixtureId(2200 + index), ...entry })),
+        collections: {
+          featured: cards(upcoming.slice(0, 8)),
+          trending: cards(upcoming.slice(8, 16)),
+          editors_pick: cards(upcoming.slice(16, 24)),
+          recommended: cards(upcoming.slice(24, 32)),
+          new: cards(upcoming.slice(32, 40)),
+        },
+        version: 1,
+        generated_at: new Date().toISOString(),
       },
-      ribbon: { enabled: false, text: '' },
-      footer_note: '',
-      categories: [
-        { slug: 'concerts', label: 'Concerts', icon: 'Music', search_term: 'concert' },
-        { slug: 'comedy', label: 'Comedy', icon: 'Mic', search_term: 'comedy' },
-        { slug: 'workshops', label: 'Workshops', icon: 'Palette', search_term: 'workshop' },
-        { slug: 'sports', label: 'Sports', icon: 'Trophy', search_term: 'sports' },
-        { slug: 'festivals', label: 'Festivals', icon: 'Tent', search_term: 'festival' },
-        { slug: 'nightlife', label: 'Nightlife', icon: 'Disc3', search_term: 'nightlife' },
-        { slug: 'food-drink', label: 'Food & Drink', icon: 'UtensilsCrossed', search_term: 'food' },
-        { slug: 'tech', label: 'Tech', icon: 'Cpu', search_term: 'tech' },
-      ].map((entry, index) => ({ id: fixtureId(2000 + index), ...entry })),
-      featured_cities: ['Mumbai', 'Bengaluru', 'Delhi', 'Pune'].map((name, index) => ({
-        id: fixtureId(2100 + index),
-        name,
-        image_url: `${ORIGIN}/media/posters/${index}.png`,
-      })),
-      popular_searches: [
-        { label: 'Comedy nights', query: 'comedy' },
-        { label: 'This weekend', query: 'weekend' },
-        { label: 'Live music', query: 'concert' },
-      ].map((entry, index) => ({ id: fixtureId(2200 + index), ...entry })),
-      collections: {
-        featured: cards(upcoming.slice(0, 8)),
-        trending: cards(upcoming.slice(8, 16)),
-        editors_pick: cards(upcoming.slice(16, 24)),
-        recommended: cards(upcoming.slice(24, 32)),
-        new: cards(upcoming.slice(32, 40)),
-      },
-      version: 1,
-      generated_at: new Date().toISOString(),
-    }, LIST_CACHE_CONTROL);
+      LIST_CACHE_CONTROL,
+    );
     return;
   }
 
@@ -1616,8 +1635,7 @@ const server = createServer((req, res) => {
           existing &&
           ((existing.status === 'paid' &&
             Date.now() - Date.parse(existing.created_at) < replayWindowMs) ||
-            (existing.status === 'reserved' &&
-              Date.parse(existing.hold_expires_at) > Date.now()));
+            (existing.status === 'reserved' && Date.parse(existing.hold_expires_at) > Date.now()));
         if (replayable) return sendJson(req, res, 201, bookingResponse(existing));
         idempotency.delete(idKey);
       }
@@ -1924,13 +1942,7 @@ const server = createServer((req, res) => {
     if (req.method === 'POST') set.add(eventId);
     else set.delete(eventId);
 
-    sendJson(
-      req,
-      res,
-      200,
-      { joined: set.has(eventId), event_ids: [...set] },
-      'private, no-store',
-    );
+    sendJson(req, res, 200, { joined: set.has(eventId), event_ids: [...set] }, 'private, no-store');
     return;
   }
 
@@ -2072,7 +2084,9 @@ const server = createServer((req, res) => {
     }
 
     void readBody(req).then((body) => {
-      const typed = String(body.code ?? '').trim().toUpperCase();
+      const typed = String(body.code ?? '')
+        .trim()
+        .toUpperCase();
       const coupon = MOCK_COUPONS.get(typed);
       // A code that does not exist and one an organizer switched off answer
       // identically, exactly as the backend does — confirming a real code
@@ -2196,8 +2210,7 @@ const server = createServer((req, res) => {
     if (!booking || booking.user_email !== user.email) {
       return authError(res, req, 404, 'booking_not_found', 'Booking not found.');
     }
-    const lapsed =
-      !booking.hold_expires_at || Date.parse(booking.hold_expires_at) <= Date.now();
+    const lapsed = !booking.hold_expires_at || Date.parse(booking.hold_expires_at) <= Date.now();
     if (booking.status !== 'reserved' || lapsed) {
       // `expired` is what the sweeper WILL write for a lapsed reserve, and
       // naming that rather than `reserved` keeps the client from routing
@@ -2375,9 +2388,7 @@ const server = createServer((req, res) => {
     }
   }
 
-  const couponDetailMatch = path.match(
-    /^\/api\/v1\/organizations\/([^/]+)\/coupons\/([^/]+)\/?$/,
-  );
+  const couponDetailMatch = path.match(/^\/api\/v1\/organizations\/([^/]+)\/coupons\/([^/]+)\/?$/);
   if (couponDetailMatch) {
     const user = authenticate(req);
     if (!user) return authError(res, req, 401, 'not_authenticated', 'Sign in to continue.');
@@ -2535,7 +2546,10 @@ const server = createServer((req, res) => {
                   title: 'Entry',
                   body: 'Carry a valid photo ID. Entry is refused without one.',
                 },
-                { title: 'Refunds', body: 'Tickets are non-refundable unless the event is cancelled.' },
+                {
+                  title: 'Refunds',
+                  body: 'Tickets are non-refundable unless the event is cancelled.',
+                },
               ],
             }
           : {}),

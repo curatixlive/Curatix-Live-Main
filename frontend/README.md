@@ -397,13 +397,13 @@ states — "show me something good", "show me what's on", "I know roughly what I
 want" — and the first three blocks answer exactly one each, in descending order
 of how many people are in that state:
 
-| block | job | component |
-| --- | --- | --- |
-| hero carousel | ONE event, full width, in its own colour | `hero-carousel.tsx` |
-| All Events | chips + a poster grid of what is on sale | `all-events.tsx` |
-| Browse by mood | eight ways in for somebody with no plan | `category-tiles.tsx` |
-| Hire a band | the second product, its own tinted band | `hire-a-band-section.tsx` |
-| Why / newsletter | the trust argument, then the one ask | — |
+| block            | job                                      | component                 |
+| ---------------- | ---------------------------------------- | ------------------------- |
+| hero carousel    | ONE event, full width, in its own colour | `hero-carousel.tsx`       |
+| All Events       | chips + a poster grid of what is on sale | `all-events.tsx`          |
+| Browse by mood   | eight ways in for somebody with no plan  | `category-tiles.tsx`      |
+| Hire a band      | the second product, its own tinted band  | `hire-a-band-section.tsx` |
+| Why / newsletter | the trust argument, then the one ask     | —                         |
 
 **The hero commits to one event.** Date, title, venue, from-price and a single
 black CTA, beside the poster, over a blurred blow-up of that same poster — so

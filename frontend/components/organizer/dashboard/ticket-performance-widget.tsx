@@ -11,7 +11,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui';
-import { EmptyState, ErrorState, Panel, Skeleton, StatusPill } from '@/components/organizer/primitives';
+import {
+  EmptyState,
+  ErrorState,
+  Panel,
+  Skeleton,
+  StatusPill,
+} from '@/components/organizer/primitives';
 import { formatMoney } from '@/lib/discovery/format';
 import type { EventRow, TierAnalytics } from '@/lib/api/organizer';
 import type { TicketTier } from '@/lib/api/types';
@@ -67,8 +73,7 @@ export function TicketPerformanceWidget({
   );
 
   const financeHidden =
-    !canViewFinance ||
-    (usingFallback ? Boolean(fallbackAnalytics.data?.finance_hidden) : false);
+    !canViewFinance || (usingFallback ? Boolean(fallbackAnalytics.data?.finance_hidden) : false);
 
   const rows = React.useMemo(
     () =>
@@ -85,8 +90,7 @@ export function TicketPerformanceWidget({
     : usingFallback && fallbackTiers.isPending;
 
   const isError = usingFallback && fallbackTiers.isError;
-  const resolvedEvent =
-    selectedEvent ?? events.find((e) => e.id === activeEventId) ?? null;
+  const resolvedEvent = selectedEvent ?? events.find((e) => e.id === activeEventId) ?? null;
 
   return (
     <Panel
@@ -118,9 +122,9 @@ export function TicketPerformanceWidget({
             <div className="w-full min-w-0 sm:w-56">
               <Select value={activeEventId} onValueChange={setFallbackEventId}>
                 <SelectTrigger
-                className="h-9 w-full min-w-0 overflow-hidden [&>span]:truncate"
-                aria-label="Choose event for ticket breakdown"
-              >
+                  className="h-9 w-full min-w-0 overflow-hidden [&>span]:truncate"
+                  aria-label="Choose event for ticket breakdown"
+                >
                   <SelectValue placeholder="Choose event" />
                 </SelectTrigger>
                 <SelectContent>

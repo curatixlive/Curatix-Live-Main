@@ -12,18 +12,19 @@ import { redirect } from 'next/navigation';
  * The query string rides along, so a booking id or a selection in it survives
  * the hop and review opens on the same order.
  */
-export default function PayRedirect({
+export default async function PayRedirect({
   params,
   searchParams,
 }: {
-  params: { eventId: string };
-  searchParams: Record<string, string | string[] | undefined>;
+  params: Promise<{ eventId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const { eventId } = await params;
   const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(searchParams)) {
+  for (const [key, value] of Object.entries(await searchParams)) {
     if (typeof value === 'string') query.set(key, value);
     else if (Array.isArray(value) && value[0]) query.set(key, value[0]);
   }
   const suffix = query.toString();
-  redirect(`/booking/${params.eventId}/review${suffix ? `?${suffix}` : ''}`);
+  redirect(`/booking/${eventId}/review${suffix ? `?${suffix}` : ''}`);
 }

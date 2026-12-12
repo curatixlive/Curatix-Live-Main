@@ -1054,7 +1054,7 @@ its verified level and payout account.
   `is_organizer` is set at registration.
 - **Documents** — `VerificationRecord` has a `notes` text field and no file.
   Uploading a registration certificate needs a `VerificationDocument(record,
-  url, kind, uploaded_at)` and a multipart endpoint through
+url, kind, uploaded_at)` and a multipart endpoint through
   `core.uploads.validate_image` (extended to accept PDF).
 - **Business information** — no GST number, no registered address, no bank
   details beyond the opaque `payout_account_id`.
@@ -1585,7 +1585,7 @@ which one applied was the whole question:
    Fixed in `SearchProvider`; `/` stands down inside any editable field and for
    any modifier.
 2. **The component was deleted (11).** `featured carousel` (4), `the featured
-   island can be moved` (6) and `quick filters` (1) tested `carousel.tsx`,
+island can be moved` (6) and `quick filters` (1) tested `carousel.tsx`,
    `featured-island.tsx`, `featured-context.tsx`, `hero-slide.tsx`,
    `quick-filters.tsx`, `hero-featured.tsx` and `home-hero.tsx` — a closed
    island of dead code rooted at `home-hero.tsx`, which nothing imported. The
@@ -1675,7 +1675,6 @@ whenever it is wanted — a segment that is not a uuid at all (`/hire/nonsense`)
 is decidable from the URL — but the uuid-shaped-yet-unknown case, which is the
 one a crawler actually reaches, is not. Worth doing together with a Next
 upgrade, since this may simply be fixed upstream.
-
 
 ---
 

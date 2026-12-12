@@ -64,6 +64,29 @@ export type Organization = {
 
 export type Scope = { kind: 'personal' } | { kind: 'organization'; organization: Organization };
 
+/** Stored when somebody chooses Personal ON PURPOSE, so "never chose" and "chose
+ *  personal" can be told apart. */
+const PERSONAL = 'personal';
+
+/**
+ * Which scope applies for a stored choice and the live organisation list.
+ *
+ * An approved organizer who has not chosen anything lands in their FIRST
+ * organisation, not in a combined personal view: the dashboard's figures are per
+ * organisation, and a default that quietly merges every organisation on the
+ * account is how one company's numbers end up on another's screen. Personal
+ * stays available, as an explicit choice.
+ */
+export function resolveScope(storedId: string | null, organizations: Organization[]): Scope {
+  if (storedId === PERSONAL) return { kind: 'personal' };
+  const match = storedId
+    ? organizations.find((organization) => organization.id === storedId)
+    : undefined;
+  if (match) return { kind: 'organization', organization: match };
+  const first = organizations.find((organization) => organization.verified_level === 'verified');
+  return first ? { kind: 'organization', organization: first } : { kind: 'personal' };
+}
+
 export function useOrganizations() {
   const { status } = useAuth();
   return useQuery({
@@ -97,19 +120,33 @@ export function useScope() {
   }, []);
 
   // The stored id is verified against the live list, never trusted.
-  const active: Scope = React.useMemo(() => {
-    if (!storedId) return { kind: 'personal' };
-    const match = organizations.find((organization) => organization.id === storedId);
-    return match ? { kind: 'organization', organization: match } : { kind: 'personal' };
-  }, [storedId, organizations]);
+  const active: Scope = React.useMemo(
+    () => resolveScope(storedId, organizations),
+    [storedId, organizations],
+  );
+
+  // The API layer reads the choice from storage, so a DEFAULTED organisation has
+  // to be written down too, or the header would say one company while every
+  // request went out unscoped.
+  const activeOrganizationId = active.kind === 'organization' ? active.organization.id : null;
+  React.useEffect(() => {
+    if (!ready || query.isPending || !activeOrganizationId) return;
+    try {
+      if (window.localStorage.getItem(STORAGE_KEY) !== activeOrganizationId) {
+        window.localStorage.setItem(STORAGE_KEY, activeOrganizationId);
+        void client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'identity' });
+      }
+    } catch {
+      // Not being able to remember it does not change what is shown.
+    }
+  }, [ready, query.isPending, activeOrganizationId, client]);
 
   const switchTo = React.useCallback(
     (next: Scope) => {
-      const id = next.kind === 'organization' ? next.organization.id : null;
+      const id = next.kind === 'organization' ? next.organization.id : PERSONAL;
       setStoredId(id);
       try {
-        if (id) window.localStorage.setItem(STORAGE_KEY, id);
-        else window.localStorage.removeItem(STORAGE_KEY);
+        window.localStorage.setItem(STORAGE_KEY, id);
       } catch {
         // Not being able to remember it is not a reason to refuse the switch.
       }

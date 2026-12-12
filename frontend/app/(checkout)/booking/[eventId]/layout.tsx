@@ -49,7 +49,7 @@ export default async function BookingLayout({
   params,
   children,
 }: {
-  params: { eventId: string };
+  params: Promise<{ eventId: string }>;
   children: React.ReactNode;
 }) {
   // ── SESSIONS ARE FETCHED HERE, ONCE, WITH EVERYTHING ELSE ──────────────
@@ -62,10 +62,11 @@ export default async function BookingLayout({
   // `fetchEventContentSafe` never throws — a blip on the content endpoint
   // degrades a multi-session event to a flat tier list, which is what the
   // funnel did until now, rather than taking the checkout down.
+  const { eventId } = await params;
   const [event, tiers, content] = await Promise.all([
-    getEvent(params.eventId),
-    getTiers(params.eventId),
-    fetchEventContentSafe(params.eventId, { revalidate: 0 }),
+    getEvent(eventId),
+    getTiers(eventId),
+    fetchEventContentSafe(eventId, { revalidate: 0 }),
   ]);
   if (!event) notFound();
 

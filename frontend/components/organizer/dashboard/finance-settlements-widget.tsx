@@ -93,8 +93,8 @@ export function FinanceSettlementsWidget({
           </div>
         ) : is404NoSettlement || scopedRows.length === 0 ? (
           <div className="rounded-lg border border-border bg-sunken/40 p-3.5 text-body-sm text-muted-foreground">
-            No settlement record yet. Settlements are generated automatically once an event
-            receives paid bookings.
+            No settlement record yet. Settlements are generated automatically once an event receives
+            paid bookings.
           </div>
         ) : (
           <>

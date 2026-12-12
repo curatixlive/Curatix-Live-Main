@@ -39,9 +39,7 @@ export function EventPerformanceWidget({
   );
 
   const visibleEvents = React.useMemo(() => {
-    const base = selectedEventId
-      ? events.filter((e) => e.id === selectedEventId)
-      : events.slice();
+    const base = selectedEventId ? events.filter((e) => e.id === selectedEventId) : events.slice();
     if (!selectedEventId) {
       base.sort((a, b) => b.revenue_minor - a.revenue_minor || b.sold - a.sold);
     }
@@ -89,7 +87,8 @@ export function EventPerformanceWidget({
           <ul className="grid grid-cols-1 gap-3 p-card sm:grid-cols-2 lg:hidden">
             {visibleEvents.map((event) => {
               const funnel = funnelById.get(event.id);
-              const fillRatio = event.capacity > 0 ? Math.min(1, event.sold / event.capacity) : null;
+              const fillRatio =
+                event.capacity > 0 ? Math.min(1, event.sold / event.capacity) : null;
               const fillPct = fillRatio !== null ? Math.round(fillRatio * 100) : null;
               return (
                 <li
@@ -125,10 +124,15 @@ export function EventPerformanceWidget({
                         </span>
                         <span className="font-medium text-foreground">{fillPct}%</span>
                       </div>
-                      <ProgressBar value={fillRatio} aria-label={`${event.title} fill ${fillPct}%`} />
+                      <ProgressBar
+                        value={fillRatio}
+                        aria-label={`${event.title} fill ${fillPct}%`}
+                      />
                     </div>
                   ) : (
-                    <p className="text-caption text-muted-foreground">No ticket inventory configured</p>
+                    <p className="text-caption text-muted-foreground">
+                      No ticket inventory configured
+                    </p>
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-caption">
@@ -193,10 +197,10 @@ export function EventPerformanceWidget({
                           </div>
                         </div>
                       </td>
-                      <td className="px-3 py-3 whitespace-nowrap">
+                      <td className="whitespace-nowrap px-3 py-3">
                         <StatusBadge status={event.status} />
                       </td>
-                      <td className="px-3 py-3 tabular-nums whitespace-nowrap text-foreground">
+                      <td className="whitespace-nowrap px-3 py-3 tabular-nums text-foreground">
                         {event.sold.toLocaleString('en-IN')}{' '}
                         <span className="text-muted-foreground">
                           / {event.capacity.toLocaleString('en-IN')}
@@ -218,10 +222,10 @@ export function EventPerformanceWidget({
                           <span className="text-caption text-muted-foreground">—</span>
                         )}
                       </td>
-                      <td className="px-3 py-3 font-medium tabular-nums whitespace-nowrap text-foreground">
+                      <td className="whitespace-nowrap px-3 py-3 font-medium tabular-nums text-foreground">
                         {canViewFinance ? formatMoney(event.revenue_minor) : 'Restricted'}
                       </td>
-                      <td className="px-3 py-3 text-caption tabular-nums whitespace-nowrap text-muted-foreground">
+                      <td className="whitespace-nowrap px-3 py-3 text-caption tabular-nums text-muted-foreground">
                         {funnel ? (
                           <span>
                             <strong className="text-foreground">{funnel.bookings_paid}</strong> /{' '}
@@ -232,7 +236,7 @@ export function EventPerformanceWidget({
                           '—'
                         )}
                       </td>
-                      <td className="px-card py-3 text-right whitespace-nowrap">
+                      <td className="whitespace-nowrap px-card py-3 text-right">
                         <Link
                           href={`/dashboard/events/${event.id}/analytics`}
                           className="inline-flex items-center gap-1 text-caption font-medium text-primary hover:underline"

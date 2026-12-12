@@ -12,18 +12,19 @@ import { redirect } from 'next/navigation';
  * It lands on the ticket picker with the selection intact; one press of
  * Continue raises the sheet.
  */
-export default function LoginRedirect({
+export default async function LoginRedirect({
   params,
   searchParams,
 }: {
-  params: { eventId: string };
-  searchParams: Record<string, string | string[] | undefined>;
+  params: Promise<{ eventId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const { eventId } = await params;
   const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(searchParams)) {
+  for (const [key, value] of Object.entries(await searchParams)) {
     if (typeof value === 'string') query.set(key, value);
     else if (Array.isArray(value) && value[0]) query.set(key, value[0]);
   }
   const suffix = query.toString();
-  redirect(`/booking/${params.eventId}${suffix ? `?${suffix}` : ''}`);
+  redirect(`/booking/${eventId}${suffix ? `?${suffix}` : ''}`);
 }

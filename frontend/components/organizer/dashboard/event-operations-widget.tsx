@@ -2,15 +2,14 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { AlertTriangle, ArrowRight, CalendarClock, Clock, Receipt, Users } from 'lucide-react';
 import {
-  AlertTriangle,
-  ArrowRight,
-  CalendarClock,
-  Clock,
-  Receipt,
-  Users,
-} from 'lucide-react';
-import { EmptyState, ErrorState, Panel, Skeleton, StatusPill } from '@/components/organizer/primitives';
+  EmptyState,
+  ErrorState,
+  Panel,
+  Skeleton,
+  StatusPill,
+} from '@/components/organizer/primitives';
 import { StatusBadge } from '@/components/organizer/status-badge';
 import { formatMoney } from '@/lib/discovery/format';
 import type { EventRow } from '@/lib/api/organizer';
@@ -70,10 +69,7 @@ export function EventOperationsWidget({
     () =>
       scopedEvents.filter(
         (e) =>
-          e.status === 'live' &&
-          Date.parse(e.starts_at) >= nowMs &&
-          e.capacity > 0 &&
-          e.sold === 0,
+          e.status === 'live' && Date.parse(e.starts_at) >= nowMs && e.capacity > 0 && e.sold === 0,
       ),
     [scopedEvents, nowMs],
   );

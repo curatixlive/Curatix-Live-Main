@@ -43,9 +43,7 @@ export function SalesPerformanceWidget({
   canViewAnalytics: boolean;
 }) {
   const financeAllowed = canViewFinance && !eventAnalytics?.finance_hidden;
-  const [metric, setMetric] = React.useState<SeriesMetric>(
-    financeAllowed ? 'revenue' : 'tickets',
-  );
+  const [metric, setMetric] = React.useState<SeriesMetric>(financeAllowed ? 'revenue' : 'tickets');
 
   React.useEffect(() => {
     if (!financeAllowed && metric === 'revenue') {
@@ -93,9 +91,7 @@ export function SalesPerformanceWidget({
     [metric],
   );
 
-  const rangeLabel = customRange
-    ? `${customRange.from} to ${customRange.to}`
-    : `Last ${days} days`;
+  const rangeLabel = customRange ? `${customRange.from} to ${customRange.to}` : `Last ${days} days`;
 
   return (
     <Panel className="h-full">

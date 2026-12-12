@@ -92,8 +92,7 @@ export function computeSalesVelocity(input: {
   const windowDays = windowPoints.length;
   const totalInWindow = windowPoints.reduce((sum, pt) => sum + Math.max(0, pt.value), 0);
   const activeDaysCount = windowPoints.filter((pt) => pt.value > 0).length;
-  const avgDailySales =
-    windowDays > 0 ? Math.round((totalInWindow / windowDays) * 10) / 10 : 0;
+  const avgDailySales = windowDays > 0 ? Math.round((totalInWindow / windowDays) * 10) / 10 : 0;
 
   const remainingInventory = Math.max(0, input.capacity - input.sold);
   const pctCapacitySold =
@@ -176,12 +175,9 @@ export function computeSalesFunnel(input: {
 
     const viewToCartPct =
       views !== null && views > 0 ? Math.round((started / views) * 1000) / 10 : null;
-    const viewDropPct =
-      viewToCartPct !== null ? Math.round((100 - viewToCartPct) * 10) / 10 : null;
-    const checkoutCvr =
-      started > 0 ? Math.round((completed / started) * 1000) / 10 : null;
-    const abandonPct =
-      started > 0 ? Math.round((abandoned / started) * 1000) / 10 : null;
+    const viewDropPct = viewToCartPct !== null ? Math.round((100 - viewToCartPct) * 10) / 10 : null;
+    const checkoutCvr = started > 0 ? Math.round((completed / started) * 1000) / 10 : null;
+    const abandonPct = started > 0 ? Math.round((abandoned / started) * 1000) / 10 : null;
 
     return {
       scopeLabel: input.selectedEvent.title,
@@ -351,9 +347,7 @@ export function summarizeTicketCategories(input: {
       const remainingBookings = Math.max(0, totalGroupCapacity - soldGroupBookings);
       const remainingAttendees = Math.max(0, tier.available);
       const pctSold =
-        totalAttendeeCap > 0
-          ? Math.round((attendeesCovered / totalAttendeeCap) * 1000) / 10
-          : null;
+        totalAttendeeCap > 0 ? Math.round((attendeesCovered / totalAttendeeCap) * 1000) / 10 : null;
 
       rows.push({
         id: tier.id,
@@ -380,8 +374,7 @@ export function summarizeTicketCategories(input: {
 
     const sold = stat?.sold ?? tier.sold;
     const remaining = Math.max(0, tier.available);
-    const pctSold =
-      tier.quantity > 0 ? Math.round((sold / tier.quantity) * 1000) / 10 : null;
+    const pctSold = tier.quantity > 0 ? Math.round((sold / tier.quantity) * 1000) / 10 : null;
 
     rows.push({
       id: tier.id,
@@ -411,8 +404,7 @@ export function summarizeTicketCategories(input: {
   const rawIds = new Set(input.rawTiers.map((t) => t.id));
   for (const stat of input.tierAnalytics) {
     if (rawIds.has(stat.id)) continue;
-    const pctSold =
-      stat.quantity > 0 ? Math.round((stat.sold / stat.quantity) * 1000) / 10 : null;
+    const pctSold = stat.quantity > 0 ? Math.round((stat.sold / stat.quantity) * 1000) / 10 : null;
     rows.push({
       id: stat.id,
       ticketKind: 'custom',
@@ -451,9 +443,7 @@ export type SettlementsSummary = {
   nextReleaseAt: string | null;
 };
 
-export function summarizeSettlements(
-  rows: readonly OrganizerSettlement[],
-): SettlementsSummary {
+export function summarizeSettlements(rows: readonly OrganizerSettlement[]): SettlementsSummary {
   let grossTotal = 0;
   let platformFeeTotal = 0;
   let refundsTotal = 0;
@@ -562,7 +552,8 @@ export function deriveBusinessInsights(input: {
   // 2. Failed settlements
   if (input.canViewFinance) {
     const failedSettlements = input.settlements.filter(
-      (s) => s.status === 'failed' && (!input.selectedEvent || s.event_id === input.selectedEvent.id),
+      (s) =>
+        s.status === 'failed' && (!input.selectedEvent || s.event_id === input.selectedEvent.id),
     );
     if (failedSettlements.length > 0) {
       const owed = failedSettlements.reduce((s, r) => s + Math.max(0, r.net), 0);
@@ -593,7 +584,9 @@ export function deriveBusinessInsights(input: {
       severity: 'warning',
       title: `${matchingRefunds.length} refund request${matchingRefunds.length === 1 ? '' : 's'} awaiting decision`,
       explanation: `Customers requested refunds${input.selectedEvent ? ` for ${input.selectedEvent.title}` : ''}. Approve or decline with a clear reason.`,
-      metric: input.canViewFinance ? formatMoney(totalPendingMinor) : `${matchingRefunds.length} open`,
+      metric: input.canViewFinance
+        ? formatMoney(totalPendingMinor)
+        : `${matchingRefunds.length} open`,
       href: '/dashboard/refunds',
       actionLabel: 'Review requests',
     });
@@ -602,11 +595,7 @@ export function deriveBusinessInsights(input: {
   // 4. Upcoming live events with zero or low sales
   const fourteenDaysMs = nowMs + 14 * 86_400_000;
   const zeroSaleLive = filteredEvents.filter(
-    (e) =>
-      e.status === 'live' &&
-      Date.parse(e.starts_at) > nowMs &&
-      e.capacity > 0 &&
-      e.sold === 0,
+    (e) => e.status === 'live' && Date.parse(e.starts_at) > nowMs && e.capacity > 0 && e.sold === 0,
   );
   if (zeroSaleLive.length > 0) {
     const soonest = zeroSaleLive[0];
@@ -669,10 +658,7 @@ export function deriveBusinessInsights(input: {
   } else {
     const sellingFastEvent = filteredEvents.find(
       (e) =>
-        e.status === 'live' &&
-        e.capacity > 0 &&
-        e.sold < e.capacity &&
-        e.sold / e.capacity >= 0.85,
+        e.status === 'live' && e.capacity > 0 && e.sold < e.capacity && e.sold / e.capacity >= 0.85,
     );
     if (sellingFastEvent) {
       const left = sellingFastEvent.capacity - sellingFastEvent.sold;
@@ -715,7 +701,12 @@ export function deriveBusinessInsights(input: {
   }
 
   // 7. Repeat customer activity
-  if (!input.selectedEvent && input.audience && input.audience.repeat_pct != null && input.audience.repeat_customers > 0) {
+  if (
+    !input.selectedEvent &&
+    input.audience &&
+    input.audience.repeat_pct != null &&
+    input.audience.repeat_customers > 0
+  ) {
     list.push({
       id: 'repeat-customers',
       severity: 'info',

@@ -22,7 +22,7 @@ nothing below is a measured claim about another product's current UI.
 ## 1. The content studio (Homepage)
 
 **What works.** Sanity and Contentful both make the left rail a real
-*navigator*: selecting a document type replaces the editing pane. The rail is
+_navigator_: selecting a document type replaces the editing pane. The rail is
 the table of contents, the pane is the document.
 
 **What does not.** A rail that highlights an item and then scrolls one long
@@ -73,7 +73,7 @@ The name leads; the route and search term are the quiet second line.
 
 ## 3. Per-entity analytics
 
-**What works.** PostHog and Stripe both put an *entity selector* at the top of
+**What works.** PostHog and Stripe both put an _entity selector_ at the top of
 an analytics view rather than making you navigate to the entity first. The
 selection lives in the URL, so a view is a link.
 
@@ -94,7 +94,7 @@ asked about is how one row's number gets read as the platform's.
 
 ## 4. Health and status
 
-**What works.** Vercel separates *probed* from *configured* and never shows a
+**What works.** Vercel separates _probed_ from _configured_ and never shows a
 green tick for something it did not contact.
 
 **Already true here, and it is the console's best screen.** Database and cache
@@ -116,7 +116,7 @@ and never fails as a whole because one entry is odd.
 
 **What does not.** Ours 500ed permanently. `actor_id` is a CharField so the
 trail outlives the account; it was fed into a UUID `id__in` lookup, and Django
-raises while *building* that query. One non-UUID actor took the page down and
+raises while _building_ that query. One non-UUID actor took the page down and
 kept it down, because audit rows are append-only.
 
 **Taken (done).** Unparseable actors are skipped and resolve to no email. The
@@ -158,7 +158,7 @@ Default-visible widths after the pass: Bookings 1080 -> 910px, Payments
 
 ## 7. The through-line
 
-The organizer research ended on *prose standing in for structure*. The console's
+The organizer research ended on _prose standing in for structure_. The console's
 version is different and worse:
 
 > **Controls that describe an action they do not perform.**

@@ -22,7 +22,11 @@ import {
   moveWidgetInOrder,
   toggleWidgetVisibility,
 } from '@/lib/organizer/dashboard-layout';
-import { type CustomDateRange, type DatePresetDays, istToday } from '@/lib/organizer/dashboard-metrics';
+import {
+  type CustomDateRange,
+  type DatePresetDays,
+  istToday,
+} from '@/lib/organizer/dashboard-metrics';
 import { openPicker } from '@/lib/utils/open-picker';
 import { cn } from '@/lib/utils/cn';
 

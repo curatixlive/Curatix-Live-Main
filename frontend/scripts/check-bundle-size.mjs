@@ -77,7 +77,8 @@ if (Object.keys(pages).length > 0) {
       for (const f of chunkFiles) {
         if (f.startsWith('webpack-') || f.startsWith('main-app-') || f.startsWith('framework-')) {
           baseGz += gzipKb(join('static', 'chunks', f));
-          baseRaw += (statSync(join(staticChunksDir, f), { throwIfNoEntry: false })?.size ?? 0) / 1024;
+          baseRaw +=
+            (statSync(join(staticChunksDir, f), { throwIfNoEntry: false })?.size ?? 0) / 1024;
         }
       }
     }

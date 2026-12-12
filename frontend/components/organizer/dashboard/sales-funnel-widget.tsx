@@ -93,9 +93,7 @@ export function SalesFunnelWidget({
                 <Filter className="size-3 shrink-0 text-muted-foreground" aria-hidden />
                 Checkout conversion:{' '}
                 <strong className="tabular-nums">
-                  {funnel.checkoutConversionPct === null
-                    ? '—'
-                    : `${funnel.checkoutConversionPct}%`}
+                  {funnel.checkoutConversionPct === null ? '—' : `${funnel.checkoutConversionPct}%`}
                 </strong>
               </span>
               {funnel.viewsTracked && funnel.overallConversionPct !== null ? (
@@ -141,10 +139,7 @@ export function SalesFunnelWidget({
                     </div>
 
                     {stage.count !== null ? (
-                      <ProgressBar
-                        value={ratio}
-                        aria-label={`${stage.label}: ${stage.count}`}
-                      />
+                      <ProgressBar value={ratio} aria-label={`${stage.label}: ${stage.count}`} />
                     ) : null}
 
                     {stage.note ? (

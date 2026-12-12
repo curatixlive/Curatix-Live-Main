@@ -306,7 +306,16 @@ test.describe('the booking funnel', () => {
     // ACCESSIBLE name is "₹1,008.99 Pay" — matching the visible "₹… | Pay"
     // finds nothing, which is how this took the not-configured branch on a
     // deployment that was perfectly configured.
-    const hasKey = (await main.getByRole('button', { name: /₹[\d,.]+\s+Pay$/ }).count()) > 0;
+    //
+    // WAIT for one of the two outcomes before deciding which one this is.
+    // `count()` does not auto-wait, and the order summary paints before the pay
+    // control does — so counting at once read 0 on a configured deployment, took
+    // the not-configured branch, and failed CI intermittently on a perfectly
+    // healthy build.
+    const payButton = main.getByRole('button', { name: /₹[\d,.]+\s+Pay$/ });
+    const notConfigured = main.getByText('Payment provider not configured');
+    await expect(payButton.or(notConfigured).first()).toBeVisible({ timeout: 20_000 });
+    const hasKey = (await payButton.count()) > 0;
     if (hasKey) {
       // With a key, the SDK must NOT have been fetched before the press.
       const before = await page.evaluate(() => typeof window.Razorpay);

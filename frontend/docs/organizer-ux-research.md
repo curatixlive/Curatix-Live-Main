@@ -20,7 +20,7 @@ claim about another product's current UI.
 ## 1. The dashboard home
 
 **What works.** Stripe opens on one number with a trend, not a grid of equals.
-Linear opens on *your* assigned work. Both answer a single question before
+Linear opens on _your_ assigned work. Both answer a single question before
 offering breadth.
 
 **What does not.** Eventbrite-style dashboards that give attention, sales,

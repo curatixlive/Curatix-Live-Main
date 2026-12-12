@@ -71,7 +71,9 @@ export function BusinessOverviewWidget({
     : (overview?.conversion_pct ?? null);
 
   const monthDelta =
-    !isSingleEvent && earnings?.month_change_pct !== null && earnings?.month_change_pct !== undefined
+    !isSingleEvent &&
+    earnings?.month_change_pct !== null &&
+    earnings?.month_change_pct !== undefined
       ? {
           value: earnings.month_change_pct,
           label: `month (${earnings.comparison_days}d) vs prior`,
@@ -79,7 +81,9 @@ export function BusinessOverviewWidget({
       : null;
 
   const bookingsDelta =
-    !isSingleEvent && overview?.bookings_change_pct !== null && overview?.bookings_change_pct !== undefined
+    !isSingleEvent &&
+    overview?.bookings_change_pct !== null &&
+    overview?.bookings_change_pct !== undefined
       ? {
           value: overview.bookings_change_pct,
           label: 'today vs yesterday',
@@ -186,9 +190,7 @@ export function BusinessOverviewWidget({
               }
               icon={<Ticket className="size-4" aria-hidden />}
               href={
-                selectedEvent
-                  ? `/dashboard/events?event=${selectedEvent.id}`
-                  : '/dashboard/events'
+                selectedEvent ? `/dashboard/events?event=${selectedEvent.id}` : '/dashboard/events'
               }
             />
 

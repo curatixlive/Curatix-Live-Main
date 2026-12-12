@@ -679,10 +679,12 @@ test.describe('the browse page', () => {
 
   test('shows no rating, interest count or verified badge anywhere', async ({ page }) => {
     await page.goto('/events');
-    await expect(page.locator('main')).not.toContainText(/interested|verified/i);
+    // `#main`, not `main`: the page can briefly hold two <main> landmarks, and a
+    // bare tag selector then fails on strictness rather than on the claim.
+    await expect(page.locator('#main')).not.toContainText(/interested|verified/i);
     await expect(page.getByText(/\d+% booked|\d+ people/i)).toHaveCount(0);
     // ...and no card promises a checkout that doesn't exist yet.
-    await expect(page.locator('main')).not.toContainText(/Book tickets|Buy now/i);
+    await expect(page.locator('#main')).not.toContainText(/Book tickets|Buy now/i);
   });
 });
 

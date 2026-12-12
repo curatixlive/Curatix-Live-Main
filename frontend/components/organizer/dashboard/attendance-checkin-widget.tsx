@@ -80,9 +80,7 @@ export function AttendanceCheckinWidget({
       actions={
         <Link
           href={
-            selectedEvent
-              ? `/dashboard/check-in?event=${selectedEvent.id}`
-              : '/dashboard/check-in'
+            selectedEvent ? `/dashboard/check-in?event=${selectedEvent.id}` : '/dashboard/check-in'
           }
           className="inline-flex shrink-0 items-center gap-1 text-caption font-medium text-primary underline-offset-4 hover:underline"
         >
@@ -113,7 +111,9 @@ export function AttendanceCheckinWidget({
               />
 
               <DashboardMetricTile
-                icon={<CheckCircle2 className="size-3.5 text-success-subtle-foreground" aria-hidden />}
+                icon={
+                  <CheckCircle2 className="size-3.5 text-success-subtle-foreground" aria-hidden />
+                }
                 label="Checked in"
                 value={checkedIn.toLocaleString('en-IN')}
                 subtext={

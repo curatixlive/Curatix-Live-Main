@@ -26,11 +26,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RefundDetailPage({ params }: { params: { id: string } }) {
+export default async function RefundDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pt-4 sm:px-6">
-        <RefundDetail requestId={params.id} />
+        <RefundDetail requestId={id} />
       </div>
     </div>
   );

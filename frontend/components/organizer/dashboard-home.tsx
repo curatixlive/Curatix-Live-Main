@@ -189,7 +189,9 @@ export function DashboardHome() {
   const canViewFinance = React.useMemo(() => {
     if (isOrganizer) return true;
     if (selectedCoHost) {
-      return Boolean(selectedCoHost.permissions.finance) && !eventAnalyticsQuery.data?.finance_hidden;
+      return (
+        Boolean(selectedCoHost.permissions.finance) && !eventAnalyticsQuery.data?.finance_hidden
+      );
     }
     return false;
   }, [isOrganizer, selectedCoHost, eventAnalyticsQuery.data?.finance_hidden]);
@@ -292,8 +294,12 @@ export function DashboardHome() {
           <SalesPerformanceWidget
             selectedEvent={selectedEvent}
             eventAnalytics={eventAnalyticsQuery.data}
-            eventAnalyticsLoading={Boolean(selectedEvent && canViewAnalytics) && eventAnalyticsQuery.isPending}
-            eventAnalyticsError={Boolean(selectedEvent && canViewAnalytics) && eventAnalyticsQuery.isError}
+            eventAnalyticsLoading={
+              Boolean(selectedEvent && canViewAnalytics) && eventAnalyticsQuery.isPending
+            }
+            eventAnalyticsError={
+              Boolean(selectedEvent && canViewAnalytics) && eventAnalyticsQuery.isError
+            }
             onRetryEventAnalytics={() => void eventAnalyticsQuery.refetch()}
             days={days}
             customRange={customRange}
@@ -315,9 +321,7 @@ export function DashboardHome() {
                 : funnelQuery.isPending
             }
             error={
-              selectedEvent && canViewAnalytics
-                ? eventAnalyticsQuery.isError
-                : funnelQuery.isError
+              selectedEvent && canViewAnalytics ? eventAnalyticsQuery.isError : funnelQuery.isError
             }
             onRetry={() =>
               void (selectedEvent ? eventAnalyticsQuery.refetch() : funnelQuery.refetch())

@@ -637,7 +637,7 @@ function GenderChoices({
  * with no discounted phase. Stacked rather than side by side so the whole
  * schedule is readable at once on a phone, with no sideways scroll.
  */
-function PricingSchedule({ tier }: { tier: TicketTier }) {
+export function PricingSchedule({ tier }: { tier: TicketTier }) {
   // `now` starts null so the server and first client render agree; an ended
   // phase is dropped on the first tick after mount.
   const [now, setNow] = React.useState<number | null>(null);
@@ -699,7 +699,7 @@ function PricingSchedule({ tier }: { tier: TicketTier }) {
  * row for the price the current quantity pays is marked "Current". Absent for a
  * tier with no group prices.
  */
-function GroupLadder({ tier, quantity }: { tier: TicketTier; quantity: number }) {
+export function GroupLadder({ tier, quantity }: { tier: TicketTier; quantity: number }) {
   // A group price is only worth listing if it beats what a single ticket costs
   // right now (a live early-bird can already be cheaper than a group price), and
   // it is only "Current" when it is the price actually charged.
