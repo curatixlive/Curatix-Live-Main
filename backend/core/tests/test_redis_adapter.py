@@ -20,6 +20,11 @@ from core.adapters.redis.adapter import RedisCacheAdapter
 
 @pytest.fixture
 def redis_cache() -> RedisCacheAdapter:
+    # No Redis configured (a laptop run without docker-compose) is "cannot run
+    # this test", not "this test failed" — erroring five times buried real
+    # failures. CI always provides REDIS_URL, so it still runs there.
+    if not settings.REDIS_URL:
+        pytest.skip("REDIS_URL is not set; this test needs a live Redis")
     return RedisCacheAdapter(url=settings.REDIS_URL)
 
 
