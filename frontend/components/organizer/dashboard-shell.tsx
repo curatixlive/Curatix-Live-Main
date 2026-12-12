@@ -85,6 +85,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const isCoHost = (coHosted.data ?? []).length > 0;
   const coHostResolved = isOrganizer || !coHosted.isPending;
   const { collapsed, ready, toggle } = useSidebar();
+  // The wizard's mobile preview frames the preview page in an iframe; inside
+  // that frame the page must be bare, with none of the dashboard around it.
+  const [framed, setFramed] = React.useState(false);
+  React.useLayoutEffect(() => {
+    setFramed(
+      window.self !== window.top &&
+        window.location.pathname === '/dashboard/events/preview' &&
+        new URLSearchParams(window.location.search).get('embed') === '1',
+    );
+  }, []);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
 
   // A drawer that stays open over the page you just asked for is the most
@@ -137,6 +147,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   // page that is itself a layout. One route qualifies today; the set is named
   // rather than inlined so the next one is a line here instead of a condition
   // grown inside the JSX.
+  if (framed) return <div className="min-h-dvh bg-background">{children}</div>;
+
   const bleed = FULL_BLEED_ROUTES.has(pathname);
   const wizardRoute = isOrganizerWizardRoute(pathname);
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useTheme } from '@/lib/theme/theme-provider';
+import { Sun, Moon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils/cn';
 
@@ -41,8 +42,42 @@ import { cn } from '@/lib/utils/cn';
  * `Button`'s `ghost` variant unmodified, which is exactly right for chrome you
  * set once — so there is nothing to restyle here beyond the pill radius.
  */
-export function ThemeToggle({ className }: { className?: string }) {
+export function ThemeToggle({
+  className,
+  variant = 'scene',
+}: {
+  className?: string;
+  variant?: 'scene' | 'pill';
+}) {
   const { resolvedTheme, toggle } = useTheme();
+  if (variant === 'pill') {
+    // A sliding pill: sun and moon sit on a track and a knob glides under the
+    // active one. Keyed off the `dark` class like the scene, so it is right on
+    // first paint with no hydration mismatch. Fits the dark organizer header.
+    return (
+      <button
+        type="button"
+        onClick={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          toggle({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+        }}
+        className={cn(
+          'inline-flex shrink-0 items-center rounded-full py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400',
+          className,
+        )}
+        aria-label={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
+      >
+        <span
+          aria-hidden
+          className="relative flex h-9 w-[4.5rem] items-center rounded-full bg-white/15 p-1"
+        >
+          <span className="absolute left-1 top-1 size-7 rounded-full bg-white shadow-sm transition-transform duration-base ease-out motion-reduce:transition-none dark:translate-x-9 dark:bg-violet-500" />
+          <Sun className="relative z-[1] size-4 flex-1 text-violet-700 transition-colors duration-base dark:text-white/60" />
+          <Moon className="relative z-[1] size-4 flex-1 text-white/60 transition-colors duration-base dark:text-white" />
+        </span>
+      </button>
+    );
+  }
   return (
     <Button
       variant="ghost"

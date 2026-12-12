@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { Eye } from 'lucide-react';
+import { Eye, Monitor, Smartphone } from 'lucide-react';
+import { cn } from '@/lib/utils/cn';
 import { EventPageBody } from '@/components/event/event-page-body';
 import type { EventContent } from '@/lib/api/event-content';
 import { draftToPreview } from '@/lib/organizer/wizard/preview-event';
@@ -46,6 +47,14 @@ import type { Draft } from '@/lib/organizer/wizard/model';
 /** The viewport the preview pretends to be — past the `lg` (1024px) breakpoint
  *  where the ticket rail becomes sticky, so the two-column page is what shows. */
 const PREVIEW_WIDTH = 1180;
+
+/** The phone the mobile preview pretends to be: a real 390 x 780 viewport inside
+ *  an iframe, so every breakpoint resolves exactly as it would on a handset. */
+const PHONE_WIDTH = 390;
+const PHONE_HEIGHT = 780;
+const PHONE_BEZEL = 8;
+
+type Device = 'laptop' | 'mobile';
 
 /** The tallest the pane gets while zoomed on one field's counterpart. */
 const ZOOM_HEIGHT = 420;
@@ -109,11 +118,15 @@ export function LivePreview({
   draft,
   organizationName,
   content: extraContent,
+  mobileSrc,
 }: {
   draft: Draft;
   organizationName: string;
   content?: Partial<EventContent>;
+  /** The embeddable preview page. When given, a laptop / mobile switch appears. */
+  mobileSrc?: string;
 }) {
+  const [device, setDevice] = React.useState<Device>('laptop');
   /**
    * `now` is pinned per render pass rather than read on every call inside the
    * mapper, so the phase badge, the countdown and the derived "from" price all
@@ -154,6 +167,9 @@ export function LivePreview({
   }, [event, tiers, content]);
 
   const scale = width ? Math.min(1, width / PREVIEW_WIDTH) : null;
+  const phoneOuterWidth = PHONE_WIDTH + PHONE_BEZEL * 2;
+  const phoneOuterHeight = PHONE_HEIGHT + PHONE_BEZEL * 2;
+  const phoneScale = width ? Math.min(1, width / phoneOuterWidth) : null;
 
   // ── ZOOM TO WHAT IS BEING EDITED ──────────────────────────────────────────
   // Focus decides the target, so it follows the cursor with no wiring in any
@@ -193,10 +209,13 @@ export function LivePreview({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="inline-flex items-center gap-1.5 text-caption uppercase tracking-wide text-foreground-subtle">
-        <Eye className="size-3.5" aria-hidden />
-        Preview — the page as attendees will see it
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="inline-flex items-center gap-1.5 text-caption uppercase tracking-wide text-foreground-subtle">
+          <Eye className="size-3.5" aria-hidden />
+          Preview — the page as attendees will see it
+        </p>
+        {mobileSrc ? <DeviceSwitch device={device} onChange={setDevice} /> : null}
+      </div>
 
       {/* A PICTURE of a page, not a page. Nothing inside is a real
           destination, so `inert` keeps a keyboard from walking into a scaled
@@ -206,11 +225,45 @@ export function LivePreview({
           Review step's checklist, not a duplicate of the page read aloud. */}
       <div
         ref={frame}
-        className="overflow-hidden rounded-xl border border-border bg-background"
-        role="img"
-        aria-label={`Preview of the event page for ${event.title}`}
+        className={cn(
+          'overflow-hidden rounded-xl border border-border',
+          device === 'mobile' ? 'bg-muted' : 'bg-background',
+        )}
+        role={device === 'mobile' ? undefined : 'img'}
+        aria-label={
+          device === 'mobile' ? undefined : `Preview of the event page for ${event.title}`
+        }
       >
+        {device === 'mobile' && mobileSrc ? (
+          <div
+            className="mx-auto"
+            style={{
+              height: phoneOuterHeight * (phoneScale ?? 1),
+              width: phoneOuterWidth * (phoneScale ?? 1),
+            }}
+          >
+            <div
+              className="rounded-[2.25rem] bg-ink-900"
+              style={{
+                width: phoneOuterWidth,
+                height: phoneOuterHeight,
+                padding: PHONE_BEZEL,
+                transform: phoneScale ? `scale(${phoneScale})` : undefined,
+                transformOrigin: 'top left',
+              }}
+            >
+              <iframe
+                title={`Mobile preview of ${event.title}`}
+                src={mobileSrc}
+                width={PHONE_WIDTH}
+                height={PHONE_HEIGHT}
+                className="block rounded-[1.75rem] bg-background"
+              />
+            </div>
+          </div>
+        ) : null}
         <div
+          hidden={device === 'mobile'}
           style={
             scale
               ? { height: zoom ? ZOOM_HEIGHT : innerHeight * scale, transition: 'height 250ms' }
@@ -250,6 +303,45 @@ export function LivePreview({
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** A sliding two-way switch: the knob glides under the chosen device. */
+function DeviceSwitch({ device, onChange }: { device: Device; onChange: (next: Device) => void }) {
+  const options: { id: Device; label: string; Icon: typeof Monitor }[] = [
+    { id: 'laptop', label: 'Laptop', Icon: Monitor },
+    { id: 'mobile', label: 'Mobile', Icon: Smartphone },
+  ];
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Preview device"
+      className="relative flex shrink-0 rounded-full bg-muted p-1"
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-background shadow-sm transition-transform duration-base ease-out motion-reduce:transition-none',
+          device === 'mobile' && 'translate-x-full',
+        )}
+      />
+      {options.map(({ id, label, Icon }) => (
+        <button
+          key={id}
+          type="button"
+          role="radio"
+          aria-checked={device === id}
+          onClick={() => onChange(id)}
+          className={cn(
+            'relative z-[1] inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-caption font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            device === id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <Icon className="size-4" aria-hidden />
+          {label}
+        </button>
+      ))}
     </div>
   );
 }

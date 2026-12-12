@@ -360,6 +360,12 @@ export function EventWizard({
   }, []);
 
   const livePreviewContent = React.useMemo(() => ({ slots: sessions }), [sessions]);
+  // The mobile preview is the real preview page in a 390px iframe (so the
+  // breakpoints are a phone's), kept in step with the draft through storage events.
+  const previewEventId = existing?.event.id ?? (draft.eventId || null);
+  const mobilePreviewSrc = `/dashboard/events/preview?embed=1${
+    previewEventId ? `&eventId=${encodeURIComponent(previewEventId)}` : ''
+  }`;
 
   /**
    * PREVIEW OPENS A TAB, with an inline drawer fallback if popups are blocked.
@@ -1208,6 +1214,7 @@ export function EventWizard({
               draft={draft}
               organizationName={orgs.find((org) => org.id === draft.organizationId)?.name ?? ''}
               content={livePreviewContent}
+              mobileSrc={mobilePreviewSrc}
             />
           </div>
         </aside>
@@ -1220,6 +1227,7 @@ export function EventWizard({
             draft={draft}
             organizationName={orgs.find((org) => org.id === draft.organizationId)?.name ?? ''}
             content={livePreviewContent}
+            mobileSrc={mobilePreviewSrc}
           />
           <Button
             variant="outline"

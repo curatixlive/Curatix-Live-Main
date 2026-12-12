@@ -59,6 +59,19 @@ export default function EventPreviewPage() {
   // `?eventId=` picks the edit draft's key; absent means the new-event draft.
   // Same suffix rule as the wizard — two pieces of work, two keys.
   const eventId = params?.get('eventId') ?? null;
+  // Framed inside the wizard's phone preview: no banner, and it follows edits.
+  const embedded = params?.get('embed') === '1';
+  const [reloadTick, setReloadTick] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!embedded || !user) return;
+    const key = draftStorageKey(user.id, eventId);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === key) setReloadTick((tick) => tick + 1);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [embedded, user, eventId]);
 
   // `restoreDraft` discards a saved draft whose organisation is not among the
   // ones passed here, so the account's real list is needed — an empty list
@@ -124,7 +137,7 @@ export default function EventPreviewPage() {
     return () => {
       cancelled = true;
     };
-  }, [status, user, eventId, organizationsReady, ownedIds]);
+  }, [status, user, eventId, organizationsReady, ownedIds, reloadTick]);
 
   if (status === 'unknown') return <Shell>Loading…</Shell>;
   if (status !== 'authenticated') return <Shell>Sign in to preview this event.</Shell>;
@@ -152,9 +165,11 @@ export default function EventPreviewPage() {
       {/* SAYS WHAT IT IS. Without it this is indistinguishable from the live
           page, and somebody would reasonably conclude the event was already
           published. */}
-      <p className="bg-ink-900 px-4 py-2 text-center text-caption font-medium text-white">
-        Preview — the page as attendees will see it. Nothing here is live.
-      </p>
+      {embedded ? null : (
+        <p className="bg-ink-900 px-4 py-2 text-center text-caption font-medium text-white">
+          Preview — the page as attendees will see it. Nothing here is live.
+        </p>
+      )}
       <EventPageBody event={event} tiers={tiers} content={content} preview />
     </div>
   );
