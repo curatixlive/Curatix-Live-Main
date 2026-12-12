@@ -12,7 +12,13 @@ import {
   tierQuantityFor,
 } from '@/lib/booking/selection';
 import { formatFromPrice } from '@/lib/discovery/format';
-import { groupBandAt, nextGroupBand, unitPriceAt, unitPriceFor } from '@/lib/discovery/tiers';
+import {
+  eligibleBands,
+  groupBandAt,
+  nextGroupBand,
+  unitPriceAt,
+  unitPriceFor,
+} from '@/lib/discovery/tiers';
 import { cn } from '@/lib/utils/cn';
 import { useBooking } from './booking-context';
 import { pricingSchedule } from '@/lib/booking/pricing-schedule';
@@ -280,6 +286,8 @@ function TierRow({
         {phase && !disabled ? <PhaseNotes phase={phase} nextPrice={tier.next_price} /> : null}
 
         <PricingSchedule tier={tier} />
+
+        <GroupLadder tier={tier} quantity={quantity} />
 
         {/* ── WHAT THE TIER IS ────────────────────────────────────────────
             The organiser writes `description` and `perks`. A ticket here is not
@@ -672,6 +680,73 @@ function PricingSchedule({ tier }: { tier: TicketTier }) {
             </span>
           </li>
         ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * The group prices of a tier, one under another: "Group of 4", "Group of 6" …
+ * each with the per-ticket price and the order sizes it covers. A custom number
+ * of tickets is simply an order size between two groups, and it pays the nearest
+ * SMALLER group's price (5 tickets pay the group-of-4 price, 7 the group-of-6
+ * price), which is exactly what `groupBandAt` — and the server — decide. The
+ * row for the price the current quantity pays is marked "Current". Absent for a
+ * tier with no group prices.
+ */
+function GroupLadder({ tier, quantity }: { tier: TicketTier; quantity: number }) {
+  const bands = eligibleBands(tier);
+  if (bands.length === 0) return null;
+  const current = groupBandAt(tier, quantity);
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      <p className="text-caption font-semibold text-foreground">Group pricing</p>
+      <p className="-mt-1 text-caption text-muted-foreground">
+        Any other number of tickets gets the nearest smaller group&apos;s price per ticket.
+      </p>
+      <ul aria-label={`${tier.name} group pricing`} className="flex flex-col gap-2">
+        {bands.map((band, index) => {
+          const next = bands[index + 1];
+          const covers = next
+            ? next.min_quantity - band.min_quantity === 1
+              ? `${band.min_quantity} tickets`
+              : `${band.min_quantity}–${next.min_quantity - 1} tickets`
+            : `${band.min_quantity} or more tickets`;
+          const isCurrent = current?.min_quantity === band.min_quantity;
+          return (
+            <li
+              key={band.min_quantity}
+              aria-current={isCurrent ? 'true' : undefined}
+              className={cn(
+                'flex items-center justify-between gap-3 rounded-2xl border px-3 py-2',
+                isCurrent ? 'border-success/40 bg-success-subtle' : 'border-border bg-surface',
+              )}
+            >
+              <span className="flex min-w-0 flex-col">
+                <span
+                  className={cn(
+                    'text-body-sm font-semibold',
+                    isCurrent ? 'text-success-subtle-foreground' : 'text-foreground',
+                  )}
+                >
+                  Group of {band.min_quantity}
+                </span>
+                <span className="text-caption text-muted-foreground">{covers}</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                {isCurrent ? (
+                  <span className="rounded-full bg-success px-2 py-0.5 text-caption font-semibold text-success-foreground">
+                    Current
+                  </span>
+                ) : null}
+                <span className="text-body-sm font-semibold tabular-nums text-foreground">
+                  {formatFromPrice(band.price_minor)}
+                  <span className="text-caption font-normal text-muted-foreground"> / ticket</span>
+                </span>
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
