@@ -62,5 +62,7 @@ export function pricingSchedule(
       liveName === null && !rows.some((row) => row.state === 'current') ? 'current' : 'upcoming',
     regular: true,
   });
-  return rows;
+  // Only the regular price left (every discounted phase has ended): a ladder with
+  // one rung just repeats the price already on the row, so there is nothing to show.
+  return rows.length > 1 ? rows : [];
 }

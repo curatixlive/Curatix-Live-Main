@@ -35,9 +35,18 @@ describe('pricingSchedule', () => {
     expect(rows[1]!.note).toBe('First 40 tickets');
   });
 
-  it('drops a phase that has ended and marks regular as current', () => {
+  it('shows nothing once every discounted phase has ended', () => {
     const tier = { ...base, phases: [early] } as unknown as TicketTier;
+    expect(pricingSchedule(tier, fmt, Date.parse('2026-12-30'))).toEqual([]);
+  });
+
+  it('keeps a later phase when an earlier one has ended', () => {
+    const tier = { ...base, phases: [early, second] } as unknown as TicketTier;
     const rows = pricingSchedule(tier, fmt, Date.parse('2026-12-30'));
-    expect(rows.map((r) => [r.label, r.state])).toEqual([['Regular price', 'current']]);
+    expect(rows.map((r) => [r.label, r.state])).toEqual([
+      ['Phase 2', 'upcoming'],
+      // The server reports no live phase, so the regular price is what is charged.
+      ['Regular price', 'current'],
+    ]);
   });
 });
