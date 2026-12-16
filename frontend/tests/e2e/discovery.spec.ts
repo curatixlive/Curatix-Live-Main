@@ -396,6 +396,9 @@ test.describe('deep search', () => {
     // with the one word, not "Recent searches" — it sits inside a search
     // palette, so the second word was only ever restating the container.
     await page.goto('/');
+    // The location prompt opens on its own 2.5s timer and is a modal: if it
+    // arrives after the shortcut it swallows it. Let it have its turn first.
+    await dismissAutoOverlays(page);
     await page.keyboard.press('Control+k');
     await expect(page.getByRole('group', { name: 'Recent' })).toBeVisible();
     await expect(page.getByRole('option', { name: /comedy/i }).first()).toBeVisible();

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { Preview } from '@storybook/react';
+import type { Preview } from '@storybook/nextjs';
 import { fontClassNames } from '../lib/theme/fonts';
 import '../styles/globals.css';
 
