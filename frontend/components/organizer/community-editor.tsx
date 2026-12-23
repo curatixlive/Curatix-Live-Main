@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { organiserPath } from '@/lib/community/ref';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, Users } from 'lucide-react';
@@ -136,7 +137,7 @@ export function CommunityEditor() {
           </p>
         </div>
         <Button variant="outline" asChild className="shrink-0 gap-1.5">
-          <Link href={`/organizers/${organization.id}`} target="_blank">
+          <Link href={organiserPath({ id: organization.id })} target="_blank">
             View public page
             <ExternalLink className="size-4" aria-hidden />
           </Link>

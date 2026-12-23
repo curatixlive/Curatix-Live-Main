@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { organiserPath } from '@/lib/community/ref';
 import Link from 'next/link';
 import { KeyRound, ShieldCheck } from 'lucide-react';
 import { Button, Input } from '@/components/ui';
@@ -73,7 +74,7 @@ export function AccessGate() {
       </div>
       <p className="text-caption text-muted-foreground">
         No code?{' '}
-        <Link href={`/organizers/${event.organization_id}`} className="font-medium underline">
+        <Link href={organiserPath({ id: event.organization_id })} className="font-medium underline">
           Follow {event.organization_name}
         </Link>{' '}
         — followers are let in automatically.

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { organiserPath } from '@/lib/community/ref';
 import Link from 'next/link';
 import {
   Accessibility,
@@ -204,7 +205,7 @@ export function OrganizerCard({ event }: { event: EventDetail }) {
           {event.organization_name}
         </p>
       </div>
-      <Link href={`/organizers/${event.organization_id}`} className={ACTION_PILL}>
+      <Link href={organiserPath({ id: event.organization_id })} className={ACTION_PILL}>
         View community
       </Link>
     </div>

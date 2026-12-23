@@ -29,3 +29,19 @@ frontend/backend image first or together: old code does not read the new columns
 - `core/tests/test_redis_adapter.py` x5: needs a real Redis server (none running here).
 - `apps/events/tests/test_services.py::test_a_title_with_no_ascii_leaves_the_slug_empty`: the local test
   cluster is SQL_ASCII, so a Devanagari title cannot be stored; passes on a UTF-8 database.
+
+# Phase 1b: canonical URL switch
+
+- `middleware.ts` now matches `/organizers/:ref+` and `/organiser/:ref+`. One lookup against
+  `GET /organizations/{id}/community` (1.5s timeout, fails open) decides the target via the pure
+  `lib/community/redirect.ts`. Real 308s, query string kept, tab kept (`ratings` -> `reviews`).
+- Verified with curl against a production build + real Django: legacy -> 308; stale slug -> 308;
+  bare uuid (org has slug) -> 308; canonical -> 200; no loop; non-uuid / unknown id -> 404.
+  A bare uuid is canonical (200) only when the organiser has no slug.
+- `rel=canonical`, JSON-LD `url` and internal links (event page organiser link, access gate,
+  community editor) use `/organiser/{slug}-{uuid}`; event links carry only the uuid and take one 308 hop
+  (the event payload has no organiser slug).
+- `GET /organizations/sitemap` (public, edge cached; id, slug, updated_at only; organisers with at least one
+  public event) feeds `app/sitemap.ts`. Legacy URLs are not listed.
+- Rollback: revert the frontend commit; no schema change in 1b.
+- Not done: ESLint could not be run locally (plugin load error in this checkout, also on main); CI runs it.

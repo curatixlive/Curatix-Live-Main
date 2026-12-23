@@ -115,3 +115,19 @@ def test_community_query_budget_cold_then_warm(org, django_assert_max_num_querie
         assert client.get(url).status_code == 200
     with django_assert_max_num_queries(0):  # warm: served entirely from the cache
         assert client.get(url).status_code == 200
+
+
+def test_sitemap_lists_only_organisers_with_a_public_event_and_leaks_nothing(org, owner):
+    client = APIClient()
+    empty = client.get("/api/v1/organizations/sitemap")
+    assert empty.status_code == 200
+    assert empty.json()["data"] == []
+
+    _event(org, "Live one", EventStatus.LIVE)
+    _event(org, "Draft", EventStatus.DRAFT)
+    res = client.get("/api/v1/organizations/sitemap")
+    rows = res.json()["data"]
+    assert [r["id"] for r in rows] == [str(org.id)]
+    assert set(rows[0]) == {"id", "slug", "updated_at"}
+    assert "acc_TOPSECRET" not in res.content.decode()
+    assert "public" in res["Cache-Control"]

@@ -1,5 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { fetchEventSitemapSafe } from '@/lib/api/events';
+import { fetchOrganiserSitemapSafe } from '@/lib/api/community';
+import { organiserPath } from '@/lib/community/ref';
 import { fetchPerformerSitemapSafe } from '@/lib/api/performers';
 import { CATEGORIES } from '@/lib/discovery/categories';
 import { eventPath } from '@/lib/events/ref';
@@ -92,9 +94,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // In parallel: neither depends on the other, and this route is regenerated
   // on a long interval rather than per request, so the cost is paid once.
-  const [events, performers] = await Promise.all([
+  const [events, performers, organisers] = await Promise.all([
     fetchEventSitemapSafe(),
     fetchPerformerSitemapSafe(),
+    fetchOrganiserSitemapSafe(),
   ]);
 
   return [
@@ -126,6 +129,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(event.updated_at),
       changeFrequency: 'daily' as const,
       priority: 0.8,
+    })),
+
+    // Organiser profiles, at their CANONICAL `/organiser/{slug}-{id}` URL only
+    // (the legacy `/organizers/{id}` 308s there and must not be listed too).
+    ...organisers.map((org) => ({
+      url: `${SITE_URL}${organiserPath(org)}`,
+      lastModified: new Date(org.updated_at),
+      changeFrequency: 'weekly' as const,
+      priority: 0.6,
     })),
 
     // Published performer profiles. `weekly` rather than `daily`: a profile is

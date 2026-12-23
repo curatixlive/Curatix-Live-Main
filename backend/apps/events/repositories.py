@@ -469,6 +469,23 @@ class EventRepository(BaseRepository[Event]):
             qs = qs.filter(_over_at__lt=now).order_by("-starts_at", "-id")
         return qs.only(*_CARD_FIELDS)[:limit]
 
+    def list_organizations_for_sitemap(self, *, limit: int = SITEMAP_MAX_URLS) -> list[dict]:
+        """`{id, slug, updated_at}` for every organiser with at least one public event.
+
+        Same visibility predicate as the browse list (`_publicly_visible`), so the
+        sitemap never advertises a profile with nothing public on it. Freshest
+        event activity first so the cap keeps the live organisers.
+        """
+        from django.db.models import Max
+
+        return list(
+            self._publicly_visible()
+            .filter(organization__deleted_at__isnull=True)
+            .values("organization_id", "organization__slug")
+            .annotate(updated_at=Max("updated_at"))
+            .order_by("-updated_at", "organization_id")[:limit]
+        )
+
     def count_public_for_organization(self, organization_id: uuid.UUID | str) -> int:
         """How many events this organizer has put on sale, for their community page."""
         return self._publicly_visible().filter(organization_id=organization_id).count()

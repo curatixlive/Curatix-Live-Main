@@ -13,12 +13,9 @@ import { SITE_URL, pageMetadata } from '@/lib/seo/metadata';
  * `/organiser/{slug}-{uuid}` — the organiser's public profile (Phase 1a).
  *
  * The UUID is the identity: an old slug keeps resolving after a rename, and a
- * bare uuid works too. This route is ADDITIVE in 1a — the legacy
- * `/organizers/{id}` is still canonical and still answers 200; the canonical
- * switch and the redirect are a separate, approved step (1b).
- *
- * Until then this page declares the LEGACY URL as its canonical, so search
- * engines are never offered two competing pages for one organiser.
+ * bare uuid works too. This is the CANONICAL profile URL: `middleware.ts` 308s
+ * the legacy `/organizers/{id}` and any stale slug here, and this page's
+ * `rel=canonical` and structured data name the same URL.
  */
 type Params = { ref: string };
 
@@ -33,7 +30,7 @@ export async function generateMetadata(props: { params: Promise<Params> }): Prom
       `${org.name} — events and community`,
       (org.tagline || org.bio || `Upcoming and past events from ${org.name}.`).slice(0, 160),
     ),
-    alternates: { canonical: `${SITE_URL}/organizers/${org.id}` },
+    alternates: { canonical: `${SITE_URL}${organiserPath(org)}` },
   };
 }
 
@@ -64,7 +61,7 @@ export default async function OrganiserProfileLayout(props: {
       <JsonLd
         data={organizationJsonLd({
           name: org.name,
-          url: `${SITE_URL}/organizers/${org.id}`,
+          url: `${SITE_URL}${base}`,
           logo: org.logo_url || undefined,
           sameAs: [
             org.website,

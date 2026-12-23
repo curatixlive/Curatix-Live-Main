@@ -122,3 +122,22 @@ export const removeForumPost = (postId: string) =>
 export type ForumMe = { can_moderate: boolean; my_post_ids: string[] };
 export const fetchForumMe = (organizationId: string) =>
   api.get<ForumMe>(`/organizations/${encodeURIComponent(organizationId)}/forum/me`);
+
+export type OrganiserSitemapEntry = { id: string; slug: string; updated_at: string };
+
+/**
+ * Every organiser with a public event, for `app/sitemap.ts`. NEVER THROWS — an
+ * exception in `sitemap.ts` takes `/sitemap.xml` down entirely, which is worse
+ * than a sitemap with no organiser URLs.
+ */
+export async function fetchOrganiserSitemapSafe(): Promise<OrganiserSitemapEntry[]> {
+  try {
+    const page = await api.get<{ data: OrganiserSitemapEntry[] }>('/organizations/sitemap', {
+      auth: false,
+      next: { revalidate: 3600 },
+    });
+    return page.data ?? [];
+  } catch {
+    return [];
+  }
+}

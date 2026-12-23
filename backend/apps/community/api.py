@@ -52,6 +52,45 @@ class CommunityView(APIView):
         )
 
 
+class OrganiserSitemapView(APIView):
+    """Every organiser with a public event, for the frontend's `/sitemap.xml`.
+
+    Empty while nobody has one — the sitemap then simply carries no profile
+    URLs. Long edge TTL: crawler traffic, not visitor traffic. Only the id,
+    the slug and a date: nothing about the owner, payouts or verification.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    @extend_schema(responses={200: dict})
+    def get(self, request: Request) -> Response:
+        from apps.events.repositories import EventRepository
+
+        rows = EventRepository().list_organizations_for_sitemap()
+        body = {
+            "data": [
+                {
+                    "id": str(r["organization_id"]),
+                    "slug": r["organization__slug"] or "",
+                    "updated_at": r["updated_at"],
+                }
+                for r in rows
+            ]
+        }
+        etag = make_etag(body)
+        if is_not_modified(request, etag):
+            return Response(status=status.HTTP_304_NOT_MODIFIED)
+        return with_cache_headers(
+            Response(body),
+            etag=etag,
+            max_age_seconds=600,
+            s_maxage_seconds=3600,
+            stale_while_revalidate_seconds=3600,
+            private=False,
+        )
+
+
 def _public_short_cache(response: Response) -> Response:
     # Public (no per-user fields) but fresh: a post should appear within seconds.
     response["Cache-Control"] = "public, max-age=10, s-maxage=15, stale-while-revalidate=15"
