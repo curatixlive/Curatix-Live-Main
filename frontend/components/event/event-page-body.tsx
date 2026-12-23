@@ -238,9 +238,17 @@ export function EventPageBody({
                 ) : null}
               </div>
 
-              <h1 className="text-h2 font-extrabold uppercase tracking-wide md:text-h1">
-                {event.title}
-              </h1>
+              {/* Inside the organiser's studio the surrounding page owns the one
+                  `h1`; a second one in the same document breaks its outline. */}
+              {preview ? (
+                <h2 className="text-h2 font-extrabold uppercase tracking-wide md:text-h1">
+                  {event.title}
+                </h2>
+              ) : (
+                <h1 className="text-h2 font-extrabold uppercase tracking-wide md:text-h1">
+                  {event.title}
+                </h1>
+              )}
 
               {/* WHEN, then WHERE — two lines, not one run-on. The date is the
                   single fact that decides whether the rest of the page is worth

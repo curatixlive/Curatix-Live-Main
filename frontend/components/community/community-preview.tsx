@@ -22,7 +22,7 @@ export function CommunityPreview({ data }: { data: Community }) {
   const [tab, setTab] = React.useState<CommunityTabId>('overview');
   return (
     <div className="flex flex-col gap-section">
-      <CommunityHeader data={data} />
+      <CommunityHeader data={data} preview />
       <CommunityTabBar items={communityTabs(data, null)} activeId={tab} onSelect={setTab} />
       {tab === 'overview' ? <OverviewTab data={data} /> : null}
       {tab === 'events' ? <EventsTab data={data} /> : null}

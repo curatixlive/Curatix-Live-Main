@@ -65,7 +65,7 @@ export function AdminEventAnalytics({ eventId }: { eventId: string }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <Link
-            href="/admin/events"
+            href="/admin/moderation"
             className="inline-flex min-h-control w-fit items-center gap-1.5 rounded-full text-caption text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
           >
             <ArrowLeft className="size-3.5" aria-hidden />

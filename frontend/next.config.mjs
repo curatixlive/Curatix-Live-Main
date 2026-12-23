@@ -8,6 +8,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  * Built from environment because a hard-coded `localhost:8000` silently
  * rejects every image the moment the app has a real domain.
  */
+function runsAgainstLocalApi() {
+  if (process.env.NODE_ENV !== 'production') return true;
+  try {
+    const host = new URL(process.env.NEXT_PUBLIC_API_BASE_URL ?? '').hostname;
+    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+  } catch {
+    return false;
+  }
+}
+
 function remotePatterns() {
   const patterns = [];
 
@@ -120,6 +130,14 @@ const nextConfig = {
     // an S3/Supabase/R2 bucket appeared on it. Silent in development, total
     // in production.
     remotePatterns: remotePatterns(),
+    // Next 16 refuses to optimise an image whose host resolves to a loopback or
+    // private address ("url parameter is not allowed"), which silently broke
+    // every locally stored poster in `npm run dev` and in a build pointed at a
+    // local API (the e2e fixture, a QA stack). Allowed ONLY when the API itself
+    // lives on a loopback host — a deployment's API never does (preflight and
+    // `config.ts` refuse localhost in production), so this cannot open an SSRF
+    // path on a real site.
+    dangerouslyAllowLocalIP: runsAgainstLocalApi(),
   },
   // LOCAL DEVELOPMENT ONLY. With local file storage the API hands back posters as
   // relative `/media/...` paths, which the browser asks THIS server for and gets a

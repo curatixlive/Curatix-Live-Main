@@ -3,8 +3,11 @@ import { SupportDesk } from '@/components/admin/support-desk';
 
 export default function Page() {
   return (
-    <React.Suspense fallback={null}>
-      <SupportDesk />
-    </React.Suspense>
+    <>
+      <h1 className="sr-only">Bookings and support</h1>
+      <React.Suspense fallback={null}>
+        <SupportDesk />
+      </React.Suspense>
+    </>
   );
 }

@@ -3,8 +3,11 @@ import { PaymentsConsole } from '@/components/admin/payments';
 
 export default function Page() {
   return (
-    <React.Suspense fallback={null}>
-      <PaymentsConsole />
-    </React.Suspense>
+    <>
+      <h1 className="sr-only">Payments</h1>
+      <React.Suspense fallback={null}>
+        <PaymentsConsole />
+      </React.Suspense>
+    </>
   );
 }

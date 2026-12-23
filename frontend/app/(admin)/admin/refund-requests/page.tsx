@@ -11,8 +11,11 @@ import { RefundRequestQueue } from '@/components/organizer/refund-requests';
  */
 export default function Page() {
   return (
-    <React.Suspense fallback={null}>
-      <RefundRequestQueue scope="admin" />
-    </React.Suspense>
+    <>
+      <h1 className="sr-only">Refund requests</h1>
+      <React.Suspense fallback={null}>
+        <RefundRequestQueue scope="admin" />
+      </React.Suspense>
+    </>
   );
 }

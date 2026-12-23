@@ -4,5 +4,10 @@ import { AnnouncementsAdmin } from '@/components/admin/announcements-admin';
 export const metadata: Metadata = { title: 'Announcements' };
 
 export default function AdminAnnouncementsPage() {
-  return <AnnouncementsAdmin />;
+  return (
+    <>
+      <h1 className="sr-only">Announcements</h1>
+      <AnnouncementsAdmin />
+    </>
+  );
 }

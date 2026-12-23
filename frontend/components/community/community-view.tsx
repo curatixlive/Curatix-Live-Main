@@ -124,7 +124,21 @@ export function CommunityTabBar({
 }
 
 /** Banner and identity card: who this is, and the numbers that matter. */
-export function CommunityHeader({ data, actions }: { data: Community; actions?: React.ReactNode }) {
+export function CommunityHeader({
+  data,
+  actions,
+  preview = false,
+}: {
+  data: Community;
+  actions?: React.ReactNode;
+  /**
+   * Rendered inside another page (the organiser's editor preview). That page
+   * already owns the document's one `h1`, so the name is a level-2 heading here
+   * rather than a second `h1` in the same outline.
+   */
+  preview?: boolean;
+}) {
+  const Title = preview ? 'h2' : 'h1';
   const { organization: org, reviews } = data;
   const initials = org.name
     .split(/\s+/)
@@ -161,7 +175,7 @@ export function CommunityHeader({ data, actions }: { data: Community; actions?: 
               )}
             </span>
             <div className="flex min-w-0 flex-col gap-1.5">
-              <h1 className="flex items-center gap-2 text-h3 sm:text-h2">
+              <Title className="flex items-center gap-2 text-h3 sm:text-h2">
                 <span className="truncate">{org.name}</span>
                 {org.verified_level === 'verified' ? (
                   <BadgeCheck
@@ -169,7 +183,7 @@ export function CommunityHeader({ data, actions }: { data: Community; actions?: 
                     aria-label="Verified organiser"
                   />
                 ) : null}
-              </h1>
+              </Title>
               <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 text-body-sm text-muted-foreground">
                 <Stat icon={Users} value={org.follower_count} label="followers" />
                 <Stat icon={CalendarDays} value={org.events_count} label="events" />

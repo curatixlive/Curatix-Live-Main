@@ -10,8 +10,11 @@ export const metadata: Metadata = { title: 'Event analytics' };
  */
 export default function Page() {
   return (
-    <React.Suspense fallback={null}>
-      <AdminEventAnalyticsScreen />
-    </React.Suspense>
+    <>
+      <h1 className="sr-only">Event analytics</h1>
+      <React.Suspense fallback={null}>
+        <AdminEventAnalyticsScreen />
+      </React.Suspense>
+    </>
   );
 }
