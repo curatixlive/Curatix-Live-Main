@@ -23,9 +23,6 @@ const data = {
     socials: { instagram: 'https://instagram.com/groove', youtube: '', x: '' },
   },
   highlights: [],
-  team: [
-    { id: 'm1', name: 'DJ Ria', role: 'Resident DJ', details: '', photo_url: '', photo_alt: '' },
-  ],
   upcoming_events: [{ id: 'e1' }],
   past_events: [],
   reviews: { count: 0, average: null, distribution: {}, latest: [] },
@@ -65,7 +62,7 @@ describe('the editor preview', () => {
   it('switches sections in place, and shows nothing the page would not', async () => {
     render(<CommunityPreview data={data} />);
     expect(screen.getByText('Resident nights since 2019.')).toBeInTheDocument();
-    expect(screen.getByText('DJ Ria')).toBeInTheDocument();
+    expect(screen.queryByText('DJ Ria')).toBeNull(); // crew is never an organiser team
     await userEvent.click(screen.getByRole('button', { name: /^Events/ }));
     expect(screen.getByText('1 event cards')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Ratings/ }));

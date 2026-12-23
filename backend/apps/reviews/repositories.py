@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from django.db.models import Count, Exists, OuterRef, QuerySet, Sum
+from django.db.models import Count, Exists, OuterRef, Q, QuerySet, Sum
 from django.db.models.functions import Coalesce
 
 from apps.booking.models import Booking, BookingStatus, Ticket, TicketStatus
@@ -60,11 +60,16 @@ class ReviewRepository(BaseRepository[EventReview]):
         base = EventReview.objects.filter(
             event__organization_id=organization_id, status=ReviewStatus.PUBLISHED
         )
-        agg = base.aggregate(count=Count("id"), total=Sum("rating"))
+        agg = base.aggregate(
+            count=Count("id"),
+            total=Sum("rating"),
+            verified=Count("id", filter=Q(verified_attendee=True)),
+        )
         count = agg["count"] or 0
         rows = base.values("rating").annotate(n=Count("id"))
         return {
             "count": count,
+            "verified_count": agg["verified"] or 0,
             "average": round(agg["total"] / count, 1) if count else None,
             "distribution": {str(r["rating"]): r["n"] for r in rows},
         }

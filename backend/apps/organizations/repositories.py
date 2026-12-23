@@ -27,6 +27,13 @@ _DETAIL_FIELDS = (
     "instagram_url",
     "youtube_url",
     "x_url",
+    "slug",
+    "tagline",
+    "categories",
+    "city",
+    "website_url",
+    "facebook_url",
+    "established_year",
     "created_at",
 )
 # `payout_account_id` is LOADED but never PUBLISHED. The summary serializer
@@ -102,7 +109,14 @@ class OrganizationRepository(BaseRepository[Organization]):
         logo_url: str = "",
         id: uuid.UUID | None = None,
     ) -> Organization:
-        kwargs = {"owner_id": owner_id, "name": name, "logo_url": logo_url}
+        from .slugs import organization_slug
+
+        kwargs = {
+            "owner_id": owner_id,
+            "name": name,
+            "logo_url": logo_url,
+            "slug": organization_slug(name),
+        }
         if id is not None:
             kwargs["id"] = id
         return Organization.objects.create(**kwargs)

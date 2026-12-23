@@ -14,11 +14,12 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.organizations.exceptions import OrganizationNotFoundError
 from core.http_caching import is_not_modified, make_etag, with_cache_headers
-from core.throttling import WriteThrottle
+from core.throttling import AnonWriteThrottle, WriteThrottle
 
+from .engagement import ProfileEngagementService, is_automated
 from .pagination import ForumCursorPagination
-from .repositories import ForumRepository
-from .schemas import CreatePostRequestSerializer, ForumPostSerializer
+from .repositories import ForumRepository, ProfileEngagementRepository
+from .schemas import CreatePostRequestSerializer, ForumPostSerializer, ProfileBeaconSerializer
 from .selectors import get_community_payload
 
 
@@ -47,6 +48,45 @@ class CommunityView(APIView):
             max_age_seconds=30,
             s_maxage_seconds=60,
             stale_while_revalidate_seconds=30,
+            private=False,
+        )
+
+
+class OrganiserSitemapView(APIView):
+    """Every organiser with a public event, for the frontend's `/sitemap.xml`.
+
+    Empty while nobody has one — the sitemap then simply carries no profile
+    URLs. Long edge TTL: crawler traffic, not visitor traffic. Only the id,
+    the slug and a date: nothing about the owner, payouts or verification.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    @extend_schema(responses={200: dict})
+    def get(self, request: Request) -> Response:
+        from apps.events.repositories import EventRepository
+
+        rows = EventRepository().list_organizations_for_sitemap()
+        body = {
+            "data": [
+                {
+                    "id": str(r["organization_id"]),
+                    "slug": r["organization__slug"] or "",
+                    "updated_at": r["updated_at"],
+                }
+                for r in rows
+            ]
+        }
+        etag = make_etag(body)
+        if is_not_modified(request, etag):
+            return Response(status=status.HTTP_304_NOT_MODIFIED)
+        return with_cache_headers(
+            Response(body),
+            etag=etag,
+            max_age_seconds=600,
+            s_maxage_seconds=3600,
+            stale_while_revalidate_seconds=3600,
             private=False,
         )
 
@@ -143,3 +183,33 @@ class ForumMeView(APIView):
         )
         response["Cache-Control"] = "private, no-store"
         return response
+
+
+class ProfileVisitView(APIView):
+    """The beacon a public organiser profile sends once per visit.
+
+    Credential-free and quiet for the same reasons as the event beacon
+    (`EventEngagementView`): it is posted with `keepalive` as a page is left,
+    nothing here is per-user, and a valid beacon is ALWAYS 204 so the answer is
+    never an oracle for which organisations exist or which ids were replayed.
+    Machines are answered 204 and counted as nothing.
+    """
+
+    authentication_classes = ()
+    permission_classes = [AllowAny]
+    throttle_classes = [AnonWriteThrottle]
+
+    @extend_schema(request=ProfileBeaconSerializer, responses={204: None})
+    def post(self, request: Request, organization_id: str) -> Response:
+        if is_automated(request.META.get("HTTP_USER_AGENT", "")):
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        payload = ProfileBeaconSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        from config.di import cache_port
+
+        ProfileEngagementService(
+            engagement=ProfileEngagementRepository(), cache=cache_port()
+        ).record_visit(
+            organization_id=organization_id, beacon_id=payload.validated_data["beacon_id"]
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)

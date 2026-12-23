@@ -370,6 +370,12 @@ const config: Config = {
         short: '9 / 16',
       },
       keyframes: {
+        // A slow push-in on a profile cover. Transform only, so it runs on the
+        // compositor; the class is paired with `motion-reduce:animate-none`.
+        'ken-burns': {
+          '0%': { transform: 'scale(1) translate3d(0, 0, 0)' },
+          '100%': { transform: 'scale(1.1) translate3d(-1.5%, -1%, 0)' },
+        },
         shimmer: {
           '100%': { transform: 'translateX(100%)' },
         },
@@ -435,6 +441,8 @@ const config: Config = {
         },
       },
       animation: {
+        // One slow push-in (24s, once, no loop): decorative, needs no pause control.
+        'ken-burns': 'ken-burns 24s ease-out forwards',
         'fade-rise': 'fade-rise var(--duration-slow) var(--ease-out)',
         'fade-in': 'fade-in var(--duration-base) var(--ease-out)',
         'scale-in': 'scale-in var(--duration-base) var(--ease-out)',

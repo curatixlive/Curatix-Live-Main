@@ -469,9 +469,46 @@ class EventRepository(BaseRepository[Event]):
             qs = qs.filter(_over_at__lt=now).order_by("-starts_at", "-id")
         return qs.only(*_CARD_FIELDS)[:limit]
 
+    def list_organizations_for_sitemap(self, *, limit: int = SITEMAP_MAX_URLS) -> list[dict]:
+        """`{id, slug, updated_at}` for every organiser with at least one public event.
+
+        Same visibility predicate as the browse list (`_publicly_visible`), so the
+        sitemap never advertises a profile with nothing public on it. Freshest
+        event activity first so the cap keeps the live organisers.
+        """
+        from django.db.models import Max
+
+        return list(
+            self._publicly_visible()
+            .filter(organization__deleted_at__isnull=True)
+            .values("organization_id", "organization__slug")
+            .annotate(updated_at=Max("updated_at"))
+            .order_by("-updated_at", "organization_id")[:limit]
+        )
+
     def count_public_for_organization(self, organization_id: uuid.UUID | str) -> int:
         """How many events this organizer has put on sale, for their community page."""
         return self._publicly_visible().filter(organization_id=organization_id).count()
+
+    def count_completed_for_organization(self, organization_id: uuid.UUID | str, *, now) -> int:
+        """THE definition of a "completed event", used everywhere it is shown.
+
+        Publicly visible (`_publicly_visible`: live, not soft-deleted — which
+        already excludes drafts, pending, rejected, archived, paused AND
+        cancelled), whose end (or start, when there is no end) has passed. The
+        Overview's past-events section filters with the same predicate through
+        `list_public_for_organization(upcoming=False)`, so the trust strip and
+        the section can never disagree about what counts.
+        """
+        from django.db.models.functions import Coalesce
+
+        return (
+            self._publicly_visible()
+            .filter(organization_id=organization_id)
+            .annotate(_over_at=Coalesce("ends_at", "starts_at"))
+            .filter(_over_at__lt=now)
+            .count()
+        )
 
     def highlight_images_for_organization(
         self, organization_id: uuid.UUID | str, *, now, limit: int

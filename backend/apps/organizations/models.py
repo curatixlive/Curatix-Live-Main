@@ -45,6 +45,19 @@ class Organization(models.Model):
     instagram_url = models.CharField(max_length=200, blank=True, default="")
     youtube_url = models.CharField(max_length=200, blank=True, default="")
     x_url = models.CharField(max_length=200, blank=True, default="")
+    #: Decoration for the public URL `/organiser/{slug}-{id}` (see `slugs.py`).
+    #: NOT unique and NOT client-settable: the uuid is the identity, and the
+    #: slug is recomputed from `name` on create and rename.
+    slug = models.CharField(max_length=80, blank=True, default="")
+    #: Public profile facts the owner chooses to show. All optional and blank
+    #: until written — a header never renders a field nobody filled in.
+    tagline = models.CharField(max_length=160, blank=True, default="")
+    #: A list of `events.EventCategory` values (validated at the boundary).
+    categories = models.JSONField(default=list, blank=True)
+    city = models.CharField(max_length=80, blank=True, default="")
+    website_url = models.CharField(max_length=200, blank=True, default="")
+    facebook_url = models.CharField(max_length=200, blank=True, default="")
+    established_year = models.PositiveSmallIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     deleted_at = models.DateTimeField(null=True, blank=True)

@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { API_BASE_URL } from '@/lib/api/config';
 import { cityBySlug } from '@/lib/discovery/cities';
+import { organiserCanonicalPath, isLegacyOrganiserId } from '@/lib/community/redirect';
+import { parseOrganiserRef } from '@/lib/community/ref';
 import { eventRefSegment, parseEventRef } from '@/lib/events/ref';
 
 /**
@@ -80,7 +82,7 @@ export const config = {
   // `^\/events(?:\/(.json))?$`. A matcher that silently matches the wrong
   // paths is invisible: the middleware simply never runs and everything looks
   // like it works, which is exactly how this was nearly shipped inert.
-  matcher: ['/events/:ref+', '/cities', '/cities/:city+'],
+  matcher: ['/events/:ref+', '/cities', '/cities/:city+', '/organizers/:ref+', '/organiser/:ref+'],
 };
 
 /**
@@ -135,6 +137,42 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     const target = new URL('/events', request.url);
     target.searchParams.set('city', city.name);
     return NextResponse.redirect(target, 308);
+  }
+
+  // ── ORGANISER PROFILES ──────────────────────────────────────────────────
+  //
+  // `/organizers/{uuid}` (legacy) and `/organiser/{old-slug}-{uuid}` (renamed)
+  // both 308 to the CURRENT `/organiser/{slug}-{uuid}`. Middleware for the same
+  // reason as events: a page-level redirect() cannot set a status once the
+  // shell has streamed. Unlike events this also repairs a STALE slug, so every
+  // organiser request costs one lookup (edge-cached on the API side). It fails
+  // open: a slow or failing API serves the page as requested.
+  if (pathname.startsWith('/organizers/') || pathname.startsWith('/organiser/')) {
+    const legacy = pathname.startsWith('/organizers/');
+    const first = pathname.slice((legacy ? '/organizers/' : '/organiser/').length).split('/')[0];
+    const id = legacy
+      ? isLegacyOrganiserId(first)
+        ? first.toLowerCase()
+        : null
+      : parseOrganiserRef(first);
+    if (!id) return notFoundResponse(request);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/organizations/${id}/community`, {
+        signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+      });
+      if (response.status === 404) return notFoundResponse(request);
+      if (!response.ok) return NextResponse.next();
+      const body = (await response.json()) as { organization?: { id?: string; slug?: string } };
+      const org = body?.organization;
+      if (!org?.id) return NextResponse.next();
+      const target = organiserCanonicalPath(pathname, { id: org.id, slug: org.slug });
+      if (!target) return NextResponse.next();
+      const url = request.nextUrl.clone();
+      url.pathname = target;
+      return NextResponse.redirect(url, 308);
+    } catch {
+      return NextResponse.next();
+    }
   }
 
   const ref = pathname.slice('/events/'.length);

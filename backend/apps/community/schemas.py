@@ -28,3 +28,10 @@ class ForumPostSerializer(serializers.Serializer):
 class CreatePostRequestSerializer(serializers.Serializer):
     body = serializers.CharField(max_length=BODY_MAX, trim_whitespace=True)
     parent_id = serializers.UUIDField(required=False, allow_null=True)
+
+
+class ProfileBeaconSerializer(serializers.Serializer):
+    """One profile visit. `beacon_id` is a per-visit uuid minted by the browser;
+    it exists only so a retried request is counted once (see `engagement.py`)."""
+
+    beacon_id = serializers.UUIDField()

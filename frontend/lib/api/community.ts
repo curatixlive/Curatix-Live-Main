@@ -29,15 +29,6 @@ export type CommunityHighlight = {
   event_title: string;
 };
 
-export type CommunityMember = {
-  id: string;
-  name: string;
-  role: string;
-  details: string;
-  photo_url: string;
-  photo_alt: string;
-};
-
 export type ForumPost = {
   id: string;
   body: string;
@@ -61,16 +52,27 @@ export type Community = {
     follower_count: number;
     member_since: string;
     events_count: number;
+    /** Publicly visible, ended and not cancelled — the ONE definition. */
+    completed_events_count: number;
+    /** Decoration for `/organiser/{slug}-{id}`; may be "". Never the identity. */
+    slug: string;
+    tagline: string;
+    categories: string[];
+    city: string;
+    website: string;
+    facebook: string;
+    established_year: number | null;
     socials: { instagram: string; youtube: string; x: string };
   };
   highlights: CommunityHighlight[];
-  team: CommunityMember[];
   upcoming_events: EventCardData[];
   past_events: EventCardData[];
   reviews: {
     count: number;
     /** Null when nobody has reviewed — never 0. */
     average: number | null;
+    /** Reviews by people with a booking for the event (a subset of `count`). */
+    verified_count: number;
     distribution: Record<string, number>;
     latest: CommunityReview[];
   };
@@ -120,3 +122,22 @@ export const removeForumPost = (postId: string) =>
 export type ForumMe = { can_moderate: boolean; my_post_ids: string[] };
 export const fetchForumMe = (organizationId: string) =>
   api.get<ForumMe>(`/organizations/${encodeURIComponent(organizationId)}/forum/me`);
+
+export type OrganiserSitemapEntry = { id: string; slug: string; updated_at: string };
+
+/**
+ * Every organiser with a public event, for `app/sitemap.ts`. NEVER THROWS — an
+ * exception in `sitemap.ts` takes `/sitemap.xml` down entirely, which is worse
+ * than a sitemap with no organiser URLs.
+ */
+export async function fetchOrganiserSitemapSafe(): Promise<OrganiserSitemapEntry[]> {
+  try {
+    const page = await api.get<{ data: OrganiserSitemapEntry[] }>('/organizations/sitemap', {
+      auth: false,
+      next: { revalidate: 3600 },
+    });
+    return page.data ?? [];
+  } catch {
+    return [];
+  }
+}

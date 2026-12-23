@@ -226,8 +226,8 @@ export function CommunityHeader({
 }
 
 export function OverviewTab({ data }: { data: Community }) {
-  const { organization: org, highlights, team } = data;
-  const empty = !org.bio && !highlights.length && !team.length;
+  const { organization: org, highlights } = data;
+  const empty = !org.bio && !highlights.length;
   return (
     <div className={FRAME}>
       {empty ? (
@@ -264,37 +264,6 @@ export function OverviewTab({ data }: { data: Community }) {
                   loading="lazy"
                   className="size-full object-cover transition-transform duration-300 hover:scale-105 motion-reduce:transition-none"
                 />
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
-
-      {/* ── TEAM ──────────────────────────────────────────────────────── */}
-      {team.length ? (
-        <Section id="team" title="Meet the team">
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {team.map((member) => (
-              <li
-                key={member.id}
-                className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-surface p-4 text-center"
-              >
-                <span className="inline-flex size-20 items-center justify-center overflow-hidden rounded-full bg-secondary text-h4 font-semibold text-secondary-foreground">
-                  {member.photo_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={member.photo_url}
-                      alt={member.photo_alt}
-                      className="size-full object-cover"
-                    />
-                  ) : (
-                    <span aria-hidden>{member.name.slice(0, 1).toUpperCase()}</span>
-                  )}
-                </span>
-                <span className="text-body-sm font-semibold">{member.name}</span>
-                {member.role ? (
-                  <span className="text-caption text-muted-foreground">{member.role}</span>
-                ) : null}
               </li>
             ))}
           </ul>
