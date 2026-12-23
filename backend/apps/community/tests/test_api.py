@@ -141,7 +141,7 @@ def test_owner_can_set_bio(org, owner):
 # ── the extended payload ────────────────────────────────────────────────────
 
 
-def test_payload_carries_counts_socials_team_and_highlights(org):
+def test_payload_carries_counts_socials_and_highlights(org):
     from apps.events.models import CrewMember, EventMedia
 
     org.instagram_url = "https://instagram.com/groove"
@@ -156,7 +156,9 @@ def test_payload_carries_counts_socials_team_and_highlights(org):
     assert body["organization"]["events_count"] == 2
     assert body["organization"]["socials"]["instagram"] == "https://instagram.com/groove"
     assert body["organization"]["socials"]["x"] == ""
-    assert [m["name"] for m in body["team"]] == ["DJ Ria"]  # retired members are not public
+    # Event crew is event-specific and is NEVER shown as the organiser's team
+    # (the permanent team returns in Phase 3 from approved team members).
+    assert "team" not in body
     assert body["highlights"][0]["url"] == "https://x/p.jpg"
     assert body["highlights"][0]["event_title"] == "Old Show"
 

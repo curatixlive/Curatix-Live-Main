@@ -51,3 +51,48 @@ class ForumPost(models.Model):
 
     def __str__(self) -> str:
         return f"Post {self.id}"
+
+
+class OrganizerProfileDay(models.Model):
+    """How often an organiser's public profile was visited — one row per
+    organisation per platform (IST) day.
+
+    The same shape and the same reasoning as `events.EventEngagementDay`: the
+    browser reports it (the public read is edge-cached, so a server counter
+    would count cache misses), a daily counter instead of a row per visit, and
+    NOTHING personal is kept — no user, no IP, no user agent, no session id.
+
+    Separate columns per kind, never one blended number: `profile_visits` is
+    written now; `post_views` and `video_plays` arrive with the features that
+    produce them, so a visit is never mistaken for a play.
+
+    INDICATIVE, not audited: anonymous and replayable. Client dedupe, a
+    per-beacon server dedupe (`beacon_id`), a user-agent screen and a per-IP
+    throttle BOUND inflation; they do not prevent it. Nothing about money is
+    decided by these figures, and the dashboard labels them "estimated".
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="profile_days",
+        db_index=False,
+    )
+    date = models.DateField()
+    profile_visits = models.PositiveIntegerField(default=0)
+    post_views = models.PositiveIntegerField(default=0)
+    video_plays = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "community_organizer_profile_day"
+        constraints = [
+            # The upsert's conflict target AND the dashboard's per-organisation
+            # range scan (organization leads the index).
+            models.UniqueConstraint(
+                fields=["organization", "date"], name="profile_day_org_date_uniq"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.organization_id} {self.date}"

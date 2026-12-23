@@ -9,6 +9,11 @@ urlpatterns = [
         name="organization-community",
     ),
     path(
+        "organizations/<uuid:organization_id>/engagement",
+        api.ProfileVisitView.as_view(),
+        name="organization-profile-visit",
+    ),
+    path(
         "organizations/<uuid:organization_id>/forum",
         api.ForumView.as_view(),
         name="organization-forum",

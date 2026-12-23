@@ -146,6 +146,12 @@ class OrganizationService:
         instagram: str | None = None,
         youtube: str | None = None,
         x: str | None = None,
+        tagline: str | None = None,
+        city: str | None = None,
+        website: str | None = None,
+        facebook: str | None = None,
+        established_year: int | None = None,
+        categories: list[str] | None = None,
     ) -> Organization:
         org = self._get_owned_organization(organization_id=organization_id, actor_id=actor_id)
         logo_url = self._upload_logo(org.id, logo) if logo is not None else None
@@ -162,10 +168,30 @@ class OrganizationService:
             )
             if value is not None
         }
+        from .profile import normalise_categories, normalise_site_url, validate_year
+        from .slugs import organization_slug
+
+        if website is not None:
+            socials["website_url"] = normalise_site_url(website, label="website")
+        if facebook is not None:
+            socials["facebook_url"] = normalise_site_url(
+                facebook, label="Facebook", domains=("facebook.com", "fb.com")
+            )
+        if established_year is not None:
+            validate_year(established_year)
+        cleaned_categories = normalise_categories(categories) if categories is not None else None
 
         with UnitOfWork():
             if name is not None:
                 org.name = name
+                # Recomputed on rename; the old URL keeps resolving by uuid.
+                org.slug = organization_slug(name)
+            if tagline is not None:
+                org.tagline = tagline.strip()
+            if city is not None:
+                org.city = city.strip()
+            if cleaned_categories is not None:
+                org.categories = cleaned_categories
             if logo_url is not None:
                 org.logo_url = logo_url
             if cover_url is not None:
@@ -174,6 +200,8 @@ class OrganizationService:
                 org.bio = bio.strip()
             for field, url in socials.items():
                 setattr(org, field, url)
+            if established_year is not None:
+                org.established_year = established_year
             self._organizations.save(org)
             record_audit(
                 actor_id=str(actor_id),

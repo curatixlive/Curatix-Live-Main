@@ -18,6 +18,14 @@ class UpdateOrganizationRequestSerializer(serializers.Serializer):
     instagram = serializers.CharField(max_length=200, required=False, allow_blank=True)
     youtube = serializers.CharField(max_length=200, required=False, allow_blank=True)
     x = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    tagline = serializers.CharField(max_length=160, required=False, allow_blank=True)
+    city = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    website = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    facebook = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    established_year = serializers.IntegerField(min_value=1900, max_value=2100, required=False)
+    categories = serializers.ListField(
+        child=serializers.CharField(max_length=30), max_length=5, required=False
+    )
 
     def validate(self, attrs: dict) -> dict:
         if not attrs:
@@ -61,6 +69,13 @@ class OrganizationDetailSerializer(serializers.ModelSerializer):
             "instagram_url",
             "youtube_url",
             "x_url",
+            "slug",
+            "tagline",
+            "categories",
+            "city",
+            "website_url",
+            "facebook_url",
+            "established_year",
             "created_at",
             "follower_count",
         ]
@@ -78,6 +93,13 @@ class OrganizationDetailSerializer(serializers.ModelSerializer):
             "instagram_url",
             "youtube_url",
             "x_url",
+            "slug",
+            "tagline",
+            "categories",
+            "city",
+            "website_url",
+            "facebook_url",
+            "established_year",
             "created_at",
         ]
 

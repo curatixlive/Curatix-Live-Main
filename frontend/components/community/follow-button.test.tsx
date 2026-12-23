@@ -98,4 +98,27 @@ describe('FollowButton', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Follow' })).toBeInTheDocument();
   });
+
+  it('flips optimistically before the server answers, then settles on its count', async () => {
+    useAuth.mockReturnValue({ user: { id: 'u-1' }, status: 'authenticated' });
+    let resolve!: (v: unknown) => void;
+    followOrganization.mockReturnValue(new Promise((r) => (resolve = r)));
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    // Server has NOT answered yet.
+    expect(screen.getByRole('button', { name: 'Following' })).toBeInTheDocument();
+    expect(screen.getByText('13 followers')).toBeInTheDocument();
+    resolve(state(true, 15));
+    expect(await screen.findByText('15 followers')).toBeInTheDocument();
+  });
+
+  it('rolls the optimistic flip and count back when the server refuses', async () => {
+    useAuth.mockReturnValue({ user: { id: 'u-1' }, status: 'authenticated' });
+    followOrganization.mockRejectedValue(new Error('network down'));
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Follow' })).toBeInTheDocument();
+    expect(screen.getByText('12 followers')).toBeInTheDocument();
+  });
 });

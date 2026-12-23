@@ -53,12 +53,33 @@ export function FollowButton({
   const write = useMutation({
     mutationFn: (next: boolean) =>
       next ? followOrganization(organizationId) : unfollowOrganization(organizationId),
+    // OPTIMISTIC: the button and the count flip the instant it is pressed, and
+    // are put back if the server refuses. The server's own answer replaces the
+    // guess on success, so the number can never drift from the truth.
+    onMutate: async (next: boolean) => {
+      await client.cancelQueries({ queryKey: key });
+      const previous = client.getQueryData<FollowState>(key);
+      const base = previous?.follower_count ?? initialCount;
+      const optimistic: FollowState = {
+        organization_id: organizationId,
+        is_following: next,
+        notify: previous?.notify ?? true,
+        follower_count: Math.max(0, base + (next ? 1 : -1)),
+      };
+      client.setQueryData(key, optimistic);
+      onCount?.(optimistic.follower_count);
+      return { previous, base };
+    },
     onSuccess: (result: FollowState) => {
       client.setQueryData(key, result);
       onCount?.(result.follower_count);
       setError(null);
     },
-    onError: (thrown) => setError(errorMessage(thrown)),
+    onError: (thrown, _next, context) => {
+      client.setQueryData(key, context?.previous);
+      onCount?.(context?.base ?? initialCount);
+      setError(errorMessage(thrown));
+    },
   });
 
   const following = Boolean(state.data?.is_following);
@@ -79,12 +100,11 @@ export function FollowButton({
       <Button
         variant={following ? 'outline' : 'primary'}
         onClick={press}
-        loading={write.isPending}
         aria-pressed={following}
         className="gap-1.5"
       >
         {following ? (
-          <Check className="size-4" aria-hidden />
+          <Check className="size-4 animate-heart-pop motion-reduce:animate-none" aria-hidden />
         ) : (
           <UserPlus className="size-4" aria-hidden />
         )}

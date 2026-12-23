@@ -73,3 +73,37 @@ class ForumRepository(BaseRepository[ForumPost]):
             .order_by("-created_at")
             .values_list("id", flat=True)[:limit]
         ]
+
+
+class ProfileEngagementRepository:
+    """The daily profile counters. See `OrganizerProfileDay`."""
+
+    def exists_public(self, organization_id: uuid.UUID | str) -> bool:
+        """An active organisation a visitor could have seen — an unknown or
+        deleted id is dropped by the caller rather than reaching the INSERT,
+        where the foreign key would refuse it."""
+        from apps.organizations.models import Organization
+
+        return Organization.objects.filter(pk=organization_id, deleted_at__isnull=True).exists()
+
+    def add_visit(self, organization_id: uuid.UUID | str, day) -> None:
+        """ONE `INSERT ... ON CONFLICT DO UPDATE` that ADDS to the counter.
+
+        Raw SQL for the same reason as `EventEngagementRepository.add`: the ORM
+        can only overwrite on conflict, and a counter has to add, or racing
+        beacons lose increments. Every value is a bound parameter.
+        """
+        from django.db import connection
+
+        from .models import OrganizerProfileDay
+
+        table = OrganizerProfileDay._meta.db_table
+        with connection.cursor() as cur:
+            cur.execute(
+                f"INSERT INTO {table} "
+                "(id, organization_id, date, profile_visits, post_views, video_plays) "
+                "VALUES (%s, %s, %s, 1, 0, 0) "
+                "ON CONFLICT (organization_id, date) "
+                f"DO UPDATE SET profile_visits = {table}.profile_visits + 1",
+                [str(uuid.uuid4()), str(organization_id), day],
+            )

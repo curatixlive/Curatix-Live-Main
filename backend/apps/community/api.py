@@ -14,11 +14,12 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.organizations.exceptions import OrganizationNotFoundError
 from core.http_caching import is_not_modified, make_etag, with_cache_headers
-from core.throttling import WriteThrottle
+from core.throttling import AnonWriteThrottle, WriteThrottle
 
+from .engagement import ProfileEngagementService, is_automated
 from .pagination import ForumCursorPagination
-from .repositories import ForumRepository
-from .schemas import CreatePostRequestSerializer, ForumPostSerializer
+from .repositories import ForumRepository, ProfileEngagementRepository
+from .schemas import CreatePostRequestSerializer, ForumPostSerializer, ProfileBeaconSerializer
 from .selectors import get_community_payload
 
 
@@ -143,3 +144,33 @@ class ForumMeView(APIView):
         )
         response["Cache-Control"] = "private, no-store"
         return response
+
+
+class ProfileVisitView(APIView):
+    """The beacon a public organiser profile sends once per visit.
+
+    Credential-free and quiet for the same reasons as the event beacon
+    (`EventEngagementView`): it is posted with `keepalive` as a page is left,
+    nothing here is per-user, and a valid beacon is ALWAYS 204 so the answer is
+    never an oracle for which organisations exist or which ids were replayed.
+    Machines are answered 204 and counted as nothing.
+    """
+
+    authentication_classes = ()
+    permission_classes = [AllowAny]
+    throttle_classes = [AnonWriteThrottle]
+
+    @extend_schema(request=ProfileBeaconSerializer, responses={204: None})
+    def post(self, request: Request, organization_id: str) -> Response:
+        if is_automated(request.META.get("HTTP_USER_AGENT", "")):
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        payload = ProfileBeaconSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        from config.di import cache_port
+
+        ProfileEngagementService(
+            engagement=ProfileEngagementRepository(), cache=cache_port()
+        ).record_visit(
+            organization_id=organization_id, beacon_id=payload.validated_data["beacon_id"]
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
