@@ -207,9 +207,13 @@ class ProfileVisitView(APIView):
         payload.is_valid(raise_exception=True)
         from config.di import cache_port
 
-        ProfileEngagementService(
+        service = ProfileEngagementService(
             engagement=ProfileEngagementRepository(), cache=cache_port()
-        ).record_visit(
-            organization_id=organization_id, beacon_id=payload.validated_data["beacon_id"]
         )
+        record = (
+            service.record_video_play
+            if payload.validated_data["kind"] == "video_play"
+            else service.record_visit
+        )
+        record(organization_id=organization_id, beacon_id=payload.validated_data["beacon_id"])
         return Response(status=status.HTTP_204_NO_CONTENT)

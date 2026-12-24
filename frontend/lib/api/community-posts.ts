@@ -32,6 +32,16 @@ export type CommunityPost = {
   comment_count: number;
   media: PostMedia[];
   comment_preview: PostComment[];
+  /** A showcased video this post points at (null when none or withdrawn). */
+  video?: {
+    id: string;
+    title: string;
+    provider: string;
+    embed_url: string;
+    watch_url: string;
+    thumbnail_url: string;
+    is_vertical: boolean;
+  } | null;
   status?: PostStatus;
   created_at?: string;
   updated_at?: string;
@@ -106,8 +116,17 @@ export function fetchManagedPosts(
   const qs = q.toString() ? `?${q}` : '';
   return api.get<PostPage>(`${org(organizationId)}/posts/manage${qs}`);
 }
-export const createPost = (organizationId: string, body: string, publish: boolean) =>
-  api.post<CommunityPost>(`${org(organizationId)}/posts/manage`, { body, publish });
+export const createPost = (
+  organizationId: string,
+  body: string,
+  publish: boolean,
+  videoId?: string | null,
+) =>
+  api.post<CommunityPost>(`${org(organizationId)}/posts/manage`, {
+    body,
+    publish,
+    ...(videoId ? { video_id: videoId } : {}),
+  });
 export const updatePost = (id: string, body: string) =>
   api.patch<CommunityPost>(`${post(id)}/manage`, { body });
 export const deletePost = (id: string) => api.delete<void>(`${post(id)}/manage`);

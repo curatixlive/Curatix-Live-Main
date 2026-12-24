@@ -12,8 +12,9 @@ import { errorMessage } from '@/lib/api/errors';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ReviewReportList, TeamApprovalList } from './community-review-team';
 
-type Tab = 'posts' | 'comments';
+type Tab = 'posts' | 'comments' | 'reviews' | 'team';
 type Action = 'hide' | 'dismiss' | 'restore';
 
 /**
@@ -31,6 +32,7 @@ export function CommunityReportQueue() {
 
   const list = useQuery({
     queryKey: key,
+    enabled: tab === 'posts' || tab === 'comments',
     queryFn: async () =>
       tab === 'posts'
         ? (await fetchPostReports(status)).data
@@ -53,26 +55,38 @@ export function CommunityReportQueue() {
         </p>
       </header>
       <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Report type">
-        {(['posts', 'comments'] as const).map((t) => (
+        {(['posts', 'comments', 'reviews', 'team'] as const).map((t) => (
           <Button
             key={t}
             role="tab"
             aria-selected={tab === t}
             size="sm"
             variant={tab === t ? 'brand' : 'outline'}
-            onClick={() => setTab(t)}
+            onClick={() => {
+              setTab(t);
+              setStatus(t === 'team' ? ('pending' as never) : 'open');
+            }}
           >
-            {t === 'posts' ? 'Posts' : 'Comments'}
+            {t === 'posts'
+              ? 'Posts'
+              : t === 'comments'
+                ? 'Comments'
+                : t === 'reviews'
+                  ? 'Reviews'
+                  : 'Team'}
           </Button>
         ))}
         <span className="mx-2 h-5 w-px bg-border" aria-hidden />
-        {(['open', 'actioned', 'dismissed'] as const).map((s) => (
+        {(tab === 'team'
+          ? (['pending', 'approved', 'rejected'] as const)
+          : (['open', 'actioned', 'dismissed'] as const)
+        ).map((s) => (
           <Button
             key={s}
             size="sm"
             variant={status === s ? 'secondary' : 'ghost'}
             aria-pressed={status === s}
-            onClick={() => setStatus(s)}
+            onClick={() => setStatus(s as typeof status)}
             className="capitalize"
           >
             {s}
@@ -86,7 +100,11 @@ export function CommunityReportQueue() {
         </p>
       ) : null}
 
-      {list.isPending ? (
+      {tab === 'reviews' ? (
+        <ReviewReportList status={status} />
+      ) : tab === 'team' ? (
+        <TeamApprovalList status={status as never} />
+      ) : list.isPending ? (
         <div className="flex flex-col gap-3" aria-busy="true">
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-24 w-full" />

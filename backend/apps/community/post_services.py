@@ -149,7 +149,7 @@ class PostService:
 
     # ── commands ─────────────────────────────────────────────────────────────
     def create_post(
-        self, *, organization_id, actor, body: str, publish: bool = False
+        self, *, organization_id, actor, body: str, publish: bool = False, video_id=None
     ) -> CommunityPost:
         org = self._org_for_manage(organization_id, actor)
         text = _validate_text(body, limit=POST_BODY_MAX, max_links=POST_MAX_LINKS, what="post")
@@ -160,8 +160,18 @@ class PostService:
                 POST_COOLDOWN_SECONDS,
                 "You are posting too fast. Wait a few seconds.",
             )
+        if video_id:
+            from .showcase_repositories import VideoRepository
+
+            video = VideoRepository().get(video_id)
+            if video is None or video.organization_id != org.id or video.status != "published":
+                raise InvalidPostError("Choose one of your published videos.")
         post = self._posts.create(
-            organization_id=org.id, author_id=actor.id, body=text, body_hash=digest
+            organization_id=org.id,
+            author_id=actor.id,
+            body=text,
+            body_hash=digest,
+            video_id=video_id or None,
         )
         return self._publish(post) if publish else post
 

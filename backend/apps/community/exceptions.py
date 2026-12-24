@@ -71,3 +71,30 @@ class RateLimitedError(DomainError):
 
     status_code = 429
     code = "slow_down"
+
+
+# ── Phase 3: videos, review responses, team ─────────────────────────────────
+
+
+class VideoNotFoundError(NotFoundError):
+    code = "video_not_found"
+
+
+class InvalidVideoError(InvalidInputError):
+    code = "invalid_video"
+
+
+class TeamMemberNotFoundError(NotFoundError):
+    code = "team_member_not_found"
+
+
+class InvalidTeamMemberError(InvalidInputError):
+    code = "invalid_team_member"
+
+
+class ReviewNotFoundError(NotFoundError):
+    code = "review_not_found"
+
+
+class InvalidResponseError(InvalidInputError):
+    code = "invalid_review_response"

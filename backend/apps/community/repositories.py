@@ -86,6 +86,23 @@ class ProfileEngagementRepository:
 
         return Organization.objects.filter(pk=organization_id, deleted_at__isnull=True).exists()
 
+    def add_video_play(self, organization_id: uuid.UUID | str, day) -> None:
+        """Same single-statement counter as `add_visit`, on `video_plays`."""
+        from django.db import connection
+
+        from .models import OrganizerProfileDay
+
+        table = OrganizerProfileDay._meta.db_table
+        with connection.cursor() as cur:
+            cur.execute(
+                f"INSERT INTO {table} "
+                "(id, organization_id, date, profile_visits, post_views, video_plays) "
+                "VALUES (%s, %s, %s, 0, 0, 1) "
+                "ON CONFLICT (organization_id, date) "
+                f"DO UPDATE SET video_plays = {table}.video_plays + 1",
+                [str(uuid.uuid4()), str(organization_id), day],
+            )
+
     def add_visit(self, organization_id: uuid.UUID | str, day) -> None:
         """ONE `INSERT ... ON CONFLICT DO UPDATE` that ADDS to the counter.
 

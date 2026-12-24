@@ -305,6 +305,7 @@ class ManagePostsView(APIView):
             actor=cast(User, request.user),
             body=payload.validated_data["body"],
             publish=payload.validated_data["publish"],
+            video_id=payload.validated_data["video_id"],
         )
         repo = CommunityPostRepository()
         card = post_cards(

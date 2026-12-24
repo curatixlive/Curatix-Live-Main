@@ -35,8 +35,12 @@ from .repositories import ProfileEngagementRepository
 BEACON_DEDUPE_SECONDS = 30 * 60
 
 
-def beacon_key(organization_id: uuid.UUID | str, beacon_id: uuid.UUID | str) -> str:
-    return f"community:beacon:{organization_id}:{beacon_id}"
+def beacon_key(
+    organization_id: uuid.UUID | str, beacon_id: uuid.UUID | str, kind: str = "visit"
+) -> str:
+    # `visit` keeps the Phase 1 key shape so in-flight beacons dedupe across a deploy.
+    suffix = "" if kind == "visit" else f":{kind}"
+    return f"community:beacon:{organization_id}:{beacon_id}{suffix}"
 
 
 class ProfileEngagementService:
@@ -51,7 +55,17 @@ class ProfileEngagementService:
         self._cache = cache
         self._clock = clock
 
+    def record_video_play(
+        self, *, organization_id: uuid.UUID | str, beacon_id: uuid.UUID | str
+    ) -> bool:
+        """Count one deliberate play. Same dedupe, same privacy, same fail-open
+        as a visit; a replayed beacon id counts once."""
+        return self._record(organization_id, beacon_id, "video_play")
+
     def record_visit(self, *, organization_id: uuid.UUID | str, beacon_id: uuid.UUID | str) -> bool:
+        return self._record(organization_id, beacon_id, "visit")
+
+    def _record(self, organization_id, beacon_id, kind: str) -> bool:
         """Count one visit. Returns whether it was counted.
 
         An unknown organisation or an already-seen `beacon_id` is a quiet
@@ -60,7 +74,9 @@ class ProfileEngagementService:
         """
         try:
             fresh = self._cache.add(
-                beacon_key(organization_id, beacon_id), 1, timeout_seconds=BEACON_DEDUPE_SECONDS
+                beacon_key(organization_id, beacon_id, kind),
+                1,
+                timeout_seconds=BEACON_DEDUPE_SECONDS,
             )
         except Exception:  # fail open: a cache outage must not lose a real visit
             fresh = True
@@ -69,5 +85,8 @@ class ProfileEngagementService:
         if not self._engagement.exists_public(organization_id):
             return False
         day = self._clock().astimezone(PLATFORM_TZ).date()
-        self._engagement.add_visit(organization_id, day)
+        if kind == "video_play":
+            self._engagement.add_video_play(organization_id, day)
+        else:
+            self._engagement.add_visit(organization_id, day)
         return True

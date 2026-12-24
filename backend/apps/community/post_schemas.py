@@ -11,6 +11,7 @@ from .models import COMMENT_BODY_MAX, POST_BODY_MAX, PostStatus, ReportReason
 class CreatePostSerializer(serializers.Serializer):
     body = serializers.CharField(max_length=POST_BODY_MAX, trim_whitespace=True)
     publish = serializers.BooleanField(required=False, default=False)
+    video_id = serializers.UUIDField(required=False, allow_null=True, default=None)
 
 
 class UpdatePostSerializer(serializers.Serializer):

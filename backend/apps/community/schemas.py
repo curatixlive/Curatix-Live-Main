@@ -35,3 +35,6 @@ class ProfileBeaconSerializer(serializers.Serializer):
     it exists only so a retried request is counted once (see `engagement.py`)."""
 
     beacon_id = serializers.UUIDField()
+    #: What happened. `visit` is the original beacon; `video_play` is sent when a
+    #: visitor PRESSES PLAY (never on load, never for an autoplay).
+    kind = serializers.ChoiceField(choices=["visit", "video_play"], required=False, default="visit")

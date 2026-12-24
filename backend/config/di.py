@@ -1424,3 +1424,37 @@ def build_post_moderation_service():
     from apps.community.post_services import PostModerationService
 
     return PostModerationService(posts=CommunityPostRepository())
+
+
+def build_video_service():
+    from apps.community.showcase_repositories import VideoRepository
+    from apps.community.showcase_services import VideoService
+    from apps.organizations.repositories import OrganizationRepository
+
+    return VideoService(videos=VideoRepository(), organizations=OrganizationRepository())
+
+
+def build_team_service():
+    from apps.community.showcase_repositories import TeamRepository
+    from apps.community.showcase_services import TeamService
+    from apps.organizations.repositories import OrganizationRepository
+
+    return TeamService(
+        team=TeamRepository(), organizations=OrganizationRepository(), storage=storage_port()
+    )
+
+
+def build_review_reply_service():
+    from apps.community.showcase_repositories import ReviewResponseRepository
+    from apps.community.showcase_services import ReviewReplyService
+
+    return ReviewReplyService(reviews=ReviewResponseRepository())
+
+
+def build_review_report_moderation_service():
+    from apps.community.showcase_repositories import ReviewResponseRepository
+    from apps.community.showcase_services import ReviewReportModerationService
+
+    return ReviewReportModerationService(
+        reviews=ReviewResponseRepository(), review_service=build_review_service()
+    )

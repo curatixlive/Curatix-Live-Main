@@ -15,6 +15,7 @@ import { MotionProvider, Reveal, RevealItem } from '@/lib/motion';
 import { cn } from '@/lib/utils/cn';
 import { categoryTint } from '@/components/discovery/category-tint';
 import { RatingBar, RatingStars } from './rating-stars';
+import { ReviewActions } from './review-actions';
 
 /**
  * Section layouts for the organiser profile. Each answers a different
@@ -236,8 +237,11 @@ export function ReviewsSection({
   reviews,
   limit,
   moreHref,
+  organizationId,
 }: {
   reviews: Community['reviews'];
+  /** Enables the organiser's reply/report controls (shown only to managers). */
+  organizationId?: string;
   limit?: number;
   moreHref?: string;
 }) {
@@ -308,6 +312,23 @@ export function ReviewsSection({
                   {review.event_title}
                 </Link>
               </p>
+              {review.response ? (
+                <div className="rounded-2xl bg-muted/60 p-4">
+                  <p className="text-caption font-semibold uppercase tracking-wider text-primary">
+                    Response from the organiser
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-body-sm leading-relaxed">
+                    {review.response.body}
+                  </p>
+                </div>
+              ) : null}
+              {organizationId ? (
+                <ReviewActions
+                  organizationId={organizationId}
+                  reviewId={review.id}
+                  initialResponse={review.response?.body ?? null}
+                />
+              ) : null}
             </RevealItem>
           ))}
         </Reveal>

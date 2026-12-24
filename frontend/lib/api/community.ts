@@ -19,6 +19,8 @@ export type CommunityReview = {
   event_title: string;
   event_id: string;
   created_at: string;
+  /** The organiser's official reply, if any. Never replaces the review. */
+  response?: { body: string; created_at: string } | null;
 };
 
 export type CommunityHighlight = {

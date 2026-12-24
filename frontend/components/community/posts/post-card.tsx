@@ -15,6 +15,7 @@ import { reportPost, type CommunityPost } from '@/lib/api/community-posts';
 import { useAuth } from '@/lib/auth/auth-provider';
 import { cn } from '@/lib/utils/cn';
 import { RemoteImage } from '@/components/ui/remote-image';
+import { VideoPlayer } from '@/components/community/videos/video-player';
 import { Comments } from './comments';
 import { ReportDialog } from './report-dialog';
 import { timeAgo } from './time';
@@ -189,6 +190,8 @@ export function PostCard({
       </header>
 
       <p className="whitespace-pre-wrap break-words text-body leading-relaxed">{post.body}</p>
+
+      {post.video ? <VideoPlayer organizationId={post.organization_id} video={post.video} /> : null}
 
       {media.length > 0 ? (
         <ul

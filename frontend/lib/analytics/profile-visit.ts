@@ -77,3 +77,40 @@ export function recordProfileVisit(organizationId: string, now = Date.now()): bo
 export function resetProfileVisitGuard() {
   inFlight.clear();
 }
+
+const playedRecently = new Map<string, number>();
+
+/**
+ * One DELIBERATE play of a showcased video — called from the press handler,
+ * never on load and never for an autoplay. A video is counted once per tab per
+ * half hour (replaying it is the same viewer), and each beacon carries its own
+ * `beacon_id` so the server dedupes a retried request. Nothing personal is sent.
+ */
+export function recordVideoPlay(
+  organizationId: string,
+  videoId: string,
+  now = Date.now(),
+): boolean {
+  try {
+    if (typeof window === 'undefined' || !organizationId || !videoId) return false;
+    const key = `${organizationId}:${videoId}`;
+    const last = playedRecently.get(key);
+    if (last !== undefined && now - last < PROFILE_VISIT_TTL_MS) return false;
+    playedRecently.set(key, now);
+    void fetch(profileVisitEndpoint(organizationId), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ beacon_id: newBeaconId(), kind: 'video_play' }),
+      keepalive: true,
+      credentials: 'omit',
+    }).catch(() => undefined);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Test seam only. */
+export function resetVideoPlayGuard() {
+  playedRecently.clear();
+}

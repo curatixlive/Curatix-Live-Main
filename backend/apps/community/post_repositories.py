@@ -46,6 +46,17 @@ _POST_FIELDS = (
     "published_at",
     "created_at",
     "updated_at",
+    "video_id",
+    "video__id",
+    "video__title",
+    "video__provider",
+    "video__video_id",
+    "video__embed_url",
+    "video__watch_url",
+    "video__thumbnail_url",
+    "video__is_vertical",
+    "video__status",
+    "video__deleted_at",
 )
 
 
@@ -66,7 +77,7 @@ class CommunityPostRepository:
         from django.db.models.functions import Coalesce
 
         return (
-            qs.select_related("author")
+            qs.select_related("author", "video")
             .only(*_POST_FIELDS)
             .annotate(
                 like_count=Coalesce(_count_subquery(PostLike, "post_id"), 0),

@@ -29,6 +29,27 @@ def media_dict(m: PostMedia) -> dict[str, Any]:
     }
 
 
+def video_dict(v) -> dict[str, Any]:
+    return {
+        "id": str(v.id),
+        "title": v.title,
+        "provider": v.provider,
+        "embed_url": v.embed_url,
+        "watch_url": v.watch_url,
+        "thumbnail_url": v.thumbnail_url,
+        "is_vertical": v.is_vertical,
+    }
+
+
+def _post_video(p: CommunityPost) -> dict[str, Any] | None:
+    """The referenced video, or None when it was unpublished or removed since —
+    the post stays, the player does not (never an embed for a withdrawn video)."""
+    v = p.video
+    if v is None or v.deleted_at is not None or v.status != "published":
+        return None
+    return video_dict(v)
+
+
 def comment_dict(c: PostComment, *, organizer_id: str | None = None) -> dict[str, Any]:
     return {
         "id": str(c.id),
@@ -62,6 +83,7 @@ def post_cards(
             "like_count": getattr(p, "like_count", 0),
             "comment_count": getattr(p, "comment_count", 0),
             "media": [media_dict(m) for m in media.get(str(p.id), [])],
+            "video": _post_video(p),
             "comment_preview": [
                 comment_dict(c, organizer_id=organizer_owner_id)
                 for c in previews.get(str(p.id), [])

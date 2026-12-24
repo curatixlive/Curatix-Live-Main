@@ -24,7 +24,7 @@ export function ReportDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  what: 'post' | 'comment';
+  what: 'post' | 'comment' | 'review';
   submit: (reason: ReportReason, description: string) => Promise<{ already_reported: boolean }>;
 }) {
   const [reason, setReason] = React.useState<ReportReason | ''>('');

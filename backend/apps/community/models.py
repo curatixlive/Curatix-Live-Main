@@ -153,6 +153,14 @@ class CommunityPost(models.Model):
         max_length=12, choices=PostStatus.choices, default=PostStatus.DRAFT, db_index=False
     )
     is_pinned = models.BooleanField(default=False)
+    #: A video post REFERENCES a showcased video; it never stores a URL itself.
+    video = models.ForeignKey(
+        "community.OrganizerVideo",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
     #: Set ONCE, when the post first goes public. It is what orders the feed and
     #: what the "notify followers" rule keys on, so an edit never moves a post
     #: and never re-announces it.
@@ -320,3 +328,190 @@ class CommentReport(models.Model):
 
     def __str__(self) -> str:
         return f"CommentReport {self.comment_id}"
+
+
+# ═══════════════════════════ Phase 3 ═════════════════════════════════════════
+VIDEO_TITLE_MAX = 120
+VIDEO_DESC_MAX = 500
+RESPONSE_BODY_MAX = 1000
+TEAM_BIO_MAX = 400
+TEAM_MAX = 24
+VIDEOS_MAX = 60
+
+
+class VideoCategory(models.TextChoices):
+    HIGHLIGHT = "highlight", "Event highlight"
+    TRAILER = "trailer", "Trailer"
+    INTERVIEW = "interview", "Interview"
+    BEHIND_THE_SCENES = "behind_the_scenes", "Behind the scenes"
+    OTHER = "other", "Other"
+
+
+class VideoStatus(models.TextChoices):
+    DRAFT = "draft", "Draft"
+    PUBLISHED = "published", "Published"
+
+
+class OrganizerVideo(models.Model):
+    """A video an organiser showcases. A LINK to YouTube/Vimeo, never an upload
+    (see `core/video_embeds.py` for why); the embed URL is built server-side from
+    a validated id and the pasted link is never stored.
+
+    A video post references this row — it never copies a URL — so removing or
+    editing the video changes every place it appears.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey(
+        "organizations.Organization", on_delete=models.CASCADE, related_name="community_videos"
+    )
+    title = models.CharField(max_length=VIDEO_TITLE_MAX)
+    description = models.CharField(max_length=VIDEO_DESC_MAX, blank=True, default="")
+    provider = models.CharField(max_length=16)
+    video_id = models.CharField(max_length=32)
+    embed_url = models.URLField(max_length=300)
+    watch_url = models.URLField(max_length=300)
+    thumbnail_url = models.URLField(max_length=300, blank=True, default="")
+    is_vertical = models.BooleanField(default=False)
+    category = models.CharField(
+        max_length=24, choices=VideoCategory.choices, default=VideoCategory.HIGHLIGHT
+    )
+    #: Optional link to one of the organiser's OWN events (checked in the service).
+    event = models.ForeignKey(
+        "events.Event", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    is_featured = models.BooleanField(default=False)
+    position = models.PositiveIntegerField(default=0)
+    status = models.CharField(
+        max_length=12, choices=VideoStatus.choices, default=VideoStatus.PUBLISHED
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "community_video"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "provider", "video_id"],
+                name="cvideo_unique_per_org",
+                condition=models.Q(deleted_at__isnull=True),
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["organization", "-is_featured", "position", "-created_at"],
+                name="cvideo_public_idx",
+                condition=models.Q(status="published", deleted_at__isnull=True),
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"OrganizerVideo {self.id}"
+
+
+class ReviewResponse(models.Model):
+    """The organiser's one official reply to a review. The review itself is
+    never touched; the reply is a separate row rendered beneath it, labelled."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    review = models.OneToOneField(
+        "reviews.EventReview", on_delete=models.CASCADE, related_name="official_response"
+    )
+    #: The actual writer (Phase 4 delegates attribute honestly).
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="review_responses"
+    )
+    body = models.TextField(max_length=RESPONSE_BODY_MAX)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "community_review_response"
+
+    def __str__(self) -> str:
+        return f"ReviewResponse {self.review_id}"
+
+
+class ReviewReport(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    review = models.ForeignKey(
+        "reviews.EventReview", on_delete=models.CASCADE, related_name="community_reports"
+    )
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+"
+    )
+    reason = models.CharField(max_length=16, choices=ReportReason.choices)
+    description = models.CharField(max_length=500, blank=True, default="")
+    status = models.CharField(
+        max_length=12, choices=ReportStatus.choices, default=ReportStatus.OPEN
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "community_review_report"
+        constraints = [
+            models.UniqueConstraint(fields=["review", "reporter"], name="review_report_unique")
+        ]
+        indexes = [models.Index(fields=["status", "created_at"], name="rreport_queue_idx")]
+
+    def __str__(self) -> str:
+        return f"ReviewReport {self.review_id}"
+
+
+class TeamStatus(models.TextChoices):
+    PENDING = "pending", "Waiting for approval"
+    APPROVED = "approved", "Approved"
+    REJECTED = "rejected", "Rejected"
+
+
+class OrganizerTeamMember(models.Model):
+    """A person shown on the organiser's PUBLIC team page.
+
+    Deliberately NOT `events.CrewMember` (an event lineup label that hangs off
+    one night): this is the organisation's own standing team, shown on its
+    profile, and — because it names real people with photographs — a platform
+    operator approves it before it is public. Editing an approved member's
+    public fields sends it back to review.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey(
+        "organizations.Organization", on_delete=models.CASCADE, related_name="team_members"
+    )
+    name = models.CharField(max_length=100)
+    role = models.CharField(max_length=100)
+    bio = models.CharField(max_length=TEAM_BIO_MAX, blank=True, default="")
+    photo_url = models.URLField(max_length=500, blank=True, default="")
+    photo_alt = models.CharField(max_length=200, blank=True, default="")
+    status = models.CharField(max_length=12, choices=TeamStatus.choices, default=TeamStatus.PENDING)
+    position = models.PositiveIntegerField(default=0)
+    rejection_reason = models.CharField(max_length=200, blank=True, default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "community_team_member"
+        indexes = [
+            models.Index(
+                fields=["organization", "position", "created_at"],
+                name="cteam_public_idx",
+                condition=models.Q(status="approved", deleted_at__isnull=True),
+            ),
+            models.Index(fields=["status", "created_at"], name="cteam_queue_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"OrganizerTeamMember {self.id}"

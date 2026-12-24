@@ -30,6 +30,14 @@ def _first_name(full_name: str) -> str:
     return (full_name or "").strip().split(" ")[0] or "Attendee"
 
 
+def _responses_by_review(review_ids) -> dict:
+    """One query for every reply on the page — the reviews module is not told
+    that replies exist."""
+    from .showcase_repositories import ReviewResponseRepository
+
+    return ReviewResponseRepository().responses_for(review_ids)
+
+
 def get_community_payload(
     organization_id: uuid.UUID | str,
     *,
@@ -67,6 +75,7 @@ def get_community_payload(
     completed = events.count_completed_for_organization(org.id, now=now)
     summary = reviews.organization_summary(org.id)
     latest = reviews.latest_for_organization(org.id, LATEST_REVIEWS)
+    replies = _responses_by_review([r.id for r in latest])
 
     payload = {
         "organization": {
@@ -108,6 +117,7 @@ def get_community_payload(
                     "event_title": r.event.title,
                     "event_id": str(r.event_id),
                     "created_at": r.created_at.isoformat(),
+                    "response": replies.get(str(r.id)),
                 }
                 for r in latest
             ],

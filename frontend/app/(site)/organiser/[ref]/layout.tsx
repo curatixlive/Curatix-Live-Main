@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { ProfileBeacon } from '@/components/analytics/profile-beacon';
 import { ProfileHeader } from '@/components/community/profile/profile-header';
+import { fetchTeamSafe, fetchVideosSafe } from '@/lib/api/community-showcase';
 import { ProfileTabs, type ProfileTab } from '@/components/community/profile/profile-tabs';
 import { loadCommunity } from '@/lib/community/load';
 import { organiserPath, parseOrganiserRef } from '@/lib/community/ref';
@@ -44,6 +45,7 @@ export default async function OrganiserProfileLayout(props: {
   if (!data) notFound();
   const org = data.organization;
   const base = organiserPath(org);
+  const [videos, team] = await Promise.all([fetchVideosSafe(org.id), fetchTeamSafe(org.id)]);
   const tabs: ProfileTab[] = [
     { id: 'overview', label: 'Overview', href: base },
     { id: 'events', label: 'Events', href: `${base}/events`, count: org.events_count },
@@ -54,6 +56,13 @@ export default async function OrganiserProfileLayout(props: {
       count: data.reviews.count,
     },
     { id: 'posts', label: 'Posts', href: `${base}/posts` },
+    // A tab is a promise that a page is behind it: absent until there is something.
+    ...(videos.length > 0
+      ? [{ id: 'videos', label: 'Videos', href: `${base}/videos`, count: videos.length }]
+      : []),
+    ...(team.length > 0
+      ? [{ id: 'team', label: 'Team', href: `${base}/team`, count: team.length }]
+      : []),
     { id: 'about', label: 'About', href: `${base}/about` },
     { id: 'forum', label: 'Discussion', href: `${base}/forum` },
   ];

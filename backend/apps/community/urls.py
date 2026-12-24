@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import api, post_api
+from . import showcase_api as sa
 
 urlpatterns = [
     # Literal route, before any `<uuid>` route that could be confused with it.
@@ -112,5 +113,77 @@ urlpatterns = [
         "admin/community/comment-reports/<uuid:report_id>",
         post_api.ModerationCommentReportResolveView.as_view(),
         name="admin-comment-report-resolve",
+    ),
+    # ── Phase 3: videos, team, review replies ────────────────────────────────
+    path(
+        "organizations/<uuid:organization_id>/videos",
+        sa.VideosPublicView.as_view(),
+        name="community-videos",
+    ),
+    path(
+        "organizations/<uuid:organization_id>/videos/manage",
+        sa.VideosManageView.as_view(),
+        name="community-videos-manage",
+    ),
+    path(
+        "organizations/<uuid:organization_id>/videos/order",
+        sa.VideosReorderView.as_view(),
+        name="community-videos-order",
+    ),
+    path(
+        "community/videos/<uuid:video_id>",
+        sa.VideoManageDetailView.as_view(),
+        name="community-video",
+    ),
+    path(
+        "organizations/<uuid:organization_id>/community-team",
+        sa.TeamPublicView.as_view(),
+        name="community-team",
+    ),
+    path(
+        "organizations/<uuid:organization_id>/community-team/manage",
+        sa.TeamManageView.as_view(),
+        name="community-team-manage",
+    ),
+    path(
+        "organizations/<uuid:organization_id>/community-team/order",
+        sa.TeamReorderView.as_view(),
+        name="community-team-order",
+    ),
+    path(
+        "community/team/<uuid:member_id>",
+        sa.TeamManageDetailView.as_view(),
+        name="community-team-member",
+    ),
+    path(
+        "community/team/<uuid:member_id>/photo",
+        sa.TeamPhotoView.as_view(),
+        name="community-team-photo",
+    ),
+    path(
+        "community/reviews/<uuid:review_id>/response",
+        sa.ReviewResponseView.as_view(),
+        name="community-review-response",
+    ),
+    path(
+        "community/reviews/<uuid:review_id>/report",
+        sa.ReviewReportView.as_view(),
+        name="community-review-report",
+    ),
+    path("admin/community/team", sa.TeamQueueView.as_view(), name="admin-team-queue"),
+    path(
+        "admin/community/team/<uuid:member_id>",
+        sa.TeamDecisionView.as_view(),
+        name="admin-team-decision",
+    ),
+    path(
+        "admin/community/review-reports",
+        sa.ReviewReportQueueView.as_view(),
+        name="admin-review-reports",
+    ),
+    path(
+        "admin/community/review-reports/<uuid:report_id>",
+        sa.ReviewReportResolveView.as_view(),
+        name="admin-review-report-resolve",
     ),
 ]

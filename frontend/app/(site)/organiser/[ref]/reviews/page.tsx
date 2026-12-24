@@ -17,7 +17,7 @@ export default async function OrganiserReviews(props: { params: Promise<{ ref: s
           No reviews yet. They appear here after people who attended an event rate it.
         </p>
       ) : null}
-      <ReviewsSection reviews={data.reviews} />
+      <ReviewsSection reviews={data.reviews} organizationId={data.organization.id} />
     </ProfileBody>
   );
 }
