@@ -1051,6 +1051,74 @@ def handle_followed_organiser_published(payload: dict) -> None:
             )
 
 
+COMMUNITY_POST_CHUNK = 200
+COMMUNITY_POST_CHUNK_TASK = "notifications.community_post_chunk"
+
+
+def handle_community_post_published(payload: dict) -> None:
+    """COMMUNITY_POST_PUBLISHED -> split the followers into chunks and hand each
+    to the task queue. The handler itself sends NOTHING: a post by an organiser
+    with fifty thousand followers must not hold the publishing request (or the
+    outbox drain) while fifty thousand messages are rendered."""
+    from apps.organizations.repositories import OrganizationFollowRepository
+    from config.di import task_queue_port
+
+    ids = OrganizationFollowRepository().follower_user_ids_for_posts(payload["organization_id"])
+    queue = task_queue_port()
+    for i in range(0, len(ids), COMMUNITY_POST_CHUNK):
+        queue.enqueue(
+            COMMUNITY_POST_CHUNK_TASK,
+            {
+                "post_id": payload["post_id"],
+                "user_ids": [str(u) for u in ids[i : i + COMMUNITY_POST_CHUNK]],
+            },
+        )
+
+
+def notify_community_post_chunk(post_id: str, user_ids: list[str]) -> None:
+    """One chunk of the fan-out. Idempotent per (post, user) via the dedupe key,
+    so a retried chunk or a replayed event sends nothing twice."""
+    from apps.accounts.repositories import UserRepository
+    from apps.community.models import CommunityPost, PostStatus
+    from config.di import build_notification_service
+
+    post = (
+        CommunityPost.objects.select_related("organization")
+        .filter(pk=post_id, status=PostStatus.PUBLISHED, deleted_at__isnull=True)
+        .first()
+    )
+    if post is None:  # hidden or deleted between publish and send: say nothing
+        return
+    service = build_notification_service()
+    excerpt = " ".join(post.body.split())
+    if len(excerpt) > 160:
+        excerpt = excerpt[:157].rstrip() + "..."
+    context = {
+        "organiser": post.organization.name,
+        "excerpt": excerpt,
+        "url": _site_path(
+            "/organiser/"
+            + (f"{post.organization.slug}-" if post.organization.slug else "")
+            + f"{post.organization_id}/posts"
+        ),
+    }
+    for user in UserRepository().list_by_ids(user_ids):
+        if not user.is_active:
+            continue
+        try:
+            service.notify(
+                notification_type=NotificationType.COMMUNITY_POST,
+                recipient=user.email,
+                context={"name": user.full_name, **context},
+                dedupe_key=f"community_post:{post.id}:{user.id}",
+            )
+        except Exception:
+            logger.exception(
+                "notifications.community_post.failed",
+                extra={"post_id": str(post.id), "user_id": str(user.id)},
+            )
+
+
 def _owner_of(organization_id: str):
     from apps.accounts.repositories import UserRepository
     from apps.organizations.repositories import OrganizationRepository

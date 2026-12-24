@@ -1980,6 +1980,26 @@ def _followed_new_event(ctx: dict) -> RenderedMessage:
     )
 
 
+def _community_post(ctx: dict) -> RenderedMessage:
+    organiser = str(ctx.get("organiser") or "An organiser you follow")
+    excerpt = str(ctx.get("excerpt") or "")
+    return _standard(
+        subject=f"{organiser} posted an update",
+        preheader=excerpt[:90],
+        label="New post",
+        heading_text=f"{organiser} posted an update",
+        lead=(
+            f"Hi {ctx.get('name') or 'there'}, {organiser} shared something new "
+            "with their followers."
+        ),
+        facts_rows=[("Update", excerpt)] if excerpt else [],
+        button_label="Read the post",
+        url=str(ctx.get("url") or ""),
+        note="You get this because you follow this organiser and asked to hear about their posts. "
+        "Turn it off from their page.",
+    )
+
+
 def _org_verified(ctx: dict) -> RenderedMessage:
     name = str(ctx["organization_name"])
     return _standard(
@@ -2136,6 +2156,7 @@ _TEMPLATES.update(
         NotificationType.BOOKING_EXPIRED: _booking_expired,
         NotificationType.PRESALE_OPENING: _presale_opening,
         NotificationType.FOLLOWED_NEW_EVENT: _followed_new_event,
+        NotificationType.COMMUNITY_POST: _community_post,
         NotificationType.ORG_VERIFIED: _org_verified,
         NotificationType.ORG_REJECTED: _org_rejected,
         NotificationType.SALES_MILESTONE: _sales_milestone,
@@ -2153,6 +2174,7 @@ for _lifecycle_type in (
     NotificationType.BOOKING_EXPIRED,
     NotificationType.PRESALE_OPENING,
     NotificationType.FOLLOWED_NEW_EVENT,
+    NotificationType.COMMUNITY_POST,
     NotificationType.ORG_VERIFIED,
     NotificationType.ORG_REJECTED,
     NotificationType.SALES_MILESTONE,

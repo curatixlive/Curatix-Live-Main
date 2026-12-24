@@ -1,0 +1,11 @@
+old 200 http://localhost:3000/organizers/78f6bf61-aaf9-4c77-89d6-a4e4b1984549
+new 200 http://localhost:3000/organiser/groove-collective-78f6bf61-aaf9-4c77-89d6-a4e4b1984549
+old 200 http://localhost:3000/organizers/6d34e057-c3af-42fe-accf-476a3ea815ad
+new 200 http://localhost:3000/organiser/quiet-newcomers-6d34e057-c3af-42fe-accf-476a3ea815ad
+checked 2 organisation(s); 0 problem(s)
+exit=0
+--- extra: old slug + same uuid, bare uuid, unknown
+200 /organiser/old-name-78f6bf61-aaf9-4c77-89d6-a4e4b1984549
+200 /organiser/78f6bf61-aaf9-4c77-89d6-a4e4b1984549
+200 /organiser/nope
+(unknown ref: HTTP 200 in dev, body is the not-found page with noindex — streaming layout flushes status early; same as existing event routes)

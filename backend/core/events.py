@@ -130,3 +130,9 @@ PERFORMER_REJECTED = "performers.performer_rejected"
 PERFORMER_REQUEST_CREATED = "performers.request_created"
 PERFORMER_QUOTE_SUBMITTED = "performers.quote_submitted"
 PERFORMER_QUOTE_ACCEPTED = "performers.quote_accepted"
+
+# --- community (organiser posts) -----------------------------------------
+#: An organiser's post went public for the FIRST time. Never published for a
+#: draft, an edit, a re-publish or a moderation restore — "tell the followers"
+#: happens once per post. Payload: {post_id, organization_id}
+COMMUNITY_POST_PUBLISHED = "community.post_published"

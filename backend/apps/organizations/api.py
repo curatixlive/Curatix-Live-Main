@@ -279,7 +279,8 @@ class OrganizationFollowView(APIView):
         state = build_organization_follow_service().set_notify(
             user_id=cast(User, request.user).id,
             organization_id=organization_id,
-            notify=payload.validated_data["notify"],
+            notify=payload.validated_data.get("notify"),
+            notify_posts=payload.validated_data.get("notify_posts"),
         )
         return _no_store(Response(FollowStateSerializer(state).data))
 

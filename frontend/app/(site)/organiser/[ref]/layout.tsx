@@ -53,6 +53,7 @@ export default async function OrganiserProfileLayout(props: {
       href: `${base}/reviews`,
       count: data.reviews.count,
     },
+    { id: 'posts', label: 'Posts', href: `${base}/posts` },
     { id: 'about', label: 'About', href: `${base}/about` },
     { id: 'forum', label: 'Discussion', href: `${base}/forum` },
   ];

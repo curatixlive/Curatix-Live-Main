@@ -1,6 +1,12 @@
 from __future__ import annotations
 
-from core.errors import InvalidInputError, NotFoundError, PermissionDeniedError
+from core.errors import (
+    ConflictError,
+    DomainError,
+    InvalidInputError,
+    NotFoundError,
+    PermissionDeniedError,
+)
 
 
 class ForumPostNotFoundError(NotFoundError):
@@ -25,3 +31,43 @@ class NotYourPostError(PermissionDeniedError):
     """Only the author or the organiser can remove a post."""
 
     code = "not_your_post"
+
+
+# ── Phase 2: organiser posts ────────────────────────────────────────────────
+
+
+class PostNotFoundError(NotFoundError):
+    """No such post — also what a draft, hidden or deleted one looks like to the public."""
+
+    code = "post_not_found"
+
+
+class CommentNotFoundError(NotFoundError):
+    code = "comment_not_found"
+
+
+class NotCommunityManagerError(PermissionDeniedError):
+    """Only the organiser (or somebody they authorised) can publish here."""
+
+    code = "not_community_manager"
+
+
+class InvalidPostError(InvalidInputError):
+    code = "invalid_post"
+
+
+class PostStateError(ConflictError):
+    """That transition is not available from the post's current state."""
+
+    code = "post_state_conflict"
+
+
+class MustFollowToCommentError(PermissionDeniedError):
+    code = "follow_to_comment"
+
+
+class RateLimitedError(DomainError):
+    """Slow down. 429, with the wait in `details`."""
+
+    status_code = 429
+    code = "slow_down"

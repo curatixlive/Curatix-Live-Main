@@ -79,6 +79,12 @@ CONTEXTS: dict[str, dict[str, Any]] = {
         "organiser": "Groove Collective",
         "url": f"{SITE}/events/3f1d9c22-0000-4000-8000-000000000001",
     },
+    NotificationType.COMMUNITY_POST: {
+        "name": "Asha",
+        "organiser": "Groove Collective",
+        "excerpt": "Doors open at 7 tonight. Bring a jacket, the terrace is open.",
+        "url": f"{SITE}/organiser/groove-collective-3f1d9c22-0000-4000-8000-000000000001/posts",
+    },
     NotificationType.ORG_VERIFIED: {
         "organization_name": "Groove Collective",
         "url": f"{SITE}/events/3f1d9c22-0000-4000-8000-000000000001",

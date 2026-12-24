@@ -165,7 +165,13 @@ class NotifyPreferenceSerializer(serializers.Serializer):
     """PATCH body. `notify` is REQUIRED here — this endpoint exists only to set
     it, so an empty body is a caller bug, not a default."""
 
-    notify = serializers.BooleanField()
+    notify = serializers.BooleanField(required=False)
+    notify_posts = serializers.BooleanField(required=False)
+
+    def validate(self, attrs):
+        if "notify" not in attrs and "notify_posts" not in attrs:
+            raise serializers.ValidationError("Send `notify` and/or `notify_posts`.")
+        return attrs
 
 
 class FollowStateSerializer(serializers.Serializer):
@@ -180,6 +186,7 @@ class FollowStateSerializer(serializers.Serializer):
     organization_id = serializers.UUIDField(read_only=True)
     is_following = serializers.BooleanField(read_only=True)
     notify = serializers.BooleanField(read_only=True)
+    notify_posts = serializers.BooleanField(read_only=True)
     follower_count = serializers.IntegerField(read_only=True)
 
 

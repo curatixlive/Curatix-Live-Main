@@ -10,6 +10,7 @@ import {
   Megaphone,
   MessageSquare,
   Music4,
+  Flag,
   Receipt,
   ShieldCheck,
   Stamp,
@@ -90,6 +91,12 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     label: 'All events',
     icon: Stamp,
     hint: 'Every event on the platform — find one, take it down or remove it',
+  },
+  {
+    href: '/admin/community-reports',
+    label: 'Community reports',
+    icon: Flag,
+    hint: 'Reported organiser posts and comments — hide, restore or dismiss',
   },
   {
     href: '/admin/assistant',

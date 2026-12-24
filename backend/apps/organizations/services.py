@@ -425,6 +425,8 @@ class FollowState:
     is_following: bool
     notify: bool
     follower_count: int
+    #: "Tell me when they post" — separate from `notify` (new events).
+    notify_posts: bool = True
 
 
 class OrganizationFollowService:
@@ -484,6 +486,7 @@ class OrganizationFollowService:
             # report: unfollowing takes the row and the flag with it.
             notify=bool(row and row.notify),
             follower_count=getattr(org, "follower_count", 0),
+            notify_posts=bool(row and row.notify_posts),
         )
 
     def follow(
@@ -510,6 +513,7 @@ class OrganizationFollowService:
             is_following=True,
             notify=row.notify,
             follower_count=self._follows.count_followers(org.id),
+            notify_posts=row.notify_posts,
         )
 
     def unfollow(
@@ -524,21 +528,35 @@ class OrganizationFollowService:
             is_following=False,
             notify=False,
             follower_count=self._follows.count_followers(org.id),
+            notify_posts=False,
         )
 
     def set_notify(
-        self, *, user_id: uuid.UUID | str, organization_id: uuid.UUID | str, notify: bool
+        self,
+        *,
+        user_id: uuid.UUID | str,
+        organization_id: uuid.UUID | str,
+        notify: bool | None = None,
+        notify_posts: bool | None = None,
     ) -> FollowState:
-        """Turn this follow's notifications on or off, keeping the follow."""
+        """Turn this follow's notifications on or off, keeping the follow.
+
+        `notify` is new events, `notify_posts` is organiser posts; each is only
+        touched when given, so changing one never flips the other.
+        """
         org = self._get_active_organization(organization_id)
-        if not self._follows.set_notify(user_id=user_id, organization_id=org.id, notify=notify):
+        if not self._follows.set_notify(
+            user_id=user_id, organization_id=org.id, notify=notify, notify_posts=notify_posts
+        ):
             raise NotFollowingError()
+        row = self._follows.get_follow(user_id=user_id, organization_id=org.id)
         return FollowState(
             organization_id=str(org.id),
             is_following=True,
-            notify=notify,
+            notify=bool(row and row.notify),
             # Unchanged by this write, so the count annotated on the lookup
             # above is used as-is — no second COUNT for a number that cannot
             # have moved because of this call.
             follower_count=getattr(org, "follower_count", 0),
+            notify_posts=bool(row and row.notify_posts),
         )

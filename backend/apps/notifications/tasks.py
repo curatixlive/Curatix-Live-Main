@@ -45,3 +45,11 @@ def run_lifecycle(payload: dict) -> None:
     from config.di import build_lifecycle_service
 
     build_lifecycle_service().run()
+
+
+@register_task("notifications.community_post_chunk")
+def community_post_chunk(payload: dict) -> None:
+    """One slice of the 'organiser posted' fan-out (see handlers)."""
+    from .handlers import notify_community_post_chunk
+
+    notify_community_post_chunk(payload["post_id"], list(payload["user_ids"]))

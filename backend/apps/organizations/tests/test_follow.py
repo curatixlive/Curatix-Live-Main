@@ -262,6 +262,7 @@ def test_patch_toggles_notify_only(authed_client, org, follower):
         "organization_id": str(org.id),
         "is_following": True,
         "notify": False,
+        "notify_posts": True,
         "follower_count": 1,
     }
     assert OrganizationFollow.objects.get(user=follower, organization=org).notify is False

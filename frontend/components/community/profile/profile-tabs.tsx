@@ -17,7 +17,7 @@ export type ProfileTab = { id: string; label: string; href: string; count?: numb
  * like the browse filter bar) and scrolls sideways on a phone rather than
  * wrapping, so it never changes height as it pins.
  *
- * There is deliberately no Team, Posts or Videos tab yet: a tab is a promise
+ * There is deliberately no Team or Videos tab yet: a tab is a promise
  * that a page is behind it.
  */
 export function ProfileTabs({ tabs, base }: { tabs: ProfileTab[]; base: string }) {

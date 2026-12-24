@@ -137,6 +137,12 @@ class OrganizationFollow(models.Model):
     # keeps the follow — which is the whole reason this is a flag and not a
     # second table.
     notify = models.BooleanField(default=True)
+    # "Tell me when this organiser POSTS", separate from `notify` (new events):
+    # somebody may want every show announced and none of the chatter, or the
+    # reverse. Defaults True for a new follow; the migration copied each
+    # existing row's `notify` across so nobody who had muted an organiser
+    # starts receiving post emails they never agreed to.
+    notify_posts = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

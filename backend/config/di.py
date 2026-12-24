@@ -1390,3 +1390,37 @@ def build_forum_service():
         follows=OrganizationFollowRepository(),
         users=UserRepository(),
     )
+
+
+def build_post_service():
+    """Organiser posts: create/edit/publish/pin/archive/media (Phase 2)."""
+    from apps.community.post_repositories import CommunityPostRepository
+    from apps.community.post_services import PostService
+    from apps.organizations.repositories import OrganizationRepository
+
+    return PostService(
+        posts=CommunityPostRepository(),
+        organizations=OrganizationRepository(),
+        cache=cache_port(),
+        storage=storage_port(),
+    )
+
+
+def build_post_engagement_service():
+    """Likes, comments and reports on organiser posts (Phase 2)."""
+    from apps.community.post_repositories import CommunityPostRepository
+    from apps.community.post_services import PostEngagementService
+    from apps.organizations.repositories import OrganizationFollowRepository
+
+    return PostEngagementService(
+        posts=CommunityPostRepository(),
+        follows=OrganizationFollowRepository(),
+        cache=cache_port(),
+    )
+
+
+def build_post_moderation_service():
+    from apps.community.post_repositories import CommunityPostRepository
+    from apps.community.post_services import PostModerationService
+
+    return PostModerationService(posts=CommunityPostRepository())

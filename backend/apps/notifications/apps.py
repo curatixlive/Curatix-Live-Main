@@ -29,6 +29,7 @@ class NotificationsConfig(AppConfig):
         bus.subscribe(events.REFUND_REQUEST_APPROVED, handlers.handle_refund_request_approved)
         bus.subscribe(events.REFUND_REQUEST_REJECTED, handlers.handle_refund_request_rejected)
         bus.subscribe(events.EVENT_PUBLISHED, handlers.handle_event_published)
+        bus.subscribe(events.COMMUNITY_POST_PUBLISHED, handlers.handle_community_post_published)
         bus.subscribe(events.EVENT_DELETED_BY_OPERATOR, handlers.handle_event_deleted_by_operator)
         bus.subscribe(
             events.EVENT_CANCELLED_BY_ORGANIZER, handlers.handle_event_cancelled_by_organizer

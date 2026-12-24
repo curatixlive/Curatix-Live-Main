@@ -82,6 +82,8 @@ export type FollowState = {
   organization_id: string;
   is_following: boolean;
   notify: boolean;
+  /** "Tell me when they post" — separate from `notify` (new events). */
+  notify_posts?: boolean;
   follower_count: number;
 };
 

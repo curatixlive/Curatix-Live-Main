@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import api
+from . import api, post_api
 
 urlpatterns = [
     # Literal route, before any `<uuid>` route that could be confused with it.
@@ -27,4 +27,90 @@ urlpatterns = [
     ),
     path("forum/<uuid:post_id>/replies", api.ForumRepliesView.as_view(), name="forum-replies"),
     path("forum/<uuid:post_id>", api.ForumPostDetailView.as_view(), name="forum-post"),
+    # ── Phase 2: organiser posts ─────────────────────────────────────────────
+    path(
+        "organizations/<uuid:organization_id>/posts",
+        post_api.PostFeedView.as_view(),
+        name="community-feed",
+    ),
+    path(
+        "organizations/<uuid:organization_id>/posts/me",
+        post_api.PostsMeView.as_view(),
+        name="community-feed-me",
+    ),
+    path(
+        "organizations/<uuid:organization_id>/posts/manage",
+        post_api.ManagePostsView.as_view(),
+        name="community-posts-manage",
+    ),
+    path(
+        "community/posts/<uuid:post_id>",
+        post_api.PostDetailPublicView.as_view(),
+        name="community-post",
+    ),
+    path(
+        "community/posts/<uuid:post_id>/like",
+        post_api.PostLikeView.as_view(),
+        name="community-post-like",
+    ),
+    path(
+        "community/posts/<uuid:post_id>/comments",
+        post_api.PostCommentsView.as_view(),
+        name="community-post-comments",
+    ),
+    path(
+        "community/posts/<uuid:post_id>/report",
+        post_api.PostReportView.as_view(),
+        name="community-post-report",
+    ),
+    path(
+        "community/posts/<uuid:post_id>/media",
+        post_api.PostMediaView.as_view(),
+        name="community-post-media",
+    ),
+    path(
+        "community/posts/<uuid:post_id>/manage",
+        post_api.ManagePostDetailView.as_view(),
+        name="community-post-manage",
+    ),
+    path(
+        "community/posts/<uuid:post_id>/<str:action>",
+        post_api.PostActionView.as_view(),
+        name="community-post-action",
+    ),
+    path(
+        "community/media/<uuid:media_id>",
+        post_api.PostMediaDetailView.as_view(),
+        name="community-media",
+    ),
+    path(
+        "community/comments/<uuid:comment_id>",
+        post_api.CommentDetailView.as_view(),
+        name="community-comment",
+    ),
+    path(
+        "community/comments/<uuid:comment_id>/report",
+        post_api.CommentReportView.as_view(),
+        name="community-comment-report",
+    ),
+    path(
+        "admin/community/post-reports",
+        post_api.ModerationPostReportsView.as_view(),
+        name="admin-post-reports",
+    ),
+    path(
+        "admin/community/post-reports/<uuid:report_id>",
+        post_api.ModerationPostReportResolveView.as_view(),
+        name="admin-post-report-resolve",
+    ),
+    path(
+        "admin/community/comment-reports",
+        post_api.ModerationCommentReportsView.as_view(),
+        name="admin-comment-reports",
+    ),
+    path(
+        "admin/community/comment-reports/<uuid:report_id>",
+        post_api.ModerationCommentReportResolveView.as_view(),
+        name="admin-comment-report-resolve",
+    ),
 ]

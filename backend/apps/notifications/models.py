@@ -133,6 +133,7 @@ class NotificationType(models.TextChoices):
     BOOKING_EXPIRED = "booking_expired", "Booking expired, nothing charged"
     PRESALE_OPENING = "presale_opening", "Pre-sale opening (followers)"
     FOLLOWED_NEW_EVENT = "followed_new_event", "New event from an organiser you follow"
+    COMMUNITY_POST = "community_post", "New post from an organiser you follow"
     ORG_VERIFIED = "org_verified", "Organisation verified"
     ORG_REJECTED = "org_rejected", "Organisation verification declined"
     SALES_MILESTONE = "sales_milestone", "Tickets sold milestone (organiser)"

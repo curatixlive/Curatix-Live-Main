@@ -235,19 +235,37 @@ class OrganizationFollowRepository(BaseRepository[OrganizationFollow]):
         return bool(deleted)
 
     def set_notify(
-        self, *, user_id: uuid.UUID | str, organization_id: uuid.UUID | str, notify: bool
+        self,
+        *,
+        user_id: uuid.UUID | str,
+        organization_id: uuid.UUID | str,
+        notify: bool | None = None,
+        notify_posts: bool | None = None,
     ) -> bool:
-        """Flip the flag on an existing follow. Returns False if there is none.
+        """Flip the flag(s) on an existing follow. Returns False if there is none.
 
         One conditional `UPDATE`, not read-modify-write: the row is found and
         written in a single statement, so a concurrent unfollow either happens
         before it (0 rows matched, and the caller is told) or after it, never
-        in between.
+        in between. Only the flags that were GIVEN are written.
         """
-        updated = OrganizationFollow.objects.filter(
-            user_id=user_id, organization_id=organization_id
-        ).update(notify=notify)
-        return bool(updated)
+        changes: dict[str, bool] = {}
+        if notify is not None:
+            changes["notify"] = notify
+        if notify_posts is not None:
+            changes["notify_posts"] = notify_posts
+        qs = OrganizationFollow.objects.filter(user_id=user_id, organization_id=organization_id)
+        if not changes:
+            return qs.exists()
+        return bool(qs.update(**changes))
+
+    def follower_user_ids_for_posts(self, organization_id: uuid.UUID | str) -> list[uuid.UUID]:
+        """Followers who want to hear about this organiser's POSTS (`notify_posts`)."""
+        return list(
+            OrganizationFollow.objects.filter(
+                organization_id=organization_id, notify_posts=True
+            ).values_list("user_id", flat=True)
+        )
 
     def count_followers(self, organization_id: uuid.UUID | str) -> int:
         """The real number on the organizer tab. Uses the `organization` prefix
