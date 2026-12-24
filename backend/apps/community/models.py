@@ -515,3 +515,104 @@ class OrganizerTeamMember(models.Model):
 
     def __str__(self) -> str:
         return f"OrganizerTeamMember {self.id}"
+
+
+# ── Phase 4: delegated community management and pinned events ───────────────
+
+#: Pinned events on the public page. Three, because a "featured" slot that
+#: holds a dozen stops meaning anything.
+FEATURED_EVENTS_MAX = 3
+
+
+class CommunityManager(models.Model):
+    """Somebody the organisation's owner has let run the COMMUNITY PAGE only.
+
+    Deliberately NOT `events.OrganizationCrew`: that row grants event-day
+    powers (check-in, bookings, optionally finance). This one grants exactly
+    what `permissions.can_manage_community` checks — posts, videos, team
+    entries, review replies and the page's profile — and NOTHING else. No
+    payments, payouts, refunds, bookings, settings or the delegation itself
+    (only the owner or staff can grant or revoke).
+
+    A revoked grant stays as a row with `revoked_at` set: it is the audit
+    record of who had access and when it ended. Re-granting adds a new row, so
+    the uniqueness is over ACTIVE grants only.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="community_managers",
+        db_index=False,
+    )
+    user = models.ForeignKey(
+        "accounts.User", on_delete=models.CASCADE, related_name="community_manager_roles"
+    )
+    granted_by = models.ForeignKey(
+        "accounts.User", on_delete=models.PROTECT, related_name="community_grants_made"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        "accounts.User",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="community_grants_revoked",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "user"],
+                condition=models.Q(revoked_at__isnull=True),
+                name="cmanager_one_active_grant",
+            ),
+        ]
+        indexes = [
+            # `can_manage_community` asks exactly this, on every manager request.
+            models.Index(
+                fields=["user", "organization"],
+                condition=models.Q(revoked_at__isnull=True),
+                name="cmanager_active_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user_id} manages {self.organization_id}"
+
+
+class FeaturedEvent(models.Model):
+    """An upcoming event the organiser pins to the top of their public page.
+
+    Reuses `events.Event` — nothing about an event is copied. A pin is only a
+    pointer plus an order, so an event that stops being public simply stops
+    appearing (the public read filters through the same visibility predicate as
+    the rest of the page); the row is not what makes it visible.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="featured_events",
+        db_index=False,
+    )
+    event = models.ForeignKey(
+        "events.Event", on_delete=models.CASCADE, related_name="community_pins"
+    )
+    position = models.PositiveSmallIntegerField(default=0)
+    created_by = models.ForeignKey(
+        "accounts.User", on_delete=models.PROTECT, related_name="community_pins_made"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "event"], name="cfeatured_unique"),
+        ]
+        indexes = [models.Index(fields=["organization", "position"], name="cfeatured_org_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.event_id} pinned for {self.organization_id}"

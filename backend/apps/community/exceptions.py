@@ -98,3 +98,32 @@ class ReviewNotFoundError(NotFoundError):
 
 class InvalidResponseError(InvalidInputError):
     code = "invalid_review_response"
+
+
+# ── Phase 4: delegation and pinned events ───────────────────────────────────
+
+
+class NotCommunityOwnerError(PermissionDeniedError):
+    """Only the organisation's owner (or staff) can change who manages the page."""
+
+    code = "not_community_owner"
+
+
+class ManagerUserNotFoundError(NotFoundError):
+    code = "manager_user_not_found"
+
+
+class InvalidManagerError(InvalidInputError):
+    code = "invalid_manager"
+
+
+class ManagerAlreadyExistsError(ConflictError):
+    code = "manager_already_exists"
+
+
+class ManagerNotFoundError(NotFoundError):
+    code = "manager_not_found"
+
+
+class InvalidFeaturedEventsError(InvalidInputError):
+    code = "invalid_featured_events"

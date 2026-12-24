@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchCoHostedEvents } from '@/lib/api/event-access-admin';
+import { fetchManagedOrganizations } from '@/lib/api/community-dashboard';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronsLeft, ChevronsRight, Loader2, Search } from 'lucide-react';
@@ -82,8 +83,17 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     enabled: status === 'authenticated' && scopeReady && !isOrganizer,
     staleTime: 60_000,
   });
-  const isCoHost = (coHosted.data ?? []).length > 0;
-  const coHostResolved = isOrganizer || !coHosted.isPending;
+  // A COMMUNITY MANAGER (delegated by an owner, see apps/community) is let in the
+  // same way: the server scopes every read to what they were granted, which is
+  // the community page and nothing financial.
+  const managed = useQuery({
+    queryKey: ['community', 'managed-orgs'],
+    queryFn: async () => (await fetchManagedOrganizations()).data,
+    enabled: status === 'authenticated' && scopeReady && !isOrganizer,
+    staleTime: 60_000,
+  });
+  const isCoHost = (coHosted.data ?? []).length > 0 || (managed.data ?? []).length > 0;
+  const coHostResolved = isOrganizer || (!coHosted.isPending && !managed.isPending);
   const { collapsed, ready, toggle } = useSidebar();
   // The wizard's mobile preview frames the preview page in an iframe; inside
   // that frame the page must be bare, with none of the dashboard around it.

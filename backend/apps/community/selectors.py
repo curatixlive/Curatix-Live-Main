@@ -70,6 +70,17 @@ def get_community_payload(
     past = events.list_public_for_organization(
         org.id, now=now, upcoming=False, limit=EVENTS_PER_SECTION
     )
+    # Pinned events lead the upcoming list. Only events already in the window
+    # can be pinned (the service validates against the same list), so this is a
+    # reorder, never a second fetch.
+    from .dashboard_repositories import FeaturedRepository
+
+    pinned_ids = FeaturedRepository().ordered_ids(org.id)
+    upcoming = sorted(
+        upcoming,
+        key=lambda e: pinned_ids.index(str(e.id)) if str(e.id) in pinned_ids else len(pinned_ids),
+    )
+    pinned_ids = [i for i in pinned_ids if i in {str(e.id) for e in upcoming}]
     highlights = events.highlight_images_for_organization(org.id, now=now, limit=HIGHLIGHTS)
     events_total = events.count_public_for_organization(org.id)
     completed = events.count_completed_for_organization(org.id, now=now)
@@ -103,6 +114,7 @@ def get_community_payload(
             },
         },
         "highlights": highlights,
+        "featured_event_ids": pinned_ids,
         "upcoming_events": EventCardSerializer(upcoming, many=True).data,
         "past_events": EventCardSerializer(past, many=True).data,
         "reviews": {

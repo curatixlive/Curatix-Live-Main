@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import api, post_api
+from . import dashboard_api as da
 from . import showcase_api as sa
 
 urlpatterns = [
@@ -185,5 +186,35 @@ urlpatterns = [
         "admin/community/review-reports/<uuid:report_id>",
         sa.ReviewReportResolveView.as_view(),
         name="admin-review-report-resolve",
+    ),
+    path(
+        "organizations/<uuid:organization_id>/community/analytics",
+        da.AnalyticsView.as_view(),
+        name="community-analytics",
+    ),
+    path(
+        "organizations/<uuid:organization_id>/community/completeness",
+        da.CompletenessView.as_view(),
+        name="community-completeness",
+    ),
+    path(
+        "organizations/<uuid:organization_id>/community/managers",
+        da.ManagersView.as_view(),
+        name="community-managers",
+    ),
+    path(
+        "organizations/<uuid:organization_id>/community/featured-events",
+        da.FeaturedEventsView.as_view(),
+        name="community-featured-events",
+    ),
+    path(
+        "community/managers/<uuid:manager_id>",
+        da.ManagerDetailView.as_view(),
+        name="community-manager",
+    ),
+    path(
+        "community/managed-organizations",
+        da.ManagedOrganizationsView.as_view(),
+        name="community-managed-orgs",
     ),
 ]

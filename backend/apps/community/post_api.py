@@ -290,7 +290,12 @@ class ManagePostsView(APIView):
         )
         return _private(
             paginator.get_paginated_response(
-                post_cards(list(page or []), repo=repo, include_status=True)
+                post_cards(
+                    list(page or []),
+                    repo=repo,
+                    include_status=True,
+                    organizer_owner_id=str(org.owner_id),
+                )
             )
         )
 
@@ -309,7 +314,10 @@ class ManagePostsView(APIView):
         )
         repo = CommunityPostRepository()
         card = post_cards(
-            [repo.manage_list(post.organization_id).get(pk=post.id)], repo=repo, include_status=True
+            [repo.manage_list(post.organization_id).get(pk=post.id)],
+            repo=repo,
+            include_status=True,
+            organizer_owner_id=str(post.organization.owner_id),
         )[0]
         return _private(Response(card, status=status.HTTP_201_CREATED))
 
@@ -321,7 +329,12 @@ class ManagePostDetailView(APIView):
     def _card(self, post_id):
         repo = CommunityPostRepository()
         post = repo.manage_list(repo.get(post_id).organization_id).get(pk=post_id)
-        return post_cards([post], repo=repo, include_status=True)[0]
+        return post_cards(
+            [post],
+            repo=repo,
+            include_status=True,
+            organizer_owner_id=str(post.organization.owner_id),
+        )[0]
 
     @extend_schema(request=UpdatePostSerializer, responses={200: dict})
     def patch(self, request: Request, post_id: str) -> Response:

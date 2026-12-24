@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { CommunityEditor } from '@/components/organizer/community-editor';
+import { ProfileSection } from '@/components/community/dashboard/profile-section';
 
 export const metadata: Metadata = { title: 'Community page' };
 
 export default function OrganizerCommunityPage() {
-  return <CommunityEditor />;
+  return <ProfileSection />;
 }

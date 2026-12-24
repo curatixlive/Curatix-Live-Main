@@ -26,6 +26,8 @@ export type CommunityPost = {
   organization_id: string;
   body: string;
   author: string;
+  /** The owner, or somebody they delegated the page to. */
+  author_role?: 'organiser' | 'manager';
   is_pinned: boolean;
   published_at: string | null;
   like_count: number;

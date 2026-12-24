@@ -78,6 +78,13 @@ def post_cards(
             "organization_id": str(p.organization_id),
             "body": p.body,
             "author": _first_name(p.author.full_name),
+            # Who is speaking: the organisation's owner, or somebody they
+            # delegated the page to. Never blank, so a post is never anonymous.
+            "author_role": (
+                "manager"
+                if organizer_owner_id is not None and str(p.author_id) != str(organizer_owner_id)
+                else "organiser"
+            ),
             "is_pinned": p.is_pinned,
             "published_at": p.published_at.isoformat() if p.published_at else None,
             "like_count": getattr(p, "like_count", 0),

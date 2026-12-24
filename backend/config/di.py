@@ -1458,3 +1458,30 @@ def build_review_report_moderation_service():
     return ReviewReportModerationService(
         reviews=ReviewResponseRepository(), review_service=build_review_service()
     )
+
+
+def build_manager_service():
+    from apps.accounts.repositories import UserRepository
+    from apps.community.dashboard_repositories import ManagerRepository
+    from apps.community.dashboard_services import ManagerService
+    from apps.organizations.repositories import OrganizationRepository
+
+    return ManagerService(
+        managers=ManagerRepository(),
+        users=UserRepository(),
+        organizations=OrganizationRepository(),
+    )
+
+
+def build_featured_service():
+    from apps.community.dashboard_repositories import FeaturedRepository
+    from apps.community.dashboard_services import FeaturedService
+    from apps.events.repositories import EventRepository
+    from apps.organizations.repositories import OrganizationRepository
+
+    return FeaturedService(
+        featured=FeaturedRepository(),
+        events=EventRepository(),
+        organizations=OrganizationRepository(),
+        cache=cache_port(),
+    )
